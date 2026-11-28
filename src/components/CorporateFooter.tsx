@@ -161,6 +161,14 @@ export function CorporateFooter() {
                     Free Audit Calculator
                   </Link>
                 </li>
+                <li>
+                  <a
+                    href={SITE_CONFIG.BLOG_URL}
+                    className="inline-flex items-center min-h-[44px] text-sm text-[#44403C] hover:text-[#EA580C] hover:translate-x-0.5 transition-all font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C] rounded"
+                  >
+                    Blog
+                  </a>
+                </li>
               </ul>
             </nav>
 

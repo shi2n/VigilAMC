@@ -10,6 +10,7 @@ import {
   LogIn,
   Smartphone,
 } from 'lucide-react';
+import { SITE_CONFIG } from '@/lib/siteConfig';
 
 interface CorporateHeaderProps {
   onOpenDemoModal?: () => void;
@@ -20,6 +21,7 @@ const NAV_LINKS: Array<{
   href: string;
   testId: string;
   icon?: typeof Smartphone;
+  external?: boolean;
 }> = [
   {
     name: 'Technician App',
@@ -36,6 +38,12 @@ const NAV_LINKS: Array<{
     name: 'Pricing',
     href: '/pricing',
     testId: 'nav-pricing',
+  },
+  {
+    name: 'Blog',
+    href: SITE_CONFIG.BLOG_URL,
+    testId: 'nav-blog',
+    external: true,
   },
   {
     name: 'Contact',
@@ -95,18 +103,32 @@ export function CorporateHeader({ onOpenDemoModal: _onOpenDemoModal }: Corporate
           {NAV_LINKS.map((link) => {
             const Icon = link.icon;
             const isActive =
-              pathname === link.href ||
-              (link.href === '/features' && pathname === '/how-it-works');
+              !link.external &&
+              (pathname === link.href ||
+                (link.href === '/features' && pathname === '/how-it-works'));
+            const className = `min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] ${
+              isActive
+                ? 'text-[#C2410C] bg-[#FFF4EC] font-semibold'
+                : 'text-[#44403C] font-medium hover:text-[#1C1917] hover:bg-[#FFF8F2]'
+            }`;
+            if (link.external) {
+              return (
+                <a
+                  key={link.name}
+                  href={link.href}
+                  data-testid={link.testId}
+                  className={className}
+                >
+                  <span>{link.name}</span>
+                </a>
+              );
+            }
             return (
               <Link
                 key={link.name}
                 href={link.href}
                 data-testid={link.testId}
-                className={`min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] ${
-                  isActive
-                    ? 'text-[#C2410C] bg-[#FFF4EC] font-semibold'
-                    : 'text-[#44403C] font-medium hover:text-[#1C1917] hover:bg-[#FFF8F2]'
-                }`}
+                className={className}
               >
                 {Icon && (
                   <Icon className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
@@ -188,19 +210,34 @@ export function CorporateHeader({ onOpenDemoModal: _onOpenDemoModal }: Corporate
             {NAV_LINKS.map((link) => {
               const Icon = link.icon;
               const isActive =
-                pathname === link.href ||
-                (link.href === '/features' && pathname === '/how-it-works');
+                !link.external &&
+                (pathname === link.href ||
+                  (link.href === '/features' && pathname === '/how-it-works'));
+              const className = `min-h-[44px] flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] ${
+                isActive
+                  ? 'bg-[#FFF4EC] text-[#C2410C]'
+                  : 'text-[#1C1917] hover:bg-[#FFF4EC] hover:text-[#C2410C]'
+              }`;
+              if (link.external) {
+                return (
+                  <a
+                    key={link.name}
+                    href={link.href}
+                    data-testid={`mobile-${link.testId}`}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={className}
+                  >
+                    <span>{link.name}</span>
+                  </a>
+                );
+              }
               return (
                 <Link
                   key={link.name}
                   href={link.href}
                   data-testid={`mobile-${link.testId}`}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`min-h-[44px] flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] ${
-                    isActive
-                      ? 'bg-[#FFF4EC] text-[#C2410C]'
-                      : 'text-[#1C1917] hover:bg-[#FFF4EC] hover:text-[#C2410C]'
-                  }`}
+                  className={className}
                 >
                   {Icon && (
                     <Icon className="w-4 h-4 text-[#EA580C] shrink-0" aria-hidden="true" />

@@ -28,6 +28,12 @@ const nextConfig = {
   },
   experimental: {
     webpackBuildWorker: false,
+    outputFileTracingIncludes: {
+      '/blog': ['./content/blog/**/*'],
+      '/blog/[slug]': ['./content/blog/**/*'],
+      '/blog/sitemap.xml': ['./content/blog/**/*'],
+      '/blog/rss.xml': ['./content/blog/**/*'],
+    },
   },
   async redirects() {
     return [

@@ -12,15 +12,17 @@ interface SiteLayoutProps {
 export function SiteLayout({ children }: SiteLayoutProps) {
   const pathname = usePathname();
 
-  // Product surfaces (/dashboard, /technician, /report, /login, /founder, /verify)
-  // bypass the public marketing header & footer and keep their product layout.
+  // Product & standalone surfaces (/dashboard, /technician, /report, /login, /verify, /blog)
+  // bypass the main marketing header & footer and keep their dedicated layout.
   const isProductOrStandaloneSurface =
     pathname?.startsWith('/dashboard') ||
     pathname === '/technician' ||
     pathname?.startsWith('/technician/') ||
     pathname?.startsWith('/report') ||
     pathname?.startsWith('/verify') ||
-    pathname?.startsWith('/login');
+    pathname?.startsWith('/login') ||
+    pathname === '/blog' ||
+    pathname?.startsWith('/blog/');
 
   if (isProductOrStandaloneSurface) {
     return (

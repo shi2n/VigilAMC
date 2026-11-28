@@ -12,6 +12,7 @@
 - [Book a Demo](https://vigilamc.com/demo): Schedule a live product walkthrough.
 
 ## Tools & Resources
+- [Blog](https://blog.vigilamc.com): Practical guides on IS 2190 maintenance, Form B compliance, and fire-safety AMC field operations.
 - [Extinguisher Calculator](https://vigilamc.com/tools/extinguisher-calculator): Interactive fire extinguisher requirement calculator.
 - [Sample Report](https://vigilamc.com/sample-report): Example fire safety inspection and compliance report.
 - [Verify Certificate](https://vigilamc.com/verify): Public verification page for VigilAMC inspection records and reports.

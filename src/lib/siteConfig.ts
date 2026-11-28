@@ -9,6 +9,12 @@ export const SITE_URL =
     ? process.env.NEXT_PUBLIC_SITE_URL
     : 'https://vigilamc.com';
 
+export const BLOG_URL =
+  process.env.NEXT_PUBLIC_BLOG_URL &&
+  !process.env.NEXT_PUBLIC_BLOG_URL.includes('vercel.app')
+    ? process.env.NEXT_PUBLIC_BLOG_URL
+    : 'https://blog.vigilamc.com';
+
 /**
  * Resolves base URL for generated links & magic links.
  * Defaults to canonical SITE_URL (https://vigilamc.com).
@@ -42,6 +48,7 @@ export function getBaseUrl(request?: Request): string {
 
 export const SITE_CONFIG = {
   SITE_URL,
+  BLOG_URL,
   GOOGLE_PLAY_URL:
     'https://play.google.com/store/apps/details?id=com.vigilamc',
   APP_STORE_URL: '#',
