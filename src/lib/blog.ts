@@ -8,17 +8,23 @@ export interface BlogHeading {
   id: string;
 }
 
+export interface BlogFaqItem {
+  question: string;
+  answer: string;
+}
+
 export type MarkdownBlock =
   | { type: 'heading'; level: 2 | 3; text: string; id: string }
   | { type: 'paragraph'; text: string }
   | { type: 'ul'; items: string[] }
   | { type: 'ol'; items: string[] }
-  | { type: 'blockquote'; text: string }
+  | { type: 'blockquote'; text: string; items?: string[] }
   | { type: 'table'; headers: string[]; rows: string[][] };
 
 export interface BlogPostMeta {
   slug: string;
   title: string;
+  metaTitle?: string;
   excerpt: string;
   publishedAt: string;
   updatedAt?: string;
@@ -34,6 +40,7 @@ export interface BlogPost extends BlogPostMeta {
   content: string;
   blocks: MarkdownBlock[];
   headings: BlogHeading[];
+  faqs: BlogFaqItem[];
 }
 
 const BLOG_CONTENT_DIR = path.join(process.cwd(), 'content', 'blog');
@@ -184,14 +191,27 @@ export function parseMarkdownBlocks(markdown: string): {
       continue;
     }
 
-    // Blockquote
+    // Blockquote (supports plain quotes and callout boxes with bullet items)
     if (line.startsWith('>')) {
       const quoteLines: string[] = [];
       while (i < lines.length && lines[i].trim().startsWith('>')) {
         quoteLines.push(lines[i].trim().replace(/^>\s?/, ''));
         i++;
       }
-      blocks.push({ type: 'blockquote', text: quoteLines.join(' ').trim() });
+      const leadLines: string[] = [];
+      const bulletItems: string[] = [];
+      for (const ql of quoteLines) {
+        if (/^[-*]\s+/.test(ql)) {
+          bulletItems.push(ql.replace(/^[-*]\s+/, '').trim());
+        } else if (ql) {
+          leadLines.push(ql);
+        }
+      }
+      blocks.push({
+        type: 'blockquote',
+        text: leadLines.join(' ').trim(),
+        ...(bulletItems.length > 0 ? { items: bulletItems } : {}),
+      });
       continue;
     }
 
@@ -239,6 +259,76 @@ export function parseMarkdownBlocks(markdown: string): {
   return { blocks, headings };
 }
 
+function stripInlineMarkdown(text: string): string {
+  return text
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]+)\)/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function extractFaqsFromBlocks(blocks: MarkdownBlock[]): BlogFaqItem[] {
+  const faqs: BlogFaqItem[] = [];
+  let inFaqSection = false;
+  let currentQuestion = '';
+  let currentAnswers: string[] = [];
+
+  const flushCurrent = () => {
+    if (currentQuestion && currentAnswers.length > 0) {
+      faqs.push({
+        question: currentQuestion,
+        answer: currentAnswers.join(' ').trim(),
+      });
+    }
+    currentQuestion = '';
+    currentAnswers = [];
+  };
+
+  for (const block of blocks) {
+    if (block.type === 'heading' && block.level === 2) {
+      if (inFaqSection) {
+        flushCurrent();
+        inFaqSection = false;
+      }
+      if (/^(frequently asked questions|faq|faqs)\b/i.test(block.text.trim())) {
+        inFaqSection = true;
+      }
+      continue;
+    }
+
+    if (!inFaqSection) continue;
+
+    if (block.type === 'heading' && block.level === 3) {
+      flushCurrent();
+      currentQuestion = stripInlineMarkdown(block.text);
+      continue;
+    }
+
+    if (!currentQuestion) continue;
+
+    if (block.type === 'paragraph') {
+      const cleaned = stripInlineMarkdown(block.text);
+      if (cleaned) currentAnswers.push(cleaned);
+    } else if (block.type === 'ul' || block.type === 'ol') {
+      const cleaned = block.items.map(stripInlineMarkdown).filter(Boolean).join(' ');
+      if (cleaned) currentAnswers.push(cleaned);
+    } else if (block.type === 'blockquote') {
+      const parts = [block.text, ...(block.items || [])]
+        .map(stripInlineMarkdown)
+        .filter(Boolean);
+      if (parts.length > 0) currentAnswers.push(parts.join(' '));
+    }
+  }
+
+  if (inFaqSection) {
+    flushCurrent();
+  }
+
+  return faqs;
+}
+
 function loadPostFromFile(filename: string): BlogPost | null {
   const fullPath = path.join(BLOG_CONTENT_DIR, filename);
   if (!fs.existsSync(fullPath)) return null;
@@ -248,6 +338,7 @@ function loadPostFromFile(filename: string): BlogPost | null {
   const fallbackSlug = filename.replace(/\.mdx?$/i, '');
   const slug = unquote(data.slug || fallbackSlug);
   const title = unquote(data.title || fallbackSlug);
+  const metaTitle = data.metaTitle ? unquote(data.metaTitle) : undefined;
   const excerpt = unquote(data.excerpt || '');
   const publishedAt = unquote(data.publishedAt || '2026-11-28');
   const updatedAt = data.updatedAt ? unquote(data.updatedAt) : undefined;
@@ -261,10 +352,12 @@ function loadPostFromFile(filename: string): BlogPost | null {
   const featured = unquote(data.featured || 'false').toLowerCase() === 'true';
 
   const { blocks, headings } = parseMarkdownBlocks(body);
+  const faqs = extractFaqsFromBlocks(blocks);
 
   return {
     slug,
     title,
+    metaTitle,
     excerpt,
     publishedAt,
     updatedAt,
@@ -277,6 +370,7 @@ function loadPostFromFile(filename: string): BlogPost | null {
     content: body,
     blocks,
     headings,
+    faqs,
   };
 }
 

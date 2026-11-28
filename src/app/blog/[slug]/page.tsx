@@ -33,9 +33,10 @@ export function generateMetadata({ params }: BlogArticlePageProps): Metadata {
   }
 
   const canonicalUrl = `${SITE_CONFIG.BLOG_URL}/${post.slug}`;
+  const seoTitle = post.metaTitle || post.title;
 
   return {
-    title: post.title,
+    title: seoTitle,
     description: post.excerpt,
     keywords: post.tags,
     authors: [{ name: post.author, url: SITE_CONFIG.SITE_URL }],
@@ -43,7 +44,7 @@ export function generateMetadata({ params }: BlogArticlePageProps): Metadata {
       canonical: canonicalUrl,
     },
     openGraph: {
-      title: post.title,
+      title: seoTitle,
       description: post.excerpt,
       url: canonicalUrl,
       siteName: 'VigilAMC Blog',
@@ -56,7 +57,7 @@ export function generateMetadata({ params }: BlogArticlePageProps): Metadata {
     },
     twitter: {
       card: 'summary_large_image',
-      title: post.title,
+      title: seoTitle,
       description: post.excerpt,
       creator: '@vigilamc',
     },
@@ -78,8 +79,7 @@ export default function BlogArticlePage({ params }: BlogArticlePageProps) {
   const relatedPosts = getRelatedPosts(post.slug, post.category, 2);
   const tocHeadings = post.headings.filter((h) => h.level === 2);
 
-  const jsonLd = {
-    '@context': 'https://schema.org',
+  const articleSchema = {
     '@type': 'Article',
     headline: post.title,
     description: post.excerpt,
@@ -105,11 +105,37 @@ export default function BlogArticlePage({ params }: BlogArticlePageProps) {
     keywords: post.tags.join(', '),
   };
 
+  const jsonLd =
+    post.faqs.length > 0
+      ? {
+          '@context': 'https://schema.org',
+          '@graph': [
+            articleSchema,
+            {
+              '@type': 'FAQPage',
+              mainEntity: post.faqs.map((faq) => ({
+                '@type': 'Question',
+                name: faq.question,
+                acceptedAnswer: {
+                  '@type': 'Answer',
+                  text: faq.answer,
+                },
+              })),
+            },
+          ],
+        }
+      : {
+          '@context': 'https://schema.org',
+          ...articleSchema,
+        };
+
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c'),
+        }}
       />
 
       {/* Article Header */}

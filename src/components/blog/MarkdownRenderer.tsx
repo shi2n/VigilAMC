@@ -132,9 +132,18 @@ export function MarkdownRenderer({ blocks }: { blocks: MarkdownBlock[] }) {
           return (
             <blockquote
               key={`bq-${index}`}
-              className="rounded-2xl bg-[#FFF8F2] border-l-4 border-[#EA580C] px-5 py-4 text-[#1C1917] text-base leading-relaxed shadow-sm"
+              className="rounded-2xl bg-[#FFF8F2] border-l-4 border-[#EA580C] px-5 py-4 text-[#1C1917] text-base leading-relaxed shadow-sm space-y-2.5"
             >
-              {renderInline(block.text)}
+              {block.text && <p>{renderInline(block.text)}</p>}
+              {block.items && block.items.length > 0 && (
+                <ul className="space-y-2 pl-5 list-disc marker:text-[#EA580C] text-[#44403C]">
+                  {block.items.map((item, idx) => (
+                    <li key={idx} className="pl-1">
+                      {renderInline(item)}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </blockquote>
           );
         }
