@@ -19,7 +19,8 @@ export type MarkdownBlock =
   | { type: 'ul'; items: string[] }
   | { type: 'ol'; items: string[] }
   | { type: 'blockquote'; text: string; items?: string[] }
-  | { type: 'table'; headers: string[]; rows: string[][] };
+  | { type: 'table'; headers: string[]; rows: string[][] }
+  | { type: 'hr' };
 
 export interface BlogPostMeta {
   slug: string;
@@ -153,6 +154,13 @@ export function parseMarkdownBlocks(markdown: string): {
       continue;
     }
 
+    // Horizontal rule
+    if (/^-{3,}$/.test(line)) {
+      blocks.push({ type: 'hr' });
+      i++;
+      continue;
+    }
+
     // Headings (## and ###)
     const h2Match = line.match(/^##\s+(.+)$/);
     if (h2Match) {
@@ -246,7 +254,8 @@ export function parseMarkdownBlocks(markdown: string): {
       !lines[i].trim().startsWith('>') &&
       !/^[-*]\s+/.test(lines[i].trim()) &&
       !/^\d+\.\s+/.test(lines[i].trim()) &&
-      !lines[i].trim().startsWith('|')
+      !lines[i].trim().startsWith('|') &&
+      !/^-{3,}$/.test(lines[i].trim())
     ) {
       paraLines.push(lines[i].trim());
       i++;
@@ -299,6 +308,12 @@ export function extractFaqsFromBlocks(blocks: MarkdownBlock[]): BlogFaqItem[] {
     }
 
     if (!inFaqSection) continue;
+
+    if (block.type === 'hr') {
+      flushCurrent();
+      inFaqSection = false;
+      continue;
+    }
 
     if (block.type === 'heading' && block.level === 3) {
       flushCurrent();

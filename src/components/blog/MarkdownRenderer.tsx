@@ -195,6 +195,15 @@ export function MarkdownRenderer({ blocks }: { blocks: MarkdownBlock[] }) {
           );
         }
 
+        if (block.type === 'hr') {
+          return (
+            <hr
+              key={`hr-${index}`}
+              className="border-t border-[#FED7AA]/70 my-2"
+            />
+          );
+        }
+
         return null;
       })}
     </div>
