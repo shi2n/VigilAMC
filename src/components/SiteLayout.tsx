@@ -14,7 +14,16 @@ export function SiteLayout({ children }: SiteLayoutProps) {
 
   // Product & standalone surfaces (/dashboard, /technician, /report, /login, /verify, /blog)
   // bypass the main marketing header & footer and keep their dedicated layout.
+  // On blog.vigilamc.com, middleware rewrites / -> /blog on SSR, while client usePathname()
+  // sees the browser URL (/ or /<slug>). Checking hostname on the client keeps SSR and
+  // client hydration identical with zero double navbar/footer.
+  const isBlogHost =
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'blog.vigilamc.com' ||
+      window.location.hostname === 'blog.localhost');
+
   const isProductOrStandaloneSurface =
+    isBlogHost ||
     pathname?.startsWith('/dashboard') ||
     pathname === '/technician' ||
     pathname?.startsWith('/technician/') ||
