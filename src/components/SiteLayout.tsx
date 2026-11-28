@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSelectedLayoutSegment } from 'next/navigation';
 import { CorporateHeader } from './CorporateHeader';
 import { CorporateFooter } from './CorporateFooter';
 
@@ -11,19 +11,19 @@ interface SiteLayoutProps {
 
 export function SiteLayout({ children }: SiteLayoutProps) {
   const pathname = usePathname();
+  const segment = useSelectedLayoutSegment();
 
   // Product & standalone surfaces (/dashboard, /technician, /report, /login, /verify, /blog)
   // bypass the main marketing header & footer and keep their dedicated layout.
-  // On blog.vigilamc.com, middleware rewrites / -> /blog on SSR, while client usePathname()
-  // sees the browser URL (/ or /<slug>). Checking hostname on the client keeps SSR and
-  // client hydration identical with zero double navbar/footer.
-  const isBlogHost =
-    typeof window !== 'undefined' &&
-    (window.location.hostname === 'blog.vigilamc.com' ||
-      window.location.hostname === 'blog.localhost');
-
+  // useSelectedLayoutSegment() returns 'blog' on both SSR (Vercel edge rewrite / -> /blog)
+  // and client hydration, even when the visible browser pathname is '/' or '/<slug>'.
   const isProductOrStandaloneSurface =
-    isBlogHost ||
+    segment === 'blog' ||
+    segment === 'dashboard' ||
+    segment === 'technician' ||
+    segment === 'report' ||
+    segment === 'verify' ||
+    segment === 'login' ||
     pathname?.startsWith('/dashboard') ||
     pathname === '/technician' ||
     pathname?.startsWith('/technician/') ||
