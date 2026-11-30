@@ -333,35 +333,53 @@ export default function BlogArticlePage({ params }: BlogArticlePageProps) {
               {relatedPosts.map((related) => (
                 <article
                   key={related.slug}
-                  className="rounded-2xl bg-white border border-[#FED7AA]/70 p-6 flex flex-col justify-between gap-4 shadow-sm hover:border-[#EA580C]/50 transition-colors"
+                  className="rounded-2xl bg-white border border-[#FED7AA]/70 overflow-hidden flex flex-col justify-between shadow-sm hover:border-[#EA580C]/50 transition-colors group"
                 >
-                  <div className="space-y-2.5">
-                    <div className="flex items-center gap-3 text-xs font-semibold text-[#57534E]">
-                      <span className="px-2.5 py-0.5 rounded-md bg-[#FFF4EC] text-[#C2410C]">
-                        {related.category}
-                      </span>
-                      <span>{formatDisplay(related.publishedAt)}</span>
-                      <span>{related.readingTime}</span>
+                  {related.coverImage && (
+                    <Link
+                      href={articleHref(related.slug)}
+                      className="block overflow-hidden border-b border-[#FED7AA]/60 bg-[#FFF8F2]"
+                    >
+                      <img
+                        src={related.coverImage}
+                        alt={related.coverImageAlt || related.title}
+                        width={1200}
+                        height={675}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full aspect-[16/9] object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                      />
+                    </Link>
+                  )}
+                  <div className="p-6 flex-1 flex flex-col justify-between gap-4">
+                    <div className="space-y-2.5">
+                      <div className="flex items-center gap-3 text-xs font-semibold text-[#57534E]">
+                        <span className="px-2.5 py-0.5 rounded-md bg-[#FFF4EC] text-[#C2410C]">
+                          {related.category}
+                        </span>
+                        <span>{formatDisplay(related.publishedAt)}</span>
+                        <span>{related.readingTime}</span>
+                      </div>
+                      <h3 className="font-display text-lg font-bold text-[#1C1917] leading-snug">
+                        <Link
+                          href={articleHref(related.slug)}
+                          className="hover:text-[#C2410C] transition-colors"
+                        >
+                          {related.title}
+                        </Link>
+                      </h3>
+                      <p className="text-sm text-[#44403C] leading-relaxed">
+                        {related.excerpt}
+                      </p>
                     </div>
-                    <h3 className="font-display text-lg font-bold text-[#1C1917] leading-snug">
-                      <Link
-                        href={articleHref(related.slug)}
-                        className="hover:text-[#C2410C] transition-colors"
-                      >
-                        {related.title}
-                      </Link>
-                    </h3>
-                    <p className="text-sm text-[#44403C] leading-relaxed">
-                      {related.excerpt}
-                    </p>
+                    <Link
+                      href={articleHref(related.slug)}
+                      className="inline-flex items-center gap-1.5 text-sm font-bold text-[#C2410C] hover:text-[#9A3412]"
+                    >
+                      <span>Read article</span>
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </Link>
                   </div>
-                  <Link
-                    href={articleHref(related.slug)}
-                    className="inline-flex items-center gap-1.5 text-sm font-bold text-[#C2410C] hover:text-[#9A3412]"
-                  >
-                    <span>Read article</span>
-                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                  </Link>
                 </article>
               ))}
             </div>

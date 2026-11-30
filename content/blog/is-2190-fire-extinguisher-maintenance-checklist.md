@@ -2,8 +2,13 @@
 title: "IS 2190 fire extinguisher inspection checklist for AMC teams"
 slug: "is-2190-fire-extinguisher-maintenance-checklist"
 excerpt: "Monthly visual checks, refilling schedules, and hydrostatic pressure test intervals under IS 2190, structured so field technicians finish every floor without missed cylinders."
+description: "Monthly visual checks, refilling schedules, and hydrostatic pressure test intervals under IS 2190, structured so field technicians finish every floor without missed cylinders."
+coverImage: "/images/blog/is2190-corridor-checklist-hero.jpg"
+coverImageAlt: "Fire safety technician checking a wall-mounted extinguisher valve and hose while completing an IS 2190 floor checklist on a mobile phone"
+ogImage: "/images/blog/is2190-corridor-checklist-hero.jpg"
 publishedAt: "2026-11-28"
-updatedAt: "2026-11-28"
+updatedAt: "2026-11-30"
+canonical: "https://blog.vigilamc.com/is-2190-fire-extinguisher-maintenance-checklist"
 author: "Shaizan"
 authorRole: "Founder, VigilAMC"
 category: "Standards"
@@ -15,6 +20,8 @@ featured: true
 Most fire extinguisher failures discovered during an audit start months earlier as small skips: a pressure needle sitting just below the green zone, a cracked discharge hose in a basement stairwell, or a cylinder whose hydro-test window passed unnoticed. IS 2190 lays out clear maintenance and testing cycles for portable fire extinguishers in India, and breaking those rules into a repeatable floor-by-floor checklist keeps AMC teams ahead of renewal dates.
 
 ## Monthly visual inspection checks
+
+![Technician inspecting the pressure gauge needle and safety seal on a wall-mounted fire extinguisher during a commercial building round](/images/blog/inspector-gauge-label-check.jpg "Check bracket access, green-band gauge pressure, safety pull pin, tamper seal, and hose condition on every monthly round.")
 
 A technician does not need to discharge or open an extinguisher during a routine monthly visit. They need to confirm the cylinder is mounted, reachable, and pressurized. Walk every floor and zone in order and check each unit against its Asset Tag ID:
 
@@ -46,6 +53,8 @@ Different extinguishing media age at different rates. Tracking refill and hydros
 CO2 extinguishers do not carry a pressure gauge, so a quick glance tells you nothing about the charge inside. Technicians should place each CO2 cylinder on a calibrated digital scale every six months and compare the gross weight against the tare plus charged weight stamped on the valve neck. Any drop beyond 10 percent of the net gas weight calls for immediate refilling and valve leak testing.
 
 ## Documenting inspections without paper gaps
+
+![Field technician capturing a live camera photo of a fire extinguisher pressure gauge to attach verifiable GPS and timestamp proof](/images/blog/gps-photo-proof-extinguisher-check.jpg "Attaching a live camera photo and GPS timestamp to each Asset Tag ID removes disputes over whether every floor was checked.")
 
 When an agency maintains 20 to 60 client buildings, handwritten maintenance tags alone create disputes at renewal time. Building committees and fire officers want proof that a technician physically checked each floor on the stated date.
 

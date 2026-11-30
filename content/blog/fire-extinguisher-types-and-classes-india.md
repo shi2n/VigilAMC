@@ -3,8 +3,13 @@ title: "Fire Extinguisher Types & Fire Classes: A Guide for Indian Buildings"
 metaTitle: "Fire Extinguisher Types & Fire Classes: Guide for India"
 slug: "fire-extinguisher-types-and-classes-india"
 excerpt: "Which fire extinguisher fits Class A, B, C, D, electrical, and kitchen oil fires under IS 2190 and IS 15683, plus how Indian buildings choose the right mix."
+description: "Which fire extinguisher fits Class A, B, C, D, electrical, and kitchen oil fires under IS 2190 and IS 15683, plus how Indian buildings choose the right mix."
+coverImage: "/images/blog/extinguisher-types-lineup-hero.jpg"
+coverImageAlt: "Row of ABC dry powder, CO2 with discharge horn, and foam fire extinguishers mounted along a bright Indian commercial building corridor"
+ogImage: "/images/blog/extinguisher-types-lineup-hero.jpg"
 publishedAt: "2026-11-29"
-updatedAt: "2026-11-29"
+updatedAt: "2026-11-30"
+canonical: "https://blog.vigilamc.com/fire-extinguisher-types-and-classes-india"
 author: "Shaizan"
 authorRole: "Founder, VigilAMC"
 category: "Standards"
@@ -51,9 +56,13 @@ A licensed fire agency sizes placement density, travel distance, and mounting he
 
 ## Why "ABC everywhere" fails both safety and compliance
 
+![Commercial server room aisle protected by overhead fire suppression pipes where CO2 or clean-agent extinguishers prevent electrical equipment damage](/images/blog/datacentre-electrical-suppression.jpg "Electrical panels and server rooms need CO2 or clean-agent protection rather than dry powder, which damages sensitive hardware.")
+
 ABC powder is versatile, yet it is the wrong choice in two common rooms. In server rooms and electrical panels, powder damages live equipment and can blind the operator, so CO2 is the right choice. In commercial kitchens, spraying powder onto burning oil causes splashing; wet chemical is required instead. Inspectors and auditors routinely check extinguisher types against each room's actual risk instead of checking cylinder counts alone. A mismatched cylinder is quick to fix before an audit and awkward to explain during one.
 
 ## How to read an extinguisher label (60-second check)
+
+![Fire safety technician checking the pressure gauge, safety pull pin, and valve collar on a wall-mounted fire extinguisher with a tablet](/images/blog/inspector-gauge-label-check.jpg "Confirm the ISI mark, class symbols, gauge band, and tamper seal during every routine floor round.")
 
 1. ISI mark with the IS 15683 reference: without it, the cylinder is not compliant for installation.
 2. Class symbols (A, B, C, D, and electrical): confirm they match the room's risk.

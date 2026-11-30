@@ -3,8 +3,13 @@ title: "Hydrotesting Fire Extinguishers: Intervals & Process"
 metaTitle: "Hydrotesting Fire Extinguishers: Intervals & Process"
 slug: "hydrotesting-fire-extinguishers-intervals-process"
 excerpt: "How fire extinguisher hydrostatic testing works under IS 2190, testing intervals, pass vs fail signs, and what fire auditors check in your records."
+description: "How fire extinguisher hydrostatic testing works under IS 2190, testing intervals, pass vs fail signs, and what fire auditors check in your records."
+coverImage: "/images/blog/hydrotesting-workshop-rig-hero.jpg"
+coverImageAlt: "Hydrostatic pressure test rig with analog brass pressure manifold and red fire extinguisher cylinders inside a licensed testing workshop cage"
+ogImage: "/images/blog/hydrotesting-workshop-rig-hero.jpg"
 publishedAt: "2026-11-29"
-updatedAt: "2026-11-29"
+updatedAt: "2026-11-30"
+canonical: "https://blog.vigilamc.com/hydrotesting-fire-extinguishers-intervals-process"
 author: "Shaizan"
 authorRole: "Founder, VigilAMC"
 category: "Standards"
@@ -46,9 +51,13 @@ A condemned cylinder must be replaced. Retired cylinders should be disposed of t
 
 ## Who should perform hydrotests?
 
+![Large Indian industrial facility floor with overhead fire protection lines where dozens of extinguisher cylinders require scheduled batch hydrotesting](/images/blog/industrial-cylinder-compliance-floor.jpg "Large factories and commercial complexes schedule hydrotesting in tracked batches so no production zone loses fire cover during workshop turnaround.")
+
 Hydrotesting is specialised work for certified agencies with calibrated test rigs, proper filling equipment, and IS-marked refilling practice. It is not a field-technician task and never a DIY job. When you contract it, the agency should provide the test certificate and the cylinder stamp, and both should match your asset register (Asset Tag ID matched to the cylinder serial number).
 
 ## Record-keeping: what auditors look for
+
+![Organized fire safety compliance audit binder with numbered tabs and metal inspection tag on a facility office desk](/images/blog/fire-inspection-document-binder.jpg "Auditors match cylinder serial numbers on hydrotest certificates directly against your site asset register and monthly service logs.")
 
 - Test date stamped or tagged on each cylinder
 - Test certificate with cylinder serial numbers

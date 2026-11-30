@@ -2,8 +2,13 @@
 title: "How to prepare a Form B fire safety certificate without last-minute scrambles"
 slug: "form-b-fire-safety-compliance-india"
 excerpt: "What licensed fire agencies and building societies need in place before the January and July Form B filing windows, and how continuous inspection logs prevent renewal delays."
+description: "What licensed fire agencies and building societies need in place before the January and July Form B filing windows, and how continuous inspection logs prevent renewal delays."
+coverImage: "/images/blog/form-b-building-lobby-hero.jpg"
+coverImageAlt: "Licensed fire safety engineer inspecting a recessed building fire hydrant cabinet alongside a housing society manager in a sunlit lobby"
+ogImage: "/images/blog/form-b-building-lobby-hero.jpg"
 publishedAt: "2026-11-24"
-updatedAt: "2026-11-24"
+updatedAt: "2026-11-30"
+canonical: "https://blog.vigilamc.com/form-b-fire-safety-compliance-india"
 author: "Shaizan"
 authorRole: "Founder, VigilAMC"
 category: "Compliance"
@@ -17,6 +22,8 @@ Every January and July, housing society managers and commercial facility heads r
 When inspection logs live in scattered notebooks and WhatsApp chats, putting that file together turns into a week of phone calls. Keeping records structured throughout the six-month cycle removes that rush completely.
 
 ## What Form B covers across a building
+
+![Fire safety engineer checking red fire pump room pipelines and analog pressure gauges while logging test readings on a rugged tablet](/images/blog/pump-room-pressure-check.jpg "Bi-annual Form B verification covers active fire pumps, pressure switches, wet risers, sprinklers, alarms, and extinguishers across every floor.")
 
 Form B is a declaration by a licensed agency that the fire prevention and life safety installations in the premises have been tested and found in working order. Depending on the occupancy class and height under NBC 2016 Part 4, the scope typically includes:
 
@@ -37,6 +44,8 @@ Most delays happen because of missing evidence or unclosed defects found too lat
 - Missing client sign-off: the technician finished the service, but no facility manager signed off on the visit date or defect quotation.
 
 ## Building a six-month rhythm that scales
+
+![Building facility manager signing a digital fire safety service report on a tablet after an inspection round](/images/blog/client-digital-signoff-handover.jpg "Monthly inspections with on-site digital sign-offs turn January and July Form B submissions into a routine export instead of a last-minute rush.")
 
 Instead of treating Form B as a twice-a-year event, split the work into predictable monthly checkpoints:
 
