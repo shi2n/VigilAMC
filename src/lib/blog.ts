@@ -20,6 +20,7 @@ export type MarkdownBlock =
   | { type: 'ol'; items: string[] }
   | { type: 'blockquote'; text: string; items?: string[] }
   | { type: 'table'; headers: string[]; rows: string[][] }
+  | { type: 'image'; src: string; alt: string; caption?: string }
   | { type: 'hr' };
 
 export interface BlogPostMeta {
@@ -27,6 +28,9 @@ export interface BlogPostMeta {
   title: string;
   metaTitle?: string;
   excerpt: string;
+  coverImage?: string;
+  coverImageAlt?: string;
+  ogImage?: string;
   publishedAt: string;
   updatedAt?: string;
   author: string;
@@ -182,6 +186,24 @@ export function parseMarkdownBlocks(markdown: string): {
       continue;
     }
 
+    // Standalone Markdown image: ![alt](src) or ![alt](src "optional caption")
+    const imgMatch = line.match(
+      /^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]+)")?\)$/
+    );
+    if (imgMatch) {
+      const alt = imgMatch[1].trim();
+      const src = imgMatch[2].trim();
+      const caption = imgMatch[3]?.trim();
+      blocks.push({
+        type: 'image',
+        src,
+        alt,
+        ...(caption ? { caption } : {}),
+      });
+      i++;
+      continue;
+    }
+
     // Markdown table
     if (
       line.startsWith('|') &&
@@ -255,6 +277,7 @@ export function parseMarkdownBlocks(markdown: string): {
       !/^[-*]\s+/.test(lines[i].trim()) &&
       !/^\d+\.\s+/.test(lines[i].trim()) &&
       !lines[i].trim().startsWith('|') &&
+      !/^!\[[^\]]*\]\([^)]+\)$/.test(lines[i].trim()) &&
       !/^-{3,}$/.test(lines[i].trim())
     ) {
       paraLines.push(lines[i].trim());
@@ -355,6 +378,11 @@ function loadPostFromFile(filename: string): BlogPost | null {
   const title = unquote(data.title || fallbackSlug);
   const metaTitle = data.metaTitle ? unquote(data.metaTitle) : undefined;
   const excerpt = unquote(data.excerpt || '');
+  const coverImage = data.coverImage ? unquote(data.coverImage) : undefined;
+  const coverImageAlt = data.coverImageAlt
+    ? unquote(data.coverImageAlt)
+    : undefined;
+  const ogImage = data.ogImage ? unquote(data.ogImage) : undefined;
   const publishedAt = unquote(data.publishedAt || '2026-11-28');
   const updatedAt = data.updatedAt ? unquote(data.updatedAt) : undefined;
   const author = unquote(data.author || 'Shaizan');
@@ -374,6 +402,9 @@ function loadPostFromFile(filename: string): BlogPost | null {
     title,
     metaTitle,
     excerpt,
+    coverImage,
+    coverImageAlt,
+    ogImage,
     publishedAt,
     updatedAt,
     author,

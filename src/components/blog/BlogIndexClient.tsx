@@ -104,58 +104,87 @@ export function BlogIndexClient({
             className="absolute -top-24 -right-24 w-72 h-72 rounded-full ember-glow-plane"
             aria-hidden="true"
           />
-          <div className="relative z-10 max-w-3xl space-y-4">
-            <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
-              <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#FFF4EC] border border-[#FED7AA] text-[#C2410C] uppercase tracking-wider">
-                Featured Guide
-              </span>
-              <span className="inline-flex items-center gap-1 text-[#C2410C]">
-                <Tag className="w-3.5 h-3.5" aria-hidden="true" />
-                {featuredPost.category}
-              </span>
-              <span className="inline-flex items-center gap-1 text-[#57534E]">
-                <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
-                {formatDisplay(featuredPost.publishedAt)}
-              </span>
-              <span className="inline-flex items-center gap-1 text-[#57534E]">
-                <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                {featuredPost.readingTime}
-              </span>
-            </div>
-
-            <h2 className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-[#1C1917] leading-tight">
-              <Link
-                href={articleHref(featuredPost.slug)}
-                className="hover:text-[#C2410C] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] rounded"
-              >
-                {featuredPost.title}
-              </Link>
-            </h2>
-
-            <p className="text-base sm:text-lg text-[#44403C] leading-relaxed">
-              {featuredPost.excerpt}
-            </p>
-
-            <div className="pt-2 flex flex-wrap items-center justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-2">
-                {featuredPost.tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="px-2.5 py-1 rounded-lg bg-[#FFF8F2] border border-[#FED7AA]/70 text-xs font-medium text-[#57534E]"
-                  >
-                    {tag}
-                  </span>
-                ))}
+          <div
+            className={`relative z-10 ${
+              featuredPost.coverImage
+                ? 'grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-8 items-center'
+                : 'max-w-3xl'
+            }`}
+          >
+            <div
+              className={`${
+                featuredPost.coverImage ? 'lg:col-span-7 order-2 lg:order-1' : ''
+              } space-y-4`}
+            >
+              <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+                <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#FFF4EC] border border-[#FED7AA] text-[#C2410C] uppercase tracking-wider">
+                  Featured Guide
+                </span>
+                <span className="inline-flex items-center gap-1 text-[#C2410C]">
+                  <Tag className="w-3.5 h-3.5" aria-hidden="true" />
+                  {featuredPost.category}
+                </span>
+                <span className="inline-flex items-center gap-1 text-[#57534E]">
+                  <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                  {formatDisplay(featuredPost.publishedAt)}
+                </span>
+                <span className="inline-flex items-center gap-1 text-[#57534E]">
+                  <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                  {featuredPost.readingTime}
+                </span>
               </div>
 
+              <h2 className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-[#1C1917] leading-tight">
+                <Link
+                  href={articleHref(featuredPost.slug)}
+                  className="hover:text-[#C2410C] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] rounded"
+                >
+                  {featuredPost.title}
+                </Link>
+              </h2>
+
+              <p className="text-base sm:text-lg text-[#44403C] leading-relaxed">
+                {featuredPost.excerpt}
+              </p>
+
+              <div className="pt-2 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  {featuredPost.tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="px-2.5 py-1 rounded-lg bg-[#FFF8F2] border border-[#FED7AA]/70 text-xs font-medium text-[#57534E]"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+
+                <Link
+                  href={articleHref(featuredPost.slug)}
+                  className="btn-flame inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white"
+                >
+                  <span>Read guide</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+
+            {featuredPost.coverImage && (
               <Link
                 href={articleHref(featuredPost.slug)}
-                className="btn-flame inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white"
+                className="lg:col-span-5 order-1 lg:order-2 block overflow-hidden rounded-2xl border border-[#FED7AA]/80 bg-[#FFF8F2]"
               >
-                <span>Read guide</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                <img
+                  src={featuredPost.coverImage}
+                  alt={featuredPost.coverImageAlt || featuredPost.title}
+                  width={1200}
+                  height={675}
+                  fetchPriority="high"
+                  decoding="async"
+                  className="w-full aspect-[16/9] object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                />
               </Link>
-            </div>
+            )}
           </div>
         </article>
       )}
@@ -166,48 +195,67 @@ export function BlogIndexClient({
           {listPosts.map((post) => (
             <article
               key={post.slug}
-              className="corp-card bg-white/90 p-6 sm:p-7 flex flex-col justify-between gap-5 border border-[#FED7AA]/70"
+              className="corp-card bg-white/90 overflow-hidden flex flex-col justify-between border border-[#FED7AA]/70"
             >
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
-                  <span className="px-2.5 py-1 rounded-lg bg-[#FFF4EC] text-[#C2410C] border border-[#FED7AA]/70">
-                    {post.category}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-[#57534E]">
-                    <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
-                    {formatDisplay(post.publishedAt)}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-[#57534E]">
-                    <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                    {post.readingTime}
-                  </span>
-                </div>
-
-                <h3 className="font-display text-xl font-bold text-[#1C1917] leading-snug">
-                  <Link
-                    href={articleHref(post.slug)}
-                    className="hover:text-[#C2410C] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] rounded"
-                  >
-                    {post.title}
-                  </Link>
-                </h3>
-
-                <p className="text-sm text-[#44403C] leading-relaxed">
-                  {post.excerpt}
-                </p>
-              </div>
-
-              <div className="pt-4 border-t border-[#FED7AA]/50 flex items-center justify-between gap-3">
-                <span className="text-xs font-medium text-[#57534E]">
-                  By {post.author}
-                </span>
+              {post.coverImage && (
                 <Link
                   href={articleHref(post.slug)}
-                  className="inline-flex items-center gap-1.5 text-sm font-bold text-[#C2410C] hover:text-[#9A3412] transition-colors"
+                  className="block overflow-hidden border-b border-[#FED7AA]/60 bg-[#FFF8F2]"
                 >
-                  <span>Read article</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  <img
+                    src={post.coverImage}
+                    alt={post.coverImageAlt || post.title}
+                    width={1200}
+                    height={675}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full aspect-[16/9] object-cover hover:scale-[1.02] transition-transform duration-300"
+                  />
                 </Link>
+              )}
+
+              <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between gap-5">
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+                    <span className="px-2.5 py-1 rounded-lg bg-[#FFF4EC] text-[#C2410C] border border-[#FED7AA]/70">
+                      {post.category}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[#57534E]">
+                      <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                      {formatDisplay(post.publishedAt)}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[#57534E]">
+                      <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                      {post.readingTime}
+                    </span>
+                  </div>
+
+                  <h3 className="font-display text-xl font-bold text-[#1C1917] leading-snug">
+                    <Link
+                      href={articleHref(post.slug)}
+                      className="hover:text-[#C2410C] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] rounded"
+                    >
+                      {post.title}
+                    </Link>
+                  </h3>
+
+                  <p className="text-sm text-[#44403C] leading-relaxed">
+                    {post.excerpt}
+                  </p>
+                </div>
+
+                <div className="pt-4 border-t border-[#FED7AA]/50 flex items-center justify-between gap-3">
+                  <span className="text-xs font-medium text-[#57534E]">
+                    By {post.author}
+                  </span>
+                  <Link
+                    href={articleHref(post.slug)}
+                    className="inline-flex items-center gap-1.5 text-sm font-bold text-[#C2410C] hover:text-[#9A3412] transition-colors"
+                  >
+                    <span>Read article</span>
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </Link>
+                </div>
               </div>
             </article>
           ))}

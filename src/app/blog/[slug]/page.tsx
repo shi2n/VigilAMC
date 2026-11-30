@@ -34,6 +34,12 @@ export function generateMetadata({ params }: BlogArticlePageProps): Metadata {
 
   const canonicalUrl = `${SITE_CONFIG.BLOG_URL}/${post.slug}`;
   const seoTitle = post.metaTitle || post.title;
+  const rawOgImage = post.ogImage || post.coverImage;
+  const absoluteOgImage = rawOgImage
+    ? rawOgImage.startsWith('http')
+      ? rawOgImage
+      : `${SITE_CONFIG.SITE_URL}${rawOgImage}`
+    : undefined;
 
   return {
     title: seoTitle,
@@ -54,12 +60,25 @@ export function generateMetadata({ params }: BlogArticlePageProps): Metadata {
       modifiedTime: post.updatedAt || post.publishedAt,
       authors: [post.author],
       tags: post.tags,
+      ...(absoluteOgImage
+        ? {
+            images: [
+              {
+                url: absoluteOgImage,
+                width: 1200,
+                height: 675,
+                alt: post.coverImageAlt || post.title,
+              },
+            ],
+          }
+        : {}),
     },
     twitter: {
       card: 'summary_large_image',
       title: seoTitle,
       description: post.excerpt,
       creator: '@vigilamc',
+      ...(absoluteOgImage ? { images: [absoluteOgImage] } : {}),
     },
   };
 }
@@ -79,10 +98,18 @@ export default function BlogArticlePage({ params }: BlogArticlePageProps) {
   const relatedPosts = getRelatedPosts(post.slug, post.category, 2);
   const tocHeadings = post.headings.filter((h) => h.level === 2);
 
+  const rawCoverImage = post.ogImage || post.coverImage;
+  const absoluteCoverImage = rawCoverImage
+    ? rawCoverImage.startsWith('http')
+      ? rawCoverImage
+      : `${SITE_CONFIG.SITE_URL}${rawCoverImage}`
+    : undefined;
+
   const articleSchema = {
     '@type': 'Article',
     headline: post.title,
     description: post.excerpt,
+    ...(absoluteCoverImage ? { image: absoluteCoverImage } : {}),
     datePublished: post.publishedAt,
     dateModified: post.updatedAt || post.publishedAt,
     mainEntityOfPage: {
@@ -199,6 +226,20 @@ export default function BlogArticlePage({ params }: BlogArticlePageProps) {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
           {/* Article Prose */}
           <article className="lg:col-span-8 space-y-8">
+            {post.coverImage && (
+              <figure className="overflow-hidden rounded-2xl border border-[#FED7AA]/80 bg-[#FFF8F2]/60 shadow-[0_24px_60px_-28px_rgba(28,25,23,0.2)]">
+                <img
+                  src={post.coverImage}
+                  alt={post.coverImageAlt || post.title}
+                  width={1200}
+                  height={675}
+                  fetchPriority="high"
+                  decoding="async"
+                  className="w-full aspect-[16/9] object-cover block"
+                />
+              </figure>
+            )}
+
             <MarkdownRenderer blocks={post.blocks} />
 
             {/* Tags */}

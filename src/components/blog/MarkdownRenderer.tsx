@@ -195,6 +195,30 @@ export function MarkdownRenderer({ blocks }: { blocks: MarkdownBlock[] }) {
           );
         }
 
+        if (block.type === 'image') {
+          return (
+            <figure
+              key={`img-${index}`}
+              className="my-8 overflow-hidden rounded-2xl border border-[#FED7AA]/80 bg-[#FFF8F2]/60 shadow-[0_18px_40px_-24px_rgba(28,25,23,0.18)]"
+            >
+              <img
+                src={block.src}
+                alt={block.alt}
+                width={1200}
+                height={675}
+                loading="lazy"
+                decoding="async"
+                className="w-full aspect-[16/9] object-cover block"
+              />
+              {block.caption && (
+                <figcaption className="px-4 py-3 text-xs sm:text-sm text-[#57534E] leading-relaxed border-t border-[#FED7AA]/50 bg-[#FFF8F2]/85">
+                  {block.caption}
+                </figcaption>
+              )}
+            </figure>
+          );
+        }
+
         if (block.type === 'hr') {
           return (
             <hr
