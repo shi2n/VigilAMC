@@ -630,9 +630,9 @@ export default function LoginPage() {
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    const cleanCode = signupOtpCode.replace(/\D/g, '').slice(0, 6);
-    if (cleanCode.length !== 6) {
-      const msg = 'Enter the full 6-digit verification code sent to your email.';
+    const cleanCode = signupOtpCode.replace(/\D/g, '').slice(0, 8);
+    if (cleanCode.length < 6 || cleanCode.length > 8) {
+      const msg = 'Enter the full 6 to 8 digit verification code sent to your email.';
       setErrorMsg(msg);
       toast.error(msg);
       return;
@@ -658,13 +658,17 @@ export default function LoginPage() {
       if (verifyResult.error) {
         const lowerErr = (verifyResult.error.message || '').toLowerCase();
         if (lowerErr.includes('expired') || lowerErr.includes('invalid')) {
-          const signupRetry = await otpSupabase.auth.verifyOtp({
-            email: cleanEmail,
-            token: cleanCode,
-            type: 'signup',
-          });
-          if (!signupRetry.error && signupRetry.data?.session) {
-            verifyResult = signupRetry;
+          const fallbackTypes: Array<'signup' | 'magiclink'> = ['signup', 'magiclink'];
+          for (const fallbackType of fallbackTypes) {
+            const retry = await otpSupabase.auth.verifyOtp({
+              email: cleanEmail,
+              token: cleanCode,
+              type: fallbackType,
+            });
+            if (!retry.error && retry.data?.session) {
+              verifyResult = retry;
+              break;
+            }
           }
         }
       }
@@ -820,7 +824,7 @@ export default function LoginPage() {
       setForgotStep('verify_otp');
       setForgotResendCooldown(60);
 
-      const sentMsg = `6-digit recovery code sent to ${cleanEmail}. Enter the code below.`;
+      const sentMsg = `Recovery code sent to ${cleanEmail}. Enter the full code below.`;
       setSuccessMsg(sentMsg);
       toast.success(`Recovery code sent to ${cleanEmail}.`);
     } catch (err: any) {
@@ -848,9 +852,9 @@ export default function LoginPage() {
 
       setForgotOtpCode('');
       setForgotResendCooldown(60);
-      const resentMsg = `New 6-digit recovery code sent to ${cleanEmail}. Use this latest code.`;
+      const resentMsg = `New recovery code sent to ${cleanEmail}. Use this latest code.`;
       setSuccessMsg(resentMsg);
-      toast.success('New 6-digit recovery code sent.');
+      toast.success('New recovery code sent.');
     } catch (err: any) {
       const msg = err?.message || 'Could not resend recovery code. Try again.';
       setErrorMsg(msg);
@@ -865,9 +869,9 @@ export default function LoginPage() {
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    const cleanCode = forgotOtpCode.replace(/\D/g, '').slice(0, 6);
-    if (cleanCode.length !== 6) {
-      const msg = 'Enter the full 6-digit recovery code from your email.';
+    const cleanCode = forgotOtpCode.replace(/\D/g, '').slice(0, 8);
+    if (cleanCode.length < 6 || cleanCode.length > 8) {
+      const msg = 'Enter the full 6 to 8 digit recovery code from your email.';
       setErrorMsg(msg);
       toast.error(msg);
       return;
@@ -901,11 +905,11 @@ export default function LoginPage() {
       setForgotNewPassword('');
       setForgotConfirmPassword('');
       setForgotStep('new_password');
-      const verifiedMsg = '6-digit code verified. Enter your new password below.';
+      const verifiedMsg = 'Code verified. Enter your new password below.';
       setSuccessMsg(verifiedMsg);
       toast.success('Code verified. Set your new password.');
     } catch (err: any) {
-      const msg = err?.message || 'Invalid or expired 6-digit code. Check your latest email or resend.';
+      const msg = err?.message || 'Invalid or expired code. Enter all digits from your latest email or resend.';
       setErrorMsg(msg);
       toast.error(msg);
     } finally {
@@ -1273,14 +1277,14 @@ export default function LoginPage() {
               }`}
             >
               {mode === 'SIGN_IN' &&
-                (signInMethod === 'EMAIL_OTP' ? '6-DIGIT EMAIL OTP' : 'AGENCY WORKSPACE')}
+                (signInMethod === 'EMAIL_OTP' ? 'EMAIL OTP LOGIN' : 'AGENCY WORKSPACE')}
               {mode === 'SIGN_UP' &&
-                (signupStep === 'verify_otp' ? 'STEP 2 OF 2 · 6-DIGIT OTP' : 'FREE TESTING ACCESS')}
+                (signupStep === 'verify_otp' ? 'STEP 2 OF 2 · VERIFY EMAIL OTP' : 'FREE TESTING ACCESS')}
               {mode === 'FORGOT_PASSWORD' &&
                 (forgotStep === 'email'
                   ? 'STEP 1 OF 3 · PASSWORD RECOVERY'
                   : forgotStep === 'verify_otp'
-                    ? 'STEP 2 OF 3 · 6-DIGIT RECOVERY OTP'
+                    ? 'STEP 2 OF 3 · RECOVERY OTP'
                     : 'STEP 3 OF 3 · SET NEW PASSWORD')}
               {mode === 'COMPLETE_PROFILE' && 'SETUP WORKSPACE'}
             </div>
@@ -1300,24 +1304,24 @@ export default function LoginPage() {
                 (forgotStep === 'email'
                   ? 'Reset your password.'
                   : forgotStep === 'verify_otp'
-                    ? 'Enter your 6-digit code.'
+                    ? 'Enter your recovery code.'
                     : 'Set a new password.')}
               {mode === 'COMPLETE_PROFILE' && 'Complete agency setup.'}
             </h1>
             <p className="text-xs sm:text-sm text-[#44403C] leading-snug">
               {mode === 'SIGN_IN' &&
                 (signInMethod === 'EMAIL_OTP'
-                  ? 'Sign in with a 6-digit code sent to your registered email.'
+                  ? 'Sign in with a verification code sent to your registered email.'
                   : 'Log in to your VigilAMC workspace.')}
               {mode === 'SIGN_UP' &&
                 (signupStep === 'verify_otp'
-                  ? `Enter the 6-digit code sent to ${signupNormalizedEmail} to activate your agency account.`
-                  : 'Enter your details and verify your email with a 6-digit code to start free testing access.')}
+                  ? `Enter the verification code sent to ${signupNormalizedEmail} to activate your agency account.`
+                  : 'Enter your details and verify your email with an OTP code to start free testing access.')}
               {mode === 'FORGOT_PASSWORD' &&
                 (forgotStep === 'email'
-                  ? 'Enter your registered email to receive a 6-digit password recovery code.'
+                  ? 'Enter your registered email to receive a password recovery code.'
                   : forgotStep === 'verify_otp'
-                    ? `Enter the 6-digit recovery code sent to ${forgotNormalizedEmail}.`
+                    ? `Enter the recovery code sent to ${forgotNormalizedEmail}.`
                     : `Recovery code verified for ${forgotNormalizedEmail}. Choose your new password below.`)}
               {mode === 'COMPLETE_PROFILE' && 'Specify your agency name and phone to initialize your workspace.'}
             </p>
@@ -1944,17 +1948,17 @@ export default function LoginPage() {
                     </button>
                   </div>
 
-                  {/* 6-digit OTP input */}
+                  {/* 6 to 8 digit OTP input */}
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label
                         htmlFor="signup-otp-code"
                         className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider"
                       >
-                        6-Digit Verification Code
+                        Email Verification Code
                       </label>
                       <span className="text-[11px] font-mono font-semibold text-[#EA580C]">
-                        {signupOtpCode.length}/6
+                        6–8 digits
                       </span>
                     </div>
                     <OtpCodeInput
@@ -1964,21 +1968,22 @@ export default function LoginPage() {
                         setSignupOtpCode(nextVal);
                         if (errorMsg) setErrorMsg(null);
                       }}
-                      length={6}
+                      minLength={6}
+                      maxLength={8}
                       autoFocus
                       disabled={loading}
-                      ariaLabel="6-digit signup verification code"
+                      ariaLabel="Signup verification code (6 to 8 digits)"
                       testIdPrefix="signup-otp-digit"
                     />
                     <p className="mt-1.5 text-[11px] text-[#57534E]">
-                      Enter the 6-digit code from VigilAMC to verify your email and finish signup.
+                      Enter the full 6 or 8 digit code from VigilAMC to verify your email and finish signup.
                     </p>
                   </div>
 
                   {/* Verify & Create Account CTA */}
                   <button
                     type="submit"
-                    disabled={loading || signupOtpCode.length !== 6}
+                    disabled={loading || signupOtpCode.length < 6 || signupOtpCode.length > 8}
                     data-testid="signup-verify-otp-btn"
                     className="w-full min-h-[46px] h-12 bg-[#EA580C] hover:bg-[#F97316] active:bg-[#C2410C] disabled:opacity-50 text-white font-bold text-sm rounded-xl shadow-md shadow-[#EA580C]/25 transition-all flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#F97316]"
                   >
@@ -2016,7 +2021,7 @@ export default function LoginPage() {
                           <span>Resend in {signupResendCooldown}s</span>
                         </>
                       ) : (
-                        <span>Resend 6-Digit Code</span>
+                        <span>Resend Code</span>
                       )}
                     </button>
                   </div>
@@ -2070,11 +2075,11 @@ export default function LoginPage() {
                       {loading ? (
                         <>
                           <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                          <span>Sending 6-Digit Code...</span>
+                          <span>Sending Code...</span>
                         </>
                       ) : (
                         <>
-                          <span>Send 6-Digit Code</span>
+                          <span>Send Recovery Code</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </>
                       )}
@@ -2129,17 +2134,17 @@ export default function LoginPage() {
                     </button>
                   </div>
 
-                  {/* 6-digit Recovery OTP Input */}
+                  {/* 6 to 8 digit Recovery OTP Input */}
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label
                         htmlFor="forgot-otp-code"
                         className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider"
                       >
-                        6-Digit Recovery Code
+                        Recovery Verification Code
                       </label>
                       <span className="text-[11px] font-mono font-semibold text-[#EA580C]">
-                        {forgotOtpCode.length}/6
+                        6–8 digits
                       </span>
                     </div>
                     <OtpCodeInput
@@ -2149,27 +2154,28 @@ export default function LoginPage() {
                         setForgotOtpCode(nextVal);
                         if (errorMsg) setErrorMsg(null);
                       }}
-                      length={6}
+                      minLength={6}
+                      maxLength={8}
                       autoFocus
                       disabled={loading}
-                      ariaLabel="6-digit password recovery code"
+                      ariaLabel="Password recovery code (6 to 8 digits)"
                       testIdPrefix="forgot-otp-digit"
                     />
                     <p className="mt-1.5 text-[11px] text-[#57534E]">
-                      Enter the 6-digit code sent to your inbox to verify ownership before setting a new password.
+                      Enter the full 6 or 8 digit code sent to your inbox to verify ownership before setting a new password.
                     </p>
                   </div>
 
                   <button
                     type="submit"
-                    disabled={loading || forgotOtpCode.length !== 6}
+                    disabled={loading || forgotOtpCode.length < 6 || forgotOtpCode.length > 8}
                     data-testid="forgot-verify-otp-btn"
                     className="w-full min-h-[44px] h-11 bg-[#EA580C] hover:bg-[#F97316] active:bg-[#C2410C] disabled:opacity-50 text-white font-bold text-sm rounded-xl shadow-md shadow-[#EA580C]/25 transition-all flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#F97316]"
                   >
                     {loading ? (
                       <>
                         <RefreshCw className="w-4 h-4 animate-spin" />
-                        <span>Verifying 6-Digit Code...</span>
+                        <span>Verifying Code...</span>
                       </>
                     ) : (
                       <>
@@ -2211,7 +2217,7 @@ export default function LoginPage() {
                           <span>Resend in {forgotResendCooldown}s</span>
                         </>
                       ) : (
-                        <span>Resend 6-Digit Code</span>
+                        <span>Resend Code</span>
                       )}
                     </button>
                   </div>

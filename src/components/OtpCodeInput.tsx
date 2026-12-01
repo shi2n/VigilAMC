@@ -1,12 +1,14 @@
 'use client';
 
 import React, { useRef, useEffect } from 'react';
+import { KeyRound } from 'lucide-react';
 
 export interface OtpCodeInputProps {
   id?: string;
   value: string;
   onChange: (nextValue: string) => void;
-  length?: number;
+  minLength?: number;
+  maxLength?: number;
   disabled?: boolean;
   autoFocus?: boolean;
   ariaLabel?: string;
@@ -17,148 +19,94 @@ export function OtpCodeInput({
   id = 'otp-code',
   value,
   onChange,
-  length = 6,
+  minLength = 6,
+  maxLength = 8,
   disabled = false,
   autoFocus = false,
-  ariaLabel = '6-digit verification code',
+  ariaLabel = 'Email verification code (6 to 8 digits)',
   testIdPrefix = 'otp-digit',
 }: OtpCodeInputProps) {
-  const inputsRef = useRef<Array<HTMLInputElement | null>>([]);
-  const cleanDigits = value.replace(/\D/g, '').slice(0, length);
-  const chars = Array.from({ length }, (_, i) => cleanDigits[i] ?? '');
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const cleanDigits = value.replace(/\D/g, '').slice(0, maxLength);
+  const isReady = cleanDigits.length >= minLength && cleanDigits.length <= maxLength;
 
   useEffect(() => {
     if (autoFocus && !disabled) {
-      inputsRef.current[0]?.focus();
+      inputRef.current?.focus();
     }
   }, [autoFocus, disabled]);
 
-  const focusIndex = (idx: number) => {
-    const clamped = Math.max(0, Math.min(length - 1, idx));
-    const target = inputsRef.current[clamped];
-    if (target) {
-      target.focus();
-      target.select();
-    }
-  };
-
-  const commitChars = (nextChars: string[]) => {
-    onChange(nextChars.join('').replace(/\D/g, '').slice(0, length));
-  };
-
-  const handleChange = (index: number, raw: string) => {
-    const digits = raw.replace(/\D/g, '');
-
-    if (!digits) {
-      const next = [...chars];
-      next[index] = '';
-      commitChars(next);
-      return;
-    }
-
-    // Handle multi-digit paste or OS one-time-code autofill
-    if (digits.length > 1) {
-      const next = [...chars];
-      const startAt = digits.length >= length ? 0 : index;
-      for (let i = 0; i < digits.length && startAt + i < length; i++) {
-        next[startAt + i] = digits[i];
-      }
-      commitChars(next);
-      const nextFocus = Math.min(length - 1, startAt + digits.length - 1);
-      focusIndex(nextFocus);
-      return;
-    }
-
-    const next = [...chars];
-    next[index] = digits;
-    commitChars(next);
-    if (index < length - 1) {
-      focusIndex(index + 1);
-    }
-  };
-
-  const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Backspace') {
-      e.preventDefault();
-      const next = [...chars];
-      if (next[index]) {
-        next[index] = '';
-        commitChars(next);
-      } else if (index > 0) {
-        next[index - 1] = '';
-        commitChars(next);
-        focusIndex(index - 1);
-      }
-      return;
-    }
-
-    if (e.key === 'Delete') {
-      e.preventDefault();
-      const next = [...chars];
-      next[index] = '';
-      commitChars(next);
-      return;
-    }
-
-    if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      if (index > 0) focusIndex(index - 1);
-      return;
-    }
-
-    if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      if (index < length - 1) focusIndex(index + 1);
-      return;
-    }
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const digits = e.target.value.replace(/\D/g, '').slice(0, maxLength);
+    onChange(digits);
   };
 
   const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     e.preventDefault();
-    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, length);
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, maxLength);
     if (!pasted) return;
     onChange(pasted);
-    focusIndex(Math.min(length - 1, pasted.length - 1));
   };
 
   return (
     <div
       role="group"
       aria-label={ariaLabel}
-      className="rounded-2xl bg-[#000000] border border-[#27272A] p-2.5 sm:p-3 shadow-inner"
+      className={`rounded-2xl bg-[#000000] border p-2.5 sm:p-3 shadow-inner transition-colors duration-150 motion-reduce:transition-none ${
+        isReady
+          ? 'border-[#EA580C] shadow-[0_0_0_1px_rgba(249,115,22,0.35)]'
+          : 'border-[#27272A]'
+      }`}
     >
-      <div className="grid grid-cols-6 gap-2 sm:gap-2.5">
-        {chars.map((char, index) => {
-          const isFilled = Boolean(char);
-          return (
-            <input
-              key={index}
-              ref={(el) => {
-                inputsRef.current[index] = el;
-              }}
-              id={index === 0 ? id : `${id}-${index}`}
-              name={index === 0 ? 'otp' : `otp-${index}`}
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              autoComplete={index === 0 ? 'one-time-code' : 'off'}
-              aria-label={`Digit ${index + 1} of ${length}`}
-              data-testid={`${testIdPrefix}-${index}`}
-              disabled={disabled}
-              placeholder="•"
-              value={char}
-              onChange={(e) => handleChange(index, e.target.value)}
-              onKeyDown={(e) => handleKeyDown(index, e)}
-              onPaste={handlePaste}
-              onFocus={(e) => e.currentTarget.select()}
-              className={`w-full h-12 sm:h-14 rounded-xl text-center font-mono text-xl sm:text-2xl font-extrabold text-white caret-[#F97316] bg-[#09090B] border transition-all duration-150 motion-reduce:transition-none focus:outline-none focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/35 disabled:opacity-50 placeholder:text-[#52525B] ${
-                isFilled
-                  ? 'border-[#EA580C] shadow-[0_0_0_1px_rgba(249,115,22,0.35)]'
-                  : 'border-[#27272A] hover:border-[#3F3F46]'
-              }`}
-            />
-          );
-        })}
+      <div className="relative">
+        <KeyRound className="w-4 h-4 text-[#F97316] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <input
+          ref={inputRef}
+          id={id}
+          name="otp"
+          type="text"
+          inputMode="numeric"
+          pattern={`[0-9]{${minLength},${maxLength}}`}
+          maxLength={maxLength}
+          autoComplete="one-time-code"
+          aria-label={ariaLabel}
+          data-testid={`${testIdPrefix}-input`}
+          disabled={disabled}
+          placeholder="Enter 6–8 digit code"
+          value={cleanDigits}
+          onChange={handleChange}
+          onPaste={handlePaste}
+          className="w-full min-h-[52px] pl-10 pr-4 py-2.5 rounded-xl text-center font-mono text-xl sm:text-2xl font-extrabold tracking-[0.35em] text-white caret-[#F97316] bg-[#09090B] border border-[#27272A] transition-all duration-150 motion-reduce:transition-none focus:outline-none focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/35 disabled:opacity-50 placeholder:text-[#71717A] placeholder:text-sm placeholder:font-sans placeholder:font-medium placeholder:tracking-normal"
+        />
+      </div>
+
+      {/* Live digit progress strip for 6 to 8 digit codes */}
+      <div className="mt-2.5 flex items-center justify-between px-1">
+        <div className="flex items-center gap-1.5" aria-hidden="true">
+          {Array.from({ length: maxLength }, (_, idx) => {
+            const filled = idx < cleanDigits.length;
+            const isOptionalSlot = idx >= minLength;
+            return (
+              <span
+                key={idx}
+                className={`h-1.5 rounded-full transition-all duration-150 motion-reduce:transition-none ${
+                  filled
+                    ? 'w-5 bg-[#F97316]'
+                    : isOptionalSlot
+                      ? 'w-2.5 bg-[#27272A]/70'
+                      : 'w-3.5 bg-[#3F3F46]'
+                }`}
+              />
+            );
+          })}
+        </div>
+        <span
+          className={`text-[11px] font-mono font-bold ${
+            isReady ? 'text-[#F97316]' : 'text-[#A1A1AA]'
+          }`}
+        >
+          {cleanDigits.length} {cleanDigits.length === 1 ? 'digit' : 'digits'}
+        </span>
       </div>
     </div>
   );

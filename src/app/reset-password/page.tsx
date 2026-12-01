@@ -310,9 +310,9 @@ function ResetPasswordContent() {
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    const cleanCode = otpCode.replace(/\D/g, '').slice(0, 6);
-    if (cleanCode.length !== 6) {
-      const msg = 'Enter the full 6-digit recovery code from your email.';
+    const cleanCode = otpCode.replace(/\D/g, '').slice(0, 8);
+    if (cleanCode.length < 6 || cleanCode.length > 8) {
+      const msg = 'Enter the full 6 to 8 digit recovery code from your email.';
       setErrorMsg(msg);
       toast.error(msg);
       return;
@@ -435,20 +435,20 @@ function ResetPasswordContent() {
               {isSuccess
                 ? 'Password Updated'
                 : step === 'email'
-                  ? 'Step 1 of 3 · Request 6-Digit Code'
+                  ? 'Step 1 of 3 · Request Recovery Code'
                   : step === 'verify_otp'
-                    ? 'Step 2 of 3 · Verify 6-Digit Code'
+                    ? 'Step 2 of 3 · Verify Recovery Code'
                     : 'Step 3 of 3 · Set New Password'}
             </span>
           </div>
           <h1 className="text-2xl font-extrabold text-[#1C1917] tracking-tight">
-            {step === 'verify_otp' ? 'Enter 6-Digit Code' : 'Reset Your Password'}
+            {step === 'verify_otp' ? 'Enter Recovery Code' : 'Reset Your Password'}
           </h1>
           <p className="text-xs text-[#44403C]">
-            {step === 'email' && 'Enter your registered email to receive a 6-digit recovery code.'}
+            {step === 'email' && 'Enter your registered email to receive a recovery code.'}
             {step === 'verify_otp' && (
               <span>
-                Enter the 6-digit recovery code sent to <strong className="text-[#1C1917]">{userEmail}</strong>.
+                Enter the recovery code sent to <strong className="text-[#1C1917]">{userEmail}</strong>.
               </span>
             )}
             {step === 'new_password' &&
@@ -554,11 +554,11 @@ function ResetPasswordContent() {
               {loading ? (
                 <>
                   <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>Sending 6-Digit Code...</span>
+                  <span>Sending Code...</span>
                 </>
               ) : (
                 <>
-                  <span>Send 6-Digit Recovery Code</span>
+                  <span>Send Recovery Code</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
@@ -614,10 +614,10 @@ function ResetPasswordContent() {
                   htmlFor="reset-page-otp"
                   className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider"
                 >
-                  6-Digit Recovery Code
+                  Recovery Verification Code
                 </label>
                 <span className="text-[11px] font-mono font-semibold text-[#EA580C]">
-                  {otpCode.length}/6
+                  6–8 digits
                 </span>
               </div>
               <OtpCodeInput
@@ -627,17 +627,18 @@ function ResetPasswordContent() {
                   setOtpCode(nextVal);
                   if (errorMsg) setErrorMsg(null);
                 }}
-                length={6}
+                minLength={6}
+                maxLength={8}
                 autoFocus
                 disabled={loading}
-                ariaLabel="6-digit password recovery code"
+                ariaLabel="Password recovery code (6 to 8 digits)"
                 testIdPrefix="reset-otp-digit"
               />
             </div>
 
             <button
               type="submit"
-              disabled={loading || otpCode.length !== 6}
+              disabled={loading || otpCode.length < 6 || otpCode.length > 8}
               data-testid="reset-verify-otp-btn"
               className="w-full min-h-[44px] py-3 bg-[#EA580C] hover:bg-[#F97316] active:bg-[#C2410C] disabled:opacity-50 text-white font-bold text-sm rounded-xl shadow-md shadow-[#EA580C]/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
@@ -679,7 +680,7 @@ function ResetPasswordContent() {
                     <span>Resend in {resendCooldown}s</span>
                   </>
                 ) : (
-                  <span>Resend 6-Digit Code</span>
+                  <span>Resend Code</span>
                 )}
               </button>
             </div>
