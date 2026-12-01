@@ -25,6 +25,7 @@ import {
 import { createClient } from '@/lib/supabase/client';
 import { supabase as otpSupabase } from '@/lib/supabase';
 import { EmailOtpAuth } from '@/components/EmailOtpAuth';
+import { OtpCodeInput } from '@/components/OtpCodeInput';
 import type { Session, User as SupabaseUser } from '@supabase/supabase-js';
 import { SITE_CONFIG } from '@/lib/siteConfig';
 import { toast } from 'sonner';
@@ -60,8 +61,8 @@ export default function LoginPage() {
   const [signupResendCooldown, setSignupResendCooldown] = useState(0);
   const [resendingSignupOtp, setResendingSignupOtp] = useState(false);
 
-  // Two-step Forgot Password state (supports both clickable reset link AND inline recovery OTP)
-  const [forgotStep, setForgotStep] = useState<'email' | 'verify_reset'>('email');
+  // Three-step Forgot Password flow: request email -> verify 6-digit recovery OTP -> set new password
+  const [forgotStep, setForgotStep] = useState<'email' | 'verify_otp' | 'new_password'>('email');
   const [forgotNormalizedEmail, setForgotNormalizedEmail] = useState('');
   const [forgotOtpCode, setForgotOtpCode] = useState('');
   const [forgotNewPassword, setForgotNewPassword] = useState('');
@@ -629,9 +630,9 @@ export default function LoginPage() {
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    const cleanCode = signupOtpCode.replace(/\D/g, '').slice(0, 8);
-    if (cleanCode.length < 6 || cleanCode.length > 8) {
-      const msg = 'Please enter the complete verification code (6 to 8 digits) sent to your email.';
+    const cleanCode = signupOtpCode.replace(/\D/g, '').slice(0, 6);
+    if (cleanCode.length !== 6) {
+      const msg = 'Enter the full 6-digit verification code sent to your email.';
       setErrorMsg(msg);
       toast.error(msg);
       return;
@@ -797,7 +798,7 @@ export default function LoginPage() {
 
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      const msg = 'Please enter a valid registered email address.';
+      const msg = 'Enter a valid registered email address.';
       setErrorMsg(msg);
       toast.error(msg);
       return;
@@ -805,20 +806,9 @@ export default function LoginPage() {
 
     setLoading(true);
     try {
-      // Send a numeric Email OTP (using the working OTP template, shouldCreateUser: false)
-      // so the user receives a verification code directly instead of a redirect link.
-      const { error } = await otpSupabase.auth.signInWithOtp({
-        email: cleanEmail,
-        options: {
-          shouldCreateUser: false,
-        },
-      });
+      const { error } = await otpSupabase.auth.resetPasswordForEmail(cleanEmail);
 
       if (error) {
-        const lower = (error.message || '').toLowerCase();
-        if (lower.includes('signups not allowed') || lower.includes('user not found')) {
-          throw new Error('No registered VigilAMC account was found for this email address.');
-        }
         throw error;
       }
 
@@ -827,14 +817,14 @@ export default function LoginPage() {
       setForgotOtpCode('');
       setForgotNewPassword('');
       setForgotConfirmPassword('');
-      setForgotStep('verify_reset');
+      setForgotStep('verify_otp');
       setForgotResendCooldown(60);
 
-      const sentMsg = `Password reset OTP sent to ${cleanEmail}. Enter the verification code and your new password below.`;
+      const sentMsg = `6-digit recovery code sent to ${cleanEmail}. Enter the code below.`;
       setSuccessMsg(sentMsg);
-      toast.success(`Reset OTP sent to ${cleanEmail}.`);
+      toast.success(`Recovery code sent to ${cleanEmail}.`);
     } catch (err: any) {
-      const msg = err?.message || 'Failed to send password reset OTP. Please try again.';
+      const msg = err?.message || 'Could not send password reset code. Try again.';
       setErrorMsg(msg);
       toast.error(msg);
     } finally {
@@ -852,22 +842,17 @@ export default function LoginPage() {
 
     try {
       const cleanEmail = forgotNormalizedEmail.trim().toLowerCase();
-      const { error } = await otpSupabase.auth.signInWithOtp({
-        email: cleanEmail,
-        options: {
-          shouldCreateUser: false,
-        },
-      });
+      const { error } = await otpSupabase.auth.resetPasswordForEmail(cleanEmail);
 
       if (error) throw error;
 
       setForgotOtpCode('');
       setForgotResendCooldown(60);
-      const resentMsg = `A new reset OTP has been sent to ${cleanEmail}. Use this latest code only.`;
+      const resentMsg = `New 6-digit recovery code sent to ${cleanEmail}. Use this latest code.`;
       setSuccessMsg(resentMsg);
-      toast.success('New reset OTP sent.');
+      toast.success('New 6-digit recovery code sent.');
     } catch (err: any) {
-      const msg = err?.message || 'Could not resend reset OTP. Please try again.';
+      const msg = err?.message || 'Could not resend recovery code. Try again.';
       setErrorMsg(msg);
       toast.error(msg);
     } finally {
@@ -875,18 +860,63 @@ export default function LoginPage() {
     }
   };
 
-  const handleCompleteForgotPasswordOtp = async (e: React.FormEvent) => {
+  const handleVerifyForgotOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    const cleanCode = forgotOtpCode.replace(/\D/g, '').slice(0, 8);
-    if (cleanCode.length < 6 || cleanCode.length > 8) {
-      const msg = 'Please enter the 6 or 8-digit verification code from your email.';
+    const cleanCode = forgotOtpCode.replace(/\D/g, '').slice(0, 6);
+    if (cleanCode.length !== 6) {
+      const msg = 'Enter the full 6-digit recovery code from your email.';
       setErrorMsg(msg);
       toast.error(msg);
       return;
     }
+
+    const cleanEmail = forgotNormalizedEmail.trim().toLowerCase();
+    if (!cleanEmail) {
+      setForgotStep('email');
+      const msg = 'Email address is missing. Re-enter your email.';
+      setErrorMsg(msg);
+      toast.error(msg);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { data, error } = await otpSupabase.auth.verifyOtp({
+        email: cleanEmail,
+        token: cleanCode,
+        type: 'recovery',
+      });
+
+      if (error) {
+        throw error;
+      }
+
+      if (!data?.session) {
+        throw new Error('Code verified, but no recovery session was created. Request a new code.');
+      }
+
+      setForgotNewPassword('');
+      setForgotConfirmPassword('');
+      setForgotStep('new_password');
+      const verifiedMsg = '6-digit code verified. Enter your new password below.';
+      setSuccessMsg(verifiedMsg);
+      toast.success('Code verified. Set your new password.');
+    } catch (err: any) {
+      const msg = err?.message || 'Invalid or expired 6-digit code. Check your latest email or resend.';
+      setErrorMsg(msg);
+      toast.error(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleUpdateForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
 
     if (forgotNewPassword.length < 6) {
       const msg = 'New password must be at least 6 characters long.';
@@ -896,89 +926,22 @@ export default function LoginPage() {
     }
 
     if (forgotNewPassword !== forgotConfirmPassword) {
-      const msg = 'Passwords do not match. Please re-enter.';
+      const msg = 'Passwords do not match. Re-enter both fields.';
       setErrorMsg(msg);
       toast.error(msg);
       return;
     }
 
     const cleanEmail = forgotNormalizedEmail.trim().toLowerCase();
-    if (!cleanEmail) {
-      setForgotStep('email');
-      const msg = 'Email address missing. Please re-enter your email.';
-      setErrorMsg(msg);
-      toast.error(msg);
-      return;
-    }
-
     setLoading(true);
     try {
-      let verifyRes = await otpSupabase.auth.verifyOtp({
-        email: cleanEmail,
-        token: cleanCode,
-        type: 'email',
+      const cleanNewPassword = forgotNewPassword.trim();
+      const { error: updateErr } = await otpSupabase.auth.updateUser({
+        password: cleanNewPassword,
       });
 
-      if (verifyRes.error) {
-        const lowerErr = (verifyRes.error.message || '').toLowerCase();
-        if (lowerErr.includes('expired') || lowerErr.includes('invalid')) {
-          const recoveryRetry = await otpSupabase.auth.verifyOtp({
-            email: cleanEmail,
-            token: cleanCode,
-            type: 'recovery',
-          });
-          if (!recoveryRetry.error && recoveryRetry.data?.session) {
-            verifyRes = recoveryRetry;
-          }
-        }
-      }
-
-      if (verifyRes.error) {
-        throw verifyRes.error;
-      }
-
-      if (!verifyRes.data?.session) {
-        throw new Error('Code verified, but no session was created. Please request a new reset OTP.');
-      }
-
-      const cleanNewPassword = forgotNewPassword.trim();
-      let passwordUpdated = false;
-      let lastUpdateErr = '';
-
-      try {
-        const setPwRes = await fetch('/api/auth/set-password', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${verifyRes.data.session.access_token}`,
-          },
-          body: JSON.stringify({
-            password: cleanNewPassword,
-          }),
-        });
-        const setPwJson = await setPwRes.json().catch(() => ({}));
-        if (setPwRes.ok && setPwJson?.success) {
-          passwordUpdated = true;
-        } else {
-          lastUpdateErr = setPwJson?.error || 'Could not save new password on server.';
-        }
-      } catch (pwFetchErr: any) {
-        lastUpdateErr = pwFetchErr?.message || 'Network error while updating password.';
-      }
-
-      if (!passwordUpdated) {
-        const { error: updateErr } = await otpSupabase.auth.updateUser({
-          password: cleanNewPassword,
-        });
-        if (!updateErr) {
-          passwordUpdated = true;
-        } else {
-          lastUpdateErr = updateErr.message || lastUpdateErr;
-        }
-      }
-
-      if (!passwordUpdated) {
-        throw new Error(lastUpdateErr || 'Failed to update password. Please try again.');
+      if (updateErr) {
+        throw updateErr;
       }
 
       await Promise.allSettled([supabase.auth.signOut(), otpSupabase.auth.signOut()]);
@@ -991,11 +954,11 @@ export default function LoginPage() {
       setPassword('');
       setMode('SIGN_IN');
       setSignInMethod('PASSWORD');
-      const doneMsg = 'Your password has been updated! Please sign in with your new password.';
+      const doneMsg = 'Password updated. Sign in with your new password.';
       setSuccessMsg(doneMsg);
-      toast.success('Password updated successfully!');
+      toast.success('Password updated.');
     } catch (err: any) {
-      const msg = err?.message || 'Invalid or expired reset OTP. Please check the latest email or resend.';
+      const msg = err?.message || 'Could not update password. Your recovery session may have expired.';
       setErrorMsg(msg);
       toast.error(msg);
     } finally {
@@ -1300,10 +1263,25 @@ export default function LoginPage() {
 
           {/* Header rhythm: Eyebrow -> H1 -> Sub */}
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#FFF0E6] border border-[#FED7AA] text-[#C2410C] text-[11px] font-bold tracking-wider uppercase">
-              {mode === 'SIGN_IN' && 'AGENCY WORKSPACE'}
-              {mode === 'SIGN_UP' && (signupStep === 'verify_otp' ? 'STEP 2 OF 2 · VERIFY EMAIL' : 'FREE TESTING ACCESS')}
-              {mode === 'FORGOT_PASSWORD' && 'PASSWORD RECOVERY'}
+            <div
+              className={`inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[11px] font-bold tracking-wider uppercase ${
+                mode === 'FORGOT_PASSWORD' ||
+                (mode === 'SIGN_UP' && signupStep === 'verify_otp') ||
+                (mode === 'SIGN_IN' && signInMethod === 'EMAIL_OTP')
+                  ? 'bg-[#09090B] border border-[#27272A] text-[#F97316]'
+                  : 'bg-[#FFF0E6] border border-[#FED7AA] text-[#C2410C]'
+              }`}
+            >
+              {mode === 'SIGN_IN' &&
+                (signInMethod === 'EMAIL_OTP' ? '6-DIGIT EMAIL OTP' : 'AGENCY WORKSPACE')}
+              {mode === 'SIGN_UP' &&
+                (signupStep === 'verify_otp' ? 'STEP 2 OF 2 · 6-DIGIT OTP' : 'FREE TESTING ACCESS')}
+              {mode === 'FORGOT_PASSWORD' &&
+                (forgotStep === 'email'
+                  ? 'STEP 1 OF 3 · PASSWORD RECOVERY'
+                  : forgotStep === 'verify_otp'
+                    ? 'STEP 2 OF 3 · 6-DIGIT RECOVERY OTP'
+                    : 'STEP 3 OF 3 · SET NEW PASSWORD')}
               {mode === 'COMPLETE_PROFILE' && 'SETUP WORKSPACE'}
             </div>
             <h1 className="text-xl sm:text-2xl font-extrabold text-[#1C1917] tracking-tight">
@@ -1318,22 +1296,29 @@ export default function LoginPage() {
                     Create your agency account<span className="text-[#EA580C]">.</span>
                   </>
                 ))}
-              {mode === 'FORGOT_PASSWORD' && 'Reset your password.'}
+              {mode === 'FORGOT_PASSWORD' &&
+                (forgotStep === 'email'
+                  ? 'Reset your password.'
+                  : forgotStep === 'verify_otp'
+                    ? 'Enter your 6-digit code.'
+                    : 'Set a new password.')}
               {mode === 'COMPLETE_PROFILE' && 'Complete agency setup.'}
             </h1>
             <p className="text-xs sm:text-sm text-[#44403C] leading-snug">
               {mode === 'SIGN_IN' &&
                 (signInMethod === 'EMAIL_OTP'
-                  ? 'Sign in with a one-time verification code sent to your email.'
+                  ? 'Sign in with a 6-digit code sent to your registered email.'
                   : 'Log in to your VigilAMC workspace.')}
               {mode === 'SIGN_UP' &&
                 (signupStep === 'verify_otp'
-                  ? `Enter the OTP sent to ${signupNormalizedEmail} to activate your agency account.`
-                  : 'Enter your details and verify your email with an OTP to start free testing access.')}
+                  ? `Enter the 6-digit code sent to ${signupNormalizedEmail} to activate your agency account.`
+                  : 'Enter your details and verify your email with a 6-digit code to start free testing access.')}
               {mode === 'FORGOT_PASSWORD' &&
-                (forgotStep === 'verify_reset'
-                  ? `Enter the OTP sent to ${forgotNormalizedEmail} and choose a new password.`
-                  : "Enter your registered email and we'll send a verification OTP to reset your password.")}
+                (forgotStep === 'email'
+                  ? 'Enter your registered email to receive a 6-digit password recovery code.'
+                  : forgotStep === 'verify_otp'
+                    ? `Enter the 6-digit recovery code sent to ${forgotNormalizedEmail}.`
+                    : `Recovery code verified for ${forgotNormalizedEmail}. Choose your new password below.`)}
               {mode === 'COMPLETE_PROFILE' && 'Specify your agency name and phone to initialize your workspace.'}
             </p>
           </div>
@@ -1610,7 +1595,7 @@ export default function LoginPage() {
               {mode === 'SIGN_IN' && (
                 <div className="space-y-4">
                   {/* Inline Sign-In Method Toggle: Password vs Email OTP */}
-                  <div className="inline-flex w-full rounded-xl bg-[#FFF8F2] p-1 border border-[#DCE7F2] text-xs font-semibold">
+                  <div className="inline-flex w-full rounded-xl bg-[#09090B] p-1 border border-[#27272A] text-xs font-semibold gap-1">
                     <button
                       type="button"
                       data-testid="signin-method-password-btn"
@@ -1619,10 +1604,10 @@ export default function LoginPage() {
                         setErrorMsg(null);
                         setSuccessMsg(null);
                       }}
-                      className={`flex-1 py-1.5 px-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+                      className={`flex-1 py-2 px-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                         signInMethod === 'PASSWORD'
-                          ? 'bg-white text-[#1C1917] shadow-xs font-bold'
-                          : 'text-[#57534E] hover:text-[#1C1917]'
+                          ? 'bg-[#EA580C] text-white shadow-sm font-bold'
+                          : 'text-[#A1A1AA] hover:text-white'
                       }`}
                     >
                       <Lock className="w-3.5 h-3.5" />
@@ -1636,10 +1621,10 @@ export default function LoginPage() {
                         setErrorMsg(null);
                         setSuccessMsg(null);
                       }}
-                      className={`flex-1 py-1.5 px-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+                      className={`flex-1 py-2 px-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                         signInMethod === 'EMAIL_OTP'
-                          ? 'bg-white text-[#1C1917] shadow-xs font-bold'
-                          : 'text-[#57534E] hover:text-[#1C1917]'
+                          ? 'bg-[#EA580C] text-white shadow-sm font-bold'
+                          : 'text-[#A1A1AA] hover:text-white'
                       }`}
                     >
                       <KeyRound className="w-3.5 h-3.5" />
@@ -1650,6 +1635,7 @@ export default function LoginPage() {
                   {signInMethod === 'EMAIL_OTP' ? (
                     <EmailOtpAuth
                       embedded
+                      shouldCreateUser={false}
                       initialEmail={email.includes('@') ? email : ''}
                       onSuccess={handleOtpSuccess}
                     />
@@ -1921,19 +1907,19 @@ export default function LoginPage() {
                 </form>
               )}
 
-              {/* SIGN_UP Step 2 — Mandatory Email OTP Verification */}
+              {/* SIGN_UP Step 2: 6-Digit Email OTP Verification */}
               {mode === 'SIGN_UP' && signupStep === 'verify_otp' && (
                 <form onSubmit={handleVerifySignupOtp} className="space-y-4" data-testid="signup-otp-form" noValidate>
                   {/* Confirmed email pill + Edit details button */}
-                  <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#FFF8F2] border border-[#FED7AA]">
+                  <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#09090B] border border-[#27272A]">
                     <div className="flex items-center gap-2 min-w-0">
-                      <Mail className="w-4 h-4 text-[#EA580C] shrink-0" />
+                      <Mail className="w-4 h-4 text-[#F97316] shrink-0" />
                       <div className="min-w-0">
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#57534E]">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#A1A1AA]">
                           Verifying email for {companyName.trim() || 'your agency'}
                         </div>
                         <span
-                          className="text-xs font-semibold text-[#1C1917] truncate block"
+                          className="text-xs font-semibold text-white truncate block"
                           title={signupNormalizedEmail}
                         >
                           {signupNormalizedEmail}
@@ -1951,54 +1937,50 @@ export default function LoginPage() {
                       }}
                       disabled={loading}
                       data-testid="signup-edit-details-btn"
-                      className="shrink-0 inline-flex items-center gap-1 text-xs font-bold text-[#C2410C] hover:text-[#9A3412] hover:underline disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C] rounded px-1 py-0.5 cursor-pointer"
+                      className="shrink-0 inline-flex items-center gap-1 text-xs font-bold text-[#F97316] hover:text-[#FB923C] hover:underline disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] rounded px-1 py-0.5 cursor-pointer"
                     >
                       <ArrowLeft className="w-3.5 h-3.5" />
                       <span>Change email</span>
                     </button>
                   </div>
 
-                  {/* Numeric OTP input */}
+                  {/* 6-digit OTP input */}
                   <div>
-                    <label
-                      htmlFor="signup-otp-code"
-                      className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-1.5"
-                    >
-                      Email Verification Code
-                    </label>
-                    <div className="relative">
-                      <KeyRound className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        id="signup-otp-code"
-                        name="otp"
-                        type="text"
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        maxLength={8}
-                        pattern="[0-9]{6,8}"
-                        required
-                        autoFocus
-                        disabled={loading}
-                        placeholder="Enter code"
-                        value={signupOtpCode}
-                        onChange={(e) => {
-                          setSignupOtpCode(e.target.value.replace(/\D/g, '').slice(0, 8));
-                          if (errorMsg) setErrorMsg(null);
-                        }}
-                        className="w-full min-h-[48px] pl-10 pr-4 py-2.5 text-center font-mono text-lg font-bold tracking-[0.35em] text-[#1C1917] bg-white rounded-xl border border-[#DCE7F2] focus:outline-none focus:ring-2 focus:ring-[#EA580C] focus:border-transparent disabled:opacity-60 transition-all placeholder:text-stone-300 placeholder:tracking-normal"
-                      />
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label
+                        htmlFor="signup-otp-code"
+                        className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider"
+                      >
+                        6-Digit Verification Code
+                      </label>
+                      <span className="text-[11px] font-mono font-semibold text-[#EA580C]">
+                        {signupOtpCode.length}/6
+                      </span>
                     </div>
+                    <OtpCodeInput
+                      id="signup-otp-code"
+                      value={signupOtpCode}
+                      onChange={(nextVal) => {
+                        setSignupOtpCode(nextVal);
+                        if (errorMsg) setErrorMsg(null);
+                      }}
+                      length={6}
+                      autoFocus
+                      disabled={loading}
+                      ariaLabel="6-digit signup verification code"
+                      testIdPrefix="signup-otp-digit"
+                    />
                     <p className="mt-1.5 text-[11px] text-[#57534E]">
-                      Enter the latest 6 or 8-digit code from VigilAMC to verify your email and finish signup.
+                      Enter the 6-digit code from VigilAMC to verify your email and finish signup.
                     </p>
                   </div>
 
                   {/* Verify & Create Account CTA */}
                   <button
                     type="submit"
-                    disabled={loading || signupOtpCode.length < 6 || signupOtpCode.length > 8}
+                    disabled={loading || signupOtpCode.length !== 6}
                     data-testid="signup-verify-otp-btn"
-                    className="w-full min-h-[46px] h-12 bg-[#EA580C] hover:bg-[#C2410C] active:bg-[#9A3412] disabled:opacity-60 text-white font-bold text-sm rounded-full shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#EA580C]"
+                    className="w-full min-h-[46px] h-12 bg-[#EA580C] hover:bg-[#F97316] active:bg-[#C2410C] disabled:opacity-50 text-white font-bold text-sm rounded-xl shadow-md shadow-[#EA580C]/25 transition-all flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#F97316]"
                   >
                     {loading ? (
                       <>
@@ -2015,13 +1997,13 @@ export default function LoginPage() {
 
                   {/* 60-second Resend Cooldown Row */}
                   <div className="flex items-center justify-between pt-1 text-xs">
-                    <span className="text-[#57534E]">Didn&apos;t receive the code?</span>
+                    <span className="text-[#57534E]">Did not receive the code?</span>
                     <button
                       type="button"
                       onClick={handleResendSignupOtp}
                       disabled={signupResendCooldown > 0 || resendingSignupOtp || loading}
                       data-testid="signup-resend-otp-btn"
-                      className="inline-flex items-center gap-1.5 font-bold text-[#C2410C] hover:text-[#9A3412] hover:underline disabled:text-stone-400 disabled:no-underline disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C] rounded px-1 py-0.5 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#09090B] border border-[#27272A] font-bold text-[#F97316] hover:border-[#F97316] disabled:text-[#71717A] disabled:border-[#27272A] disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] cursor-pointer transition-colors"
                     >
                       {resendingSignupOtp ? (
                         <>
@@ -2034,14 +2016,14 @@ export default function LoginPage() {
                           <span>Resend in {signupResendCooldown}s</span>
                         </>
                       ) : (
-                        <span>Resend OTP</span>
+                        <span>Resend 6-Digit Code</span>
                       )}
                     </button>
                   </div>
                 </form>
               )}
 
-              {/* FORGOT_PASSWORD Form — Step 1 (Request Email) & Step 2 (Inline Recovery OTP + New Password) */}
+              {/* FORGOT_PASSWORD Step 1: Request 6-digit recovery code */}
               {mode === 'FORGOT_PASSWORD' && forgotStep === 'email' && (
                 <form onSubmit={handleForgotPassword} className="space-y-4" data-testid="forgot-password-email-form" noValidate>
                   <div>
@@ -2052,7 +2034,7 @@ export default function LoginPage() {
                       Registered Official Email
                     </label>
                     <div className="relative">
-                      <Mail className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <Mail className="w-4 h-4 text-[#F97316] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         id="reset-email"
                         type="email"
@@ -2061,7 +2043,7 @@ export default function LoginPage() {
                         placeholder="your.email@agency.com"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 text-sm text-[#1C1917] bg-white rounded-xl border border-[#DCE7F2] focus:outline-none focus:ring-2 focus:ring-[#EA580C] focus:border-transparent transition-all placeholder:text-stone-400"
+                        className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 text-sm text-white bg-[#09090B] rounded-xl border border-[#27272A] focus:outline-none focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/35 transition-all placeholder:text-[#71717A]"
                       />
                     </div>
                   </div>
@@ -2075,7 +2057,7 @@ export default function LoginPage() {
                         setErrorMsg(null);
                         setSuccessMsg(null);
                       }}
-                      className="min-h-[44px] py-2.5 px-4 border border-stone-300 text-[#1C1917] text-xs font-bold rounded-xl hover:bg-stone-50 transition-colors"
+                      className="min-h-[44px] py-2.5 px-4 bg-[#09090B] border border-[#27272A] text-white text-xs font-bold rounded-xl hover:border-[#F97316] transition-colors cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -2083,15 +2065,18 @@ export default function LoginPage() {
                       type="submit"
                       disabled={loading || !email.trim()}
                       data-testid="forgot-send-btn"
-                      className="flex-1 min-h-[44px] py-2.5 px-4 bg-[#EA580C] hover:bg-[#C2410C] active:bg-[#9A3412] disabled:opacity-60 text-white font-bold text-xs rounded-xl shadow-md transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="flex-1 min-h-[44px] py-2.5 px-4 bg-[#EA580C] hover:bg-[#F97316] active:bg-[#C2410C] disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-md shadow-[#EA580C]/25 transition-colors flex items-center justify-center gap-1.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#F97316]"
                     >
                       {loading ? (
                         <>
                           <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                          <span>Sending Reset OTP...</span>
+                          <span>Sending 6-Digit Code...</span>
                         </>
                       ) : (
-                        <span>Send Reset OTP</span>
+                        <>
+                          <span>Send 6-Digit Code</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </>
                       )}
                     </button>
                   </div>
@@ -2107,19 +2092,20 @@ export default function LoginPage() {
                 </form>
               )}
 
-              {mode === 'FORGOT_PASSWORD' && forgotStep === 'verify_reset' && (
+              {/* FORGOT_PASSWORD Step 2: Verify 6-digit recovery OTP */}
+              {mode === 'FORGOT_PASSWORD' && forgotStep === 'verify_otp' && (
                 <form
-                  onSubmit={handleCompleteForgotPasswordOtp}
+                  onSubmit={handleVerifyForgotOtp}
                   className="space-y-4"
                   data-testid="forgot-password-otp-form"
                   noValidate
                 >
                   {/* Confirmed email pill + Change email button */}
-                  <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#FFF8F2] border border-[#FED7AA]">
+                  <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#09090B] border border-[#27272A]">
                     <div className="flex items-center gap-2 min-w-0">
-                      <Mail className="w-4 h-4 text-[#EA580C] shrink-0" />
+                      <Mail className="w-4 h-4 text-[#F97316] shrink-0" />
                       <span
-                        className="text-xs font-semibold text-[#1C1917] truncate"
+                        className="text-xs font-semibold text-white truncate"
                         title={forgotNormalizedEmail}
                       >
                         {forgotNormalizedEmail}
@@ -2136,115 +2122,58 @@ export default function LoginPage() {
                       }}
                       disabled={loading}
                       data-testid="forgot-change-email-btn"
-                      className="shrink-0 inline-flex items-center gap-1 text-xs font-bold text-[#C2410C] hover:text-[#9A3412] hover:underline disabled:opacity-50 rounded px-1 py-0.5 cursor-pointer"
+                      className="shrink-0 inline-flex items-center gap-1 text-xs font-bold text-[#F97316] hover:text-[#FB923C] hover:underline disabled:opacity-50 rounded px-1 py-0.5 cursor-pointer"
                     >
                       <ArrowLeft className="w-3.5 h-3.5" />
                       <span>Change email</span>
                     </button>
                   </div>
 
-                  {/* Recovery OTP Code Input */}
+                  {/* 6-digit Recovery OTP Input */}
                   <div>
-                    <label
-                      htmlFor="forgot-otp-code"
-                      className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-1.5"
-                    >
-                      Reset Verification Code
-                    </label>
-                    <div className="relative">
-                      <KeyRound className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        id="forgot-otp-code"
-                        name="otp"
-                        type="text"
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        maxLength={8}
-                        pattern="[0-9]{6,8}"
-                        required
-                        autoFocus
-                        disabled={loading}
-                        placeholder="Enter 6 or 8-digit code"
-                        value={forgotOtpCode}
-                        onChange={(e) => {
-                          setForgotOtpCode(e.target.value.replace(/\D/g, '').slice(0, 8));
-                          if (errorMsg) setErrorMsg(null);
-                        }}
-                        className="w-full min-h-[46px] pl-10 pr-4 py-2.5 text-center font-mono text-lg font-bold tracking-[0.35em] text-[#1C1917] bg-white rounded-xl border border-[#DCE7F2] focus:outline-none focus:ring-2 focus:ring-[#EA580C] focus:border-transparent disabled:opacity-60 placeholder:text-stone-300 placeholder:tracking-normal"
-                      />
-                    </div>
-                  </div>
-
-                  {/* New Password */}
-                  <div>
-                    <label
-                      htmlFor="forgot-new-password"
-                      className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-1.5"
-                    >
-                      New Password (min 6 chars)
-                    </label>
-                    <div className="relative">
-                      <Lock className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        id="forgot-new-password"
-                        type={showPassword ? 'text' : 'password'}
-                        required
-                        minLength={6}
-                        autoComplete="new-password"
-                        placeholder="Enter new password"
-                        value={forgotNewPassword}
-                        onChange={(e) => setForgotNewPassword(e.target.value)}
-                        className="w-full min-h-[44px] pl-10 pr-10 py-2.5 text-sm text-[#1C1917] bg-white rounded-xl border border-[#DCE7F2] focus:outline-none focus:ring-2 focus:ring-[#EA580C] focus:border-transparent placeholder:text-stone-400"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-[#1C1917] p-1 rounded-lg"
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label
+                        htmlFor="forgot-otp-code"
+                        className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider"
                       >
-                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
+                        6-Digit Recovery Code
+                      </label>
+                      <span className="text-[11px] font-mono font-semibold text-[#EA580C]">
+                        {forgotOtpCode.length}/6
+                      </span>
                     </div>
-                  </div>
-
-                  {/* Confirm New Password */}
-                  <div>
-                    <label
-                      htmlFor="forgot-confirm-password"
-                      className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-1.5"
-                    >
-                      Confirm New Password
-                    </label>
-                    <div className="relative">
-                      <Lock className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        id="forgot-confirm-password"
-                        type={showPassword ? 'text' : 'password'}
-                        required
-                        minLength={6}
-                        autoComplete="new-password"
-                        placeholder="Re-enter new password"
-                        value={forgotConfirmPassword}
-                        onChange={(e) => setForgotConfirmPassword(e.target.value)}
-                        className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 text-sm text-[#1C1917] bg-white rounded-xl border border-[#DCE7F2] focus:outline-none focus:ring-2 focus:ring-[#EA580C] focus:border-transparent placeholder:text-stone-400"
-                      />
-                    </div>
+                    <OtpCodeInput
+                      id="forgot-otp-code"
+                      value={forgotOtpCode}
+                      onChange={(nextVal) => {
+                        setForgotOtpCode(nextVal);
+                        if (errorMsg) setErrorMsg(null);
+                      }}
+                      length={6}
+                      autoFocus
+                      disabled={loading}
+                      ariaLabel="6-digit password recovery code"
+                      testIdPrefix="forgot-otp-digit"
+                    />
+                    <p className="mt-1.5 text-[11px] text-[#57534E]">
+                      Enter the 6-digit code sent to your inbox to verify ownership before setting a new password.
+                    </p>
                   </div>
 
                   <button
                     type="submit"
-                    disabled={loading || forgotOtpCode.length < 6 || forgotNewPassword.length < 6}
-                    data-testid="forgot-update-password-btn"
-                    className="w-full min-h-[44px] h-11 bg-[#EA580C] hover:bg-[#C2410C] active:bg-[#9A3412] disabled:opacity-60 text-white font-bold text-sm rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                    disabled={loading || forgotOtpCode.length !== 6}
+                    data-testid="forgot-verify-otp-btn"
+                    className="w-full min-h-[44px] h-11 bg-[#EA580C] hover:bg-[#F97316] active:bg-[#C2410C] disabled:opacity-50 text-white font-bold text-sm rounded-xl shadow-md shadow-[#EA580C]/25 transition-all flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#F97316]"
                   >
                     {loading ? (
                       <>
                         <RefreshCw className="w-4 h-4 animate-spin" />
-                        <span>Updating Password...</span>
+                        <span>Verifying 6-Digit Code...</span>
                       </>
                     ) : (
                       <>
-                        <span>Verify Code &amp; Update Password</span>
+                        <span>Verify Code &amp; Continue</span>
                         <ArrowRight className="w-4 h-4" />
                       </>
                     )}
@@ -2260,16 +2189,16 @@ export default function LoginPage() {
                         setErrorMsg(null);
                         setSuccessMsg(null);
                       }}
-                      className="text-[#57534E] hover:text-[#1C1917] font-semibold"
+                      className="text-[#57534E] hover:text-[#1C1917] font-semibold cursor-pointer"
                     >
-                      ← Back to Sign In
+                      &larr; Back to Sign In
                     </button>
                     <button
                       type="button"
                       onClick={handleResendForgotOtp}
                       disabled={forgotResendCooldown > 0 || resendingForgotOtp || loading}
                       data-testid="forgot-resend-btn"
-                      className="inline-flex items-center gap-1.5 font-bold text-[#C2410C] hover:text-[#9A3412] hover:underline disabled:text-stone-400 disabled:no-underline disabled:cursor-not-allowed rounded px-1 py-0.5 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#09090B] border border-[#27272A] font-bold text-[#F97316] hover:border-[#F97316] disabled:text-[#71717A] disabled:border-[#27272A] disabled:cursor-not-allowed cursor-pointer transition-colors"
                     >
                       {resendingForgotOtp ? (
                         <>
@@ -2282,10 +2211,112 @@ export default function LoginPage() {
                           <span>Resend in {forgotResendCooldown}s</span>
                         </>
                       ) : (
-                        <span>Resend Reset OTP</span>
+                        <span>Resend 6-Digit Code</span>
                       )}
                     </button>
                   </div>
+                </form>
+              )}
+
+              {/* FORGOT_PASSWORD Step 3: Submit New Password after OTP verification */}
+              {mode === 'FORGOT_PASSWORD' && forgotStep === 'new_password' && (
+                <form
+                  onSubmit={handleUpdateForgotPassword}
+                  className="space-y-4"
+                  data-testid="forgot-password-new-form"
+                  noValidate
+                >
+                  {/* Verified status badge */}
+                  <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#09090B] border border-[#F97316]/60">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <CheckCircle2 className="w-4 h-4 text-[#F97316] shrink-0" />
+                      <span
+                        className="text-xs font-semibold text-white truncate"
+                        title={forgotNormalizedEmail}
+                      >
+                        {forgotNormalizedEmail}
+                      </span>
+                    </div>
+                    <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#EA580C]/20 border border-[#F97316]/50 text-[#F97316] text-[10px] font-bold uppercase tracking-wider">
+                      OTP Verified
+                    </span>
+                  </div>
+
+                  {/* New Password */}
+                  <div>
+                    <label
+                      htmlFor="forgot-new-password"
+                      className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-1.5"
+                    >
+                      New Password (min 6 chars)
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-[#F97316] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="forgot-new-password"
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        minLength={6}
+                        autoFocus
+                        autoComplete="new-password"
+                        placeholder="Enter new password"
+                        value={forgotNewPassword}
+                        onChange={(e) => setForgotNewPassword(e.target.value)}
+                        className="w-full min-h-[44px] pl-10 pr-10 py-2.5 text-sm text-white bg-[#09090B] rounded-xl border border-[#27272A] focus:outline-none focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/35 placeholder:text-[#71717A]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#A1A1AA] hover:text-white p-1 rounded-lg cursor-pointer"
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Confirm New Password */}
+                  <div>
+                    <label
+                      htmlFor="forgot-confirm-password"
+                      className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-1.5"
+                    >
+                      Confirm New Password
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-[#F97316] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="forgot-confirm-password"
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        minLength={6}
+                        autoComplete="new-password"
+                        placeholder="Re-enter new password"
+                        value={forgotConfirmPassword}
+                        onChange={(e) => setForgotConfirmPassword(e.target.value)}
+                        className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 text-sm text-white bg-[#09090B] rounded-xl border border-[#27272A] focus:outline-none focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/35 placeholder:text-[#71717A]"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loading || forgotNewPassword.length < 6 || forgotConfirmPassword.length < 6}
+                    data-testid="forgot-update-password-btn"
+                    className="w-full min-h-[44px] h-11 bg-[#EA580C] hover:bg-[#F97316] active:bg-[#C2410C] disabled:opacity-50 text-white font-bold text-sm rounded-xl shadow-md shadow-[#EA580C]/25 transition-all flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#F97316]"
+                  >
+                    {loading ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                        <span>Updating Password...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Save New Password</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </>
+                    )}
+                  </button>
                 </form>
               )}
             </>

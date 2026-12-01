@@ -5,21 +5,37 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Lock,
+  Mail,
   Eye,
   EyeOff,
   CheckCircle2,
   AlertCircle,
   ArrowRight,
+  ArrowLeft,
   ShieldCheck,
   RefreshCw,
   KeyRound,
+  Clock,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
 import { supabase as implicitSupabase } from '@/lib/supabase';
+import { OtpCodeInput } from '@/components/OtpCodeInput';
+
+type RecoveryStep = 'email' | 'verify_otp' | 'new_password';
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const RESEND_COOLDOWN_SECONDS = 60;
 
 function ResetPasswordContent() {
   const router = useRouter();
+
+  const [step, setStep] = useState<RecoveryStep>('email');
+  const [emailInput, setEmailInput] = useState('');
+  const [userEmail, setUserEmail] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resendingOtp, setResendingOtp] = useState(false);
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -28,13 +44,19 @@ function ResetPasswordContent() {
 
   const [loading, setLoading] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
-  const [hasRecoverySession, setHasRecoverySession] = useState(false);
-  const [userEmail, setUserEmail] = useState<string>('');
-  const [activeClientType, setActiveClientType] = useState<'ssr' | 'implicit'>('ssr');
+  const [activeClientType, setActiveClientType] = useState<'ssr' | 'implicit'>('implicit');
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendCooldown]);
 
   useEffect(() => {
     let isMounted = true;
@@ -44,12 +66,16 @@ function ResetPasswordContent() {
       try {
         if (typeof window === 'undefined') return;
 
-        // 1. Check for error parameters in query string or URL hash
         const searchParams = new URLSearchParams(window.location.search);
         const hashString = window.location.hash.startsWith('#')
           ? window.location.hash.substring(1)
           : window.location.hash;
         const hashParams = new URLSearchParams(hashString);
+
+        const prefillEmail = searchParams.get('email')?.trim().toLowerCase() || '';
+        if (prefillEmail && isMounted) {
+          setEmailInput(prefillEmail);
+        }
 
         const errorDesc =
           searchParams.get('error_description') ||
@@ -61,15 +87,15 @@ function ResetPasswordContent() {
           if (isMounted) {
             setErrorMsg(
               decodeURIComponent(errorDesc).replace(/\+/g, ' ') ||
-                'This password reset link is invalid or has expired.'
+                'That recovery link expired. Request a 6-digit recovery code below.'
             );
+            setStep('email');
             setCheckingSession(false);
           }
           return;
         }
 
-        // 2. Handle implicit hash tokens (#access_token=...&refresh_token=...&type=recovery)
-        //    Works across browsers, devices, and apex/vercel domains without PKCE verifier cookies.
+        // 1. Handle implicit hash tokens if user arrived from an older recovery link
         const accessToken = hashParams.get('access_token');
         const refreshToken = hashParams.get('refresh_token');
         if (accessToken && refreshToken) {
@@ -79,7 +105,6 @@ function ResetPasswordContent() {
           });
 
           if (!error && data?.session) {
-            // Also keep implicit client in sync and remove sensitive hash from URL
             await implicitSupabase.auth
               .setSession({ access_token: accessToken, refresh_token: refreshToken })
               .catch(() => null);
@@ -90,8 +115,8 @@ function ResetPasswordContent() {
             }
             if (isMounted) {
               setActiveClientType('ssr');
-              setHasRecoverySession(true);
               setUserEmail(data.session.user.email || '');
+              setStep('new_password');
               setCheckingSession(false);
             }
             return;
@@ -100,14 +125,15 @@ function ResetPasswordContent() {
           if (error && isMounted) {
             setErrorMsg(
               error.message ||
-                'This password reset link has expired or is invalid. Please request a new one.'
+                'That recovery link expired. Enter your email to receive a 6-digit recovery code.'
             );
+            setStep('email');
             setCheckingSession(false);
             return;
           }
         }
 
-        // 3. Handle token_hash query param (?token_hash=...&type=recovery)
+        // 2. Handle token_hash query param (?token_hash=...&type=recovery)
         const tokenHash = searchParams.get('token_hash');
         if (tokenHash) {
           const typeParam = (searchParams.get('type') || 'recovery') as 'recovery' | 'email';
@@ -119,53 +145,54 @@ function ResetPasswordContent() {
             if (isMounted) {
               setErrorMsg(
                 error.message ||
-                  'This password reset link has expired or is invalid. Please request a new one.'
+                  'That recovery link expired. Enter your email to receive a 6-digit recovery code.'
               );
+              setStep('email');
               setCheckingSession(false);
             }
             return;
           }
           if (data?.session && isMounted) {
             setActiveClientType('ssr');
-            setHasRecoverySession(true);
             setUserEmail(data.session.user.email || '');
+            setStep('new_password');
             setCheckingSession(false);
             return;
           }
         }
 
-        // 4. Handle PKCE code exchange if present in query parameters (?code=...)
+        // 3. Handle PKCE code exchange (?code=...)
         const code = searchParams.get('code');
         if (code) {
           const { data, error } = await ssrSupabase.auth.exchangeCodeForSession(code);
           if (error) {
             if (isMounted) {
               setErrorMsg(
-                'This reset link could not be verified in this browser (expired or opened on a different device). Please request a fresh reset email below.'
+                'That recovery link could not be verified here. Request a 6-digit recovery code below.'
               );
+              setStep('email');
               setCheckingSession(false);
             }
             return;
           }
-
           if (data?.session && isMounted) {
             setActiveClientType('ssr');
-            setHasRecoverySession(true);
             setUserEmail(data.session.user.email || '');
+            setStep('new_password');
             setCheckingSession(false);
             return;
           }
         }
 
-        // 5. Check existing active recovery session on either client
+        // 4. Check existing active recovery session
         const {
           data: { session: ssrSession },
         } = await ssrSupabase.auth.getSession();
 
         if (ssrSession?.user && isMounted) {
           setActiveClientType('ssr');
-          setHasRecoverySession(true);
           setUserEmail(ssrSession.user.email || '');
+          setStep('new_password');
           setCheckingSession(false);
           return;
         }
@@ -176,23 +203,20 @@ function ResetPasswordContent() {
 
         if (implicitSession?.user && isMounted) {
           setActiveClientType('implicit');
-          setHasRecoverySession(true);
           setUserEmail(implicitSession.user.email || '');
+          setStep('new_password');
           setCheckingSession(false);
           return;
         }
 
-        // Give Supabase auth state listener a brief window before showing expired notice
-        const timer = setTimeout(() => {
-          if (isMounted) {
-            setCheckingSession(false);
-          }
-        }, 1200);
-
-        return () => clearTimeout(timer);
+        if (isMounted) {
+          setStep('email');
+          setCheckingSession(false);
+        }
       } catch (err: any) {
         if (isMounted) {
-          setErrorMsg(err?.message || 'Unable to verify password reset link.');
+          setErrorMsg(err?.message || 'Unable to verify recovery session. Request a 6-digit code below.');
+          setStep('email');
           setCheckingSession(false);
         }
       }
@@ -200,16 +224,14 @@ function ResetPasswordContent() {
 
     initRecovery();
 
-    // 6. Listen for auth state change (PASSWORD_RECOVERY or SIGNED_IN)
     const {
       data: { subscription },
     } = ssrSupabase.auth.onAuthStateChange((event, session) => {
       if (!isMounted) return;
-
-      if (event === 'PASSWORD_RECOVERY' || (event === 'SIGNED_IN' && session?.user)) {
+      if (event === 'PASSWORD_RECOVERY' && session?.user) {
         setActiveClientType('ssr');
-        setHasRecoverySession(true);
-        setUserEmail(session?.user?.email || '');
+        setUserEmail(session.user.email || '');
+        setStep('new_password');
         setCheckingSession(false);
         setErrorMsg(null);
       }
@@ -220,6 +242,122 @@ function ResetPasswordContent() {
       subscription.unsubscribe();
     };
   }, []);
+
+  const handleSendRecoveryOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    const cleanEmail = emailInput.trim().toLowerCase();
+    if (!cleanEmail || !EMAIL_PATTERN.test(cleanEmail)) {
+      const msg = 'Enter a valid registered email address.';
+      setErrorMsg(msg);
+      toast.error(msg);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { error } = await implicitSupabase.auth.resetPasswordForEmail(cleanEmail);
+      if (error) {
+        throw error;
+      }
+
+      setEmailInput(cleanEmail);
+      setUserEmail(cleanEmail);
+      setOtpCode('');
+      setStep('verify_otp');
+      setResendCooldown(RESEND_COOLDOWN_SECONDS);
+      const sentMsg = `6-digit recovery code sent to ${cleanEmail}. Check your inbox.`;
+      setSuccessMsg(sentMsg);
+      toast.success(`Recovery code sent to ${cleanEmail}.`);
+    } catch (err: any) {
+      const msg = err?.message || 'Could not send 6-digit recovery code. Try again.';
+      setErrorMsg(msg);
+      toast.error(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendRecoveryOtp = async () => {
+    if (resendCooldown > 0 || resendingOtp || loading || !userEmail) return;
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setResendingOtp(true);
+
+    try {
+      const cleanEmail = userEmail.trim().toLowerCase();
+      const { error } = await implicitSupabase.auth.resetPasswordForEmail(cleanEmail);
+      if (error) throw error;
+
+      setOtpCode('');
+      setResendCooldown(RESEND_COOLDOWN_SECONDS);
+      const resentMsg = `New 6-digit recovery code sent to ${cleanEmail}. Use this latest code.`;
+      setSuccessMsg(resentMsg);
+      toast.success('New recovery code sent.');
+    } catch (err: any) {
+      const msg = err?.message || 'Could not resend recovery code. Try again.';
+      setErrorMsg(msg);
+      toast.error(msg);
+    } finally {
+      setResendingOtp(false);
+    }
+  };
+
+  const handleVerifyRecoveryOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    const cleanCode = otpCode.replace(/\D/g, '').slice(0, 6);
+    if (cleanCode.length !== 6) {
+      const msg = 'Enter the full 6-digit recovery code from your email.';
+      setErrorMsg(msg);
+      toast.error(msg);
+      return;
+    }
+
+    const cleanEmail = userEmail.trim().toLowerCase();
+    if (!cleanEmail) {
+      setStep('email');
+      const msg = 'Email address is missing. Re-enter your email.';
+      setErrorMsg(msg);
+      toast.error(msg);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { data, error } = await implicitSupabase.auth.verifyOtp({
+        email: cleanEmail,
+        token: cleanCode,
+        type: 'recovery',
+      });
+
+      if (error) {
+        throw error;
+      }
+
+      if (!data?.session) {
+        throw new Error('Code verified, but no active recovery session was returned. Request a new code.');
+      }
+
+      setActiveClientType('implicit');
+      setPassword('');
+      setConfirmPassword('');
+      setStep('new_password');
+      const okMsg = '6-digit code verified. Enter your new password below.';
+      setSuccessMsg(okMsg);
+      toast.success('Code verified. Set your new password.');
+    } catch (err: any) {
+      const msg = err?.message || 'Invalid or expired 6-digit code. Check your latest email or resend.';
+      setErrorMsg(msg);
+      toast.error(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -234,72 +372,38 @@ function ResetPasswordContent() {
     }
 
     if (password !== confirmPassword) {
-      const msg = 'Passwords do not match. Please re-enter.';
+      const msg = 'Passwords do not match. Re-enter both fields.';
       setErrorMsg(msg);
       toast.error(msg);
       return;
     }
 
     setLoading(true);
-
     try {
       const cleanPassword = password.trim();
       const targetClient = activeClientType === 'implicit' ? implicitSupabase : createClient();
-      const { data: sessionData } = await targetClient.auth.getSession();
-      const accessToken = sessionData?.session?.access_token;
 
-      let passwordUpdated = false;
-      let lastErr = '';
+      const { error } = await targetClient.auth.updateUser({
+        password: cleanPassword,
+      });
 
-      if (accessToken) {
-        try {
-          const setPwRes = await fetch('/api/auth/set-password', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${accessToken}`,
-            },
-            body: JSON.stringify({ password: cleanPassword }),
-          });
-          const setPwJson = await setPwRes.json().catch(() => ({}));
-          if (setPwRes.ok && setPwJson?.success) {
-            passwordUpdated = true;
-          } else {
-            lastErr = setPwJson?.error || 'Server password update failed.';
-          }
-        } catch (fetchErr: any) {
-          lastErr = fetchErr?.message || 'Network error while updating password.';
-        }
-      }
-
-      if (!passwordUpdated) {
-        const { error } = await targetClient.auth.updateUser({
-          password: cleanPassword,
-        });
-        if (!error) {
-          passwordUpdated = true;
-        } else {
-          lastErr = error.message || lastErr;
-        }
-      }
-
-      if (!passwordUpdated) {
-        throw new Error(lastErr || 'Failed to update password.');
+      if (error) {
+        throw error;
       }
 
       // Sign out temporary recovery session so user signs in cleanly with new password
       await Promise.allSettled([createClient().auth.signOut(), implicitSupabase.auth.signOut()]);
 
       setIsSuccess(true);
-      const okMsg = 'Your password has been successfully updated! Redirecting to sign in...';
+      const okMsg = 'Your password has been updated. Redirecting to sign in...';
       setSuccessMsg(okMsg);
-      toast.success('Password updated successfully!');
+      toast.success('Password updated.');
 
       setTimeout(() => {
         router.push('/login?reset=success');
       }, 2000);
     } catch (err: any) {
-      const msg = err?.message || 'Failed to update password. Your reset session may have expired.';
+      const msg = err?.message || 'Could not update password. Your recovery session may have expired.';
       setErrorMsg(msg);
       toast.error(msg);
     } finally {
@@ -311,7 +415,7 @@ function ResetPasswordContent() {
     <div className="min-h-screen flex items-center justify-center p-4 bg-[#FFF8F2]">
       <div className="max-w-md w-full bg-white/95 backdrop-blur-xl border border-[#DCE7F2] rounded-3xl p-6 sm:p-8 shadow-xl shadow-stone-900/5 space-y-6">
         {/* Brand Header */}
-        <div className="text-center space-y-2">
+        <div className="text-center space-y-2.5">
           <Link
             href="/"
             className="inline-block focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] rounded-xl group"
@@ -325,49 +429,62 @@ function ResetPasswordContent() {
               className="w-16 h-16 object-cover mx-auto rounded-xl shadow-md transition-transform duration-200 group-hover:scale-105"
             />
           </Link>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFF0E6] text-[#C2410C] text-xs font-bold border border-[#FED7AA]">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#09090B] text-[#F97316] text-xs font-bold border border-[#27272A]">
             <KeyRound className="w-3.5 h-3.5" />
-            <span>Account Security</span>
+            <span>
+              {isSuccess
+                ? 'Password Updated'
+                : step === 'email'
+                  ? 'Step 1 of 3 · Request 6-Digit Code'
+                  : step === 'verify_otp'
+                    ? 'Step 2 of 3 · Verify 6-Digit Code'
+                    : 'Step 3 of 3 · Set New Password'}
+            </span>
           </div>
           <h1 className="text-2xl font-extrabold text-[#1C1917] tracking-tight">
-            Reset Your Password
+            {step === 'verify_otp' ? 'Enter 6-Digit Code' : 'Reset Your Password'}
           </h1>
           <p className="text-xs text-[#44403C]">
-            {userEmail ? (
+            {step === 'email' && 'Enter your registered email to receive a 6-digit recovery code.'}
+            {step === 'verify_otp' && (
               <span>
-                Updating password for <strong className="text-[#1C1917]">{userEmail}</strong>
+                Enter the 6-digit recovery code sent to <strong className="text-[#1C1917]">{userEmail}</strong>.
               </span>
-            ) : (
-              <span>Choose a new secure password for your VigilAMC workspace.</span>
             )}
+            {step === 'new_password' &&
+              (userEmail ? (
+                <span>
+                  Updating password for <strong className="text-[#1C1917]">{userEmail}</strong>
+                </span>
+              ) : (
+                <span>Choose a new password for your VigilAMC workspace.</span>
+              ))}
           </p>
         </div>
 
-        {/* State 1: Checking Session */}
+        {/* Checking Session */}
         {checkingSession && (
           <div className="py-10 text-center space-y-3">
             <RefreshCw className="w-8 h-8 animate-spin text-[#EA580C] mx-auto" />
-            <p className="text-sm font-semibold text-[#1C1917]">Verifying your reset link...</p>
-            <p className="text-xs text-[#57534E]">
-              Validating secure credentials with VigilAMC Auth
-            </p>
+            <p className="text-sm font-semibold text-[#1C1917]">Checking recovery session...</p>
+            <p className="text-xs text-[#57534E]">Connecting to VigilAMC Auth</p>
           </div>
         )}
 
-        {/* State 2: Success state */}
+        {/* Success state */}
         {!checkingSession && isSuccess && (
           <div className="py-6 text-center space-y-4">
-            <div className="w-16 h-16 bg-[#ECFDF5] text-[#059669] rounded-full flex items-center justify-center mx-auto shadow-sm border border-[#A7F3D0]">
+            <div className="w-16 h-16 bg-[#09090B] text-[#F97316] rounded-full flex items-center justify-center mx-auto shadow-md border border-[#F97316]/50">
               <CheckCircle2 className="w-10 h-10" />
             </div>
-            <h3 className="text-xl font-bold text-[#1C1917]">Password Changed!</h3>
+            <h3 className="text-xl font-bold text-[#1C1917]">Password Updated</h3>
             <p className="text-xs sm:text-sm text-[#44403C] leading-relaxed max-w-sm mx-auto">
-              Your password has been successfully updated. You can now sign in to your VigilAMC agency workspace with your new credentials.
+              Your password has been updated. Sign in to your VigilAMC agency workspace with your new credentials.
             </p>
             <div className="pt-2">
               <Link
                 href="/login?reset=success"
-                className="w-full min-h-[44px] py-3 px-4 bg-[#EA580C] hover:bg-[#C2410C] active:bg-[#9A3412] text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-2"
+                className="w-full min-h-[44px] py-3 px-4 bg-[#EA580C] hover:bg-[#F97316] active:bg-[#C2410C] text-white font-bold text-xs rounded-xl shadow-md shadow-[#EA580C]/25 transition-all flex items-center justify-center gap-2"
               >
                 <span>Proceed to Sign In</span>
                 <ArrowRight className="w-4 h-4" />
@@ -376,28 +493,213 @@ function ResetPasswordContent() {
           </div>
         )}
 
-        {/* State 3: Active recovery session -> Form */}
-        {!checkingSession && !isSuccess && hasRecoverySession && (
-          <form onSubmit={handleUpdatePassword} className="space-y-4" data-testid="reset-password-form">
-            {errorMsg && (
-              <div
-                role="alert"
-                aria-live="polite"
-                className="p-3.5 bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs rounded-xl flex items-start gap-2"
-              >
-                <AlertCircle className="w-4 h-4 shrink-0 text-[#DC2626] mt-0.5" />
-                <span className="leading-relaxed">{errorMsg}</span>
-              </div>
-            )}
+        {/* Banners */}
+        {!checkingSession && !isSuccess && errorMsg && (
+          <div
+            role="alert"
+            aria-live="polite"
+            className="p-3.5 bg-[#09090B] border border-[#DC2626] text-white text-xs rounded-xl flex items-start gap-2.5"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 text-[#F87171] mt-0.5" />
+            <span className="leading-relaxed">{errorMsg}</span>
+          </div>
+        )}
 
-            {successMsg && (
-              <div
-                role="status"
-                aria-live="polite"
-                className="p-3.5 bg-[#ECFDF5] border border-[#A7F3D0] text-[#047857] text-xs rounded-xl flex items-center gap-2"
+        {!checkingSession && !isSuccess && successMsg && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="p-3.5 bg-[#09090B] border border-[#F97316]/60 text-white text-xs rounded-xl flex items-start gap-2.5"
+          >
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-[#F97316] mt-0.5" />
+            <span className="leading-relaxed">{successMsg}</span>
+          </div>
+        )}
+
+        {/* Step 1: Request 6-digit recovery OTP */}
+        {!checkingSession && !isSuccess && step === 'email' && (
+          <form onSubmit={handleSendRecoveryOtp} className="space-y-4" data-testid="reset-email-form" noValidate>
+            <div>
+              <label
+                htmlFor="reset-page-email"
+                className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-1.5"
               >
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-[#059669]" />
-                <span>{successMsg}</span>
+                Registered Email Address
+              </label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-[#F97316] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="reset-page-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  autoFocus
+                  placeholder="your.email@agency.com"
+                  value={emailInput}
+                  onChange={(e) => {
+                    setEmailInput(e.target.value);
+                    if (errorMsg) setErrorMsg(null);
+                  }}
+                  className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 text-sm text-white bg-[#09090B] rounded-xl border border-[#27272A] focus:outline-none focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/35 placeholder:text-[#71717A]"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading || !emailInput.trim()}
+              data-testid="reset-send-otp-btn"
+              className="w-full min-h-[44px] py-3 bg-[#EA580C] hover:bg-[#F97316] active:bg-[#C2410C] disabled:opacity-50 text-white font-bold text-sm rounded-xl shadow-md shadow-[#EA580C]/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              {loading ? (
+                <>
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  <span>Sending 6-Digit Code...</span>
+                </>
+              ) : (
+                <>
+                  <span>Send 6-Digit Recovery Code</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+
+            <div className="flex items-center justify-between pt-1 text-xs">
+              <Link
+                href="/login"
+                className="text-[#57534E] hover:text-[#1C1917] font-semibold"
+              >
+                &larr; Back to Sign In
+              </Link>
+              <Link
+                href="/login?mode=otp"
+                className="font-bold text-[#EA580C] hover:text-[#C2410C] hover:underline"
+              >
+                Sign in with Email OTP
+              </Link>
+            </div>
+          </form>
+        )}
+
+        {/* Step 2: Verify 6-digit recovery OTP */}
+        {!checkingSession && !isSuccess && step === 'verify_otp' && (
+          <form onSubmit={handleVerifyRecoveryOtp} className="space-y-4" data-testid="reset-otp-form" noValidate>
+            <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#09090B] border border-[#27272A]">
+              <div className="flex items-center gap-2 min-w-0">
+                <Mail className="w-4 h-4 text-[#F97316] shrink-0" />
+                <span className="text-xs font-semibold text-white truncate" title={userEmail}>
+                  {userEmail}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setStep('email');
+                  setOtpCode('');
+                  setResendCooldown(0);
+                  setErrorMsg(null);
+                  setSuccessMsg(null);
+                }}
+                disabled={loading}
+                className="shrink-0 inline-flex items-center gap-1 text-xs font-bold text-[#F97316] hover:text-[#FB923C] hover:underline disabled:opacity-50 cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Change email</span>
+              </button>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label
+                  htmlFor="reset-page-otp"
+                  className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider"
+                >
+                  6-Digit Recovery Code
+                </label>
+                <span className="text-[11px] font-mono font-semibold text-[#EA580C]">
+                  {otpCode.length}/6
+                </span>
+              </div>
+              <OtpCodeInput
+                id="reset-page-otp"
+                value={otpCode}
+                onChange={(nextVal) => {
+                  setOtpCode(nextVal);
+                  if (errorMsg) setErrorMsg(null);
+                }}
+                length={6}
+                autoFocus
+                disabled={loading}
+                ariaLabel="6-digit password recovery code"
+                testIdPrefix="reset-otp-digit"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading || otpCode.length !== 6}
+              data-testid="reset-verify-otp-btn"
+              className="w-full min-h-[44px] py-3 bg-[#EA580C] hover:bg-[#F97316] active:bg-[#C2410C] disabled:opacity-50 text-white font-bold text-sm rounded-xl shadow-md shadow-[#EA580C]/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              {loading ? (
+                <>
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  <span>Verifying Code...</span>
+                </>
+              ) : (
+                <>
+                  <span>Verify Code &amp; Continue</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+
+            <div className="flex items-center justify-between pt-1 text-xs">
+              <Link
+                href="/login"
+                className="text-[#57534E] hover:text-[#1C1917] font-semibold"
+              >
+                &larr; Back to Sign In
+              </Link>
+              <button
+                type="button"
+                onClick={handleResendRecoveryOtp}
+                disabled={resendCooldown > 0 || resendingOtp || loading}
+                data-testid="reset-resend-otp-btn"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#09090B] border border-[#27272A] font-bold text-[#F97316] hover:border-[#F97316] disabled:text-[#71717A] disabled:border-[#27272A] disabled:cursor-not-allowed cursor-pointer transition-colors"
+              >
+                {resendingOtp ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>Resending...</span>
+                  </>
+                ) : resendCooldown > 0 ? (
+                  <>
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>Resend in {resendCooldown}s</span>
+                  </>
+                ) : (
+                  <span>Resend 6-Digit Code</span>
+                )}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* Step 3: Set New Password */}
+        {!checkingSession && !isSuccess && step === 'new_password' && (
+          <form onSubmit={handleUpdatePassword} className="space-y-4" data-testid="reset-password-form">
+            {userEmail && (
+              <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#09090B] border border-[#F97316]/60">
+                <div className="flex items-center gap-2 min-w-0">
+                  <CheckCircle2 className="w-4 h-4 text-[#F97316] shrink-0" />
+                  <span className="text-xs font-semibold text-white truncate" title={userEmail}>
+                    {userEmail}
+                  </span>
+                </div>
+                <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#EA580C]/20 border border-[#F97316]/50 text-[#F97316] text-[10px] font-bold uppercase tracking-wider">
+                  Verified
+                </span>
               </div>
             )}
 
@@ -409,22 +711,23 @@ function ResetPasswordContent() {
                 New Password *
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Lock className="w-4 h-4 text-[#F97316] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   id="new-password"
                   type={showPassword ? 'text' : 'password'}
                   required
                   minLength={6}
+                  autoFocus
                   autoComplete="new-password"
                   placeholder="Minimum 6 characters"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full min-h-[44px] pl-10 pr-10 py-2.5 text-sm text-[#1C1917] bg-white rounded-xl border border-[#DCE7F2] focus:outline-none focus:ring-2 focus:ring-[#EA580C] focus:border-transparent"
+                  className="w-full min-h-[44px] pl-10 pr-10 py-2.5 text-sm text-white bg-[#09090B] rounded-xl border border-[#27272A] focus:outline-none focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/35 placeholder:text-[#71717A]"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-[#1C1917] p-1 rounded-lg cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#A1A1AA] hover:text-white p-1 rounded-lg cursor-pointer"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -441,7 +744,7 @@ function ResetPasswordContent() {
                 Confirm New Password *
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Lock className="w-4 h-4 text-[#F97316] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   id="confirm-new-password"
                   type={showConfirmPassword ? 'text' : 'password'}
@@ -451,28 +754,24 @@ function ResetPasswordContent() {
                   placeholder="Re-enter your new password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full min-h-[44px] pl-10 pr-10 py-2.5 text-sm text-[#1C1917] bg-white rounded-xl border border-[#DCE7F2] focus:outline-none focus:ring-2 focus:ring-[#EA580C] focus:border-transparent"
+                  className="w-full min-h-[44px] pl-10 pr-10 py-2.5 text-sm text-white bg-[#09090B] rounded-xl border border-[#27272A] focus:outline-none focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/35 placeholder:text-[#71717A]"
                 />
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-[#1C1917] p-1 rounded-lg cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#A1A1AA] hover:text-white p-1 rounded-lg cursor-pointer"
                   aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
                 >
-                  {showConfirmPassword ? (
-                    <EyeOff className="w-4 h-4" />
-                  ) : (
-                    <Eye className="w-4 h-4" />
-                  )}
+                  {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
             </div>
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || password.length < 6 || confirmPassword.length < 6}
               data-testid="save-new-password-btn"
-              className="w-full min-h-[44px] py-3 bg-[#EA580C] hover:bg-[#C2410C] active:bg-[#9A3412] disabled:opacity-60 text-white font-bold text-sm rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer mt-2"
+              className="w-full min-h-[44px] py-3 bg-[#EA580C] hover:bg-[#F97316] active:bg-[#C2410C] disabled:opacity-50 text-white font-bold text-sm rounded-xl shadow-md shadow-[#EA580C]/25 transition-all flex items-center justify-center gap-2 cursor-pointer mt-2"
             >
               {loading ? (
                 <>
@@ -487,37 +786,6 @@ function ResetPasswordContent() {
               )}
             </button>
           </form>
-        )}
-
-        {/* State 4: Invalid, expired, or missing recovery session */}
-        {!checkingSession && !isSuccess && !hasRecoverySession && (
-          <div className="space-y-4">
-            <div className="p-4 bg-[#FFFBEB] border border-[#FDE68A] rounded-xl space-y-2 text-left">
-              <div className="flex items-center gap-2 text-[#92400E] font-bold text-sm">
-                <AlertCircle className="w-4 h-4 text-[#D97706] shrink-0" />
-                <span>Reset Link Expired or Invalid</span>
-              </div>
-              <p className="text-xs text-[#92400E] leading-relaxed">
-                {errorMsg ||
-                  'This password reset link is invalid or has already been used. Request a fresh password reset email or use Email OTP sign-in.'}
-              </p>
-            </div>
-
-            <div className="space-y-2 pt-2">
-              <Link
-                href="/login?mode=forgot"
-                className="w-full min-h-[44px] py-3 px-4 bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-xs rounded-xl shadow text-center flex items-center justify-center transition-colors"
-              >
-                Request a New Reset Email
-              </Link>
-              <Link
-                href="/login?mode=otp"
-                className="w-full min-h-[44px] py-2.5 px-4 bg-[#FFF0E6] hover:bg-[#FFE4D6] text-[#C2410C] border border-[#FED7AA] font-bold text-xs rounded-xl text-center flex items-center justify-center transition-colors"
-              >
-                Sign In Instantly with Email OTP
-              </Link>
-            </div>
-          </div>
         )}
 
         {/* Security Notice */}

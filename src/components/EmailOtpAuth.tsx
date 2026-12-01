@@ -12,9 +12,11 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock,
+  ShieldCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { OtpCodeInput } from '@/components/OtpCodeInput';
 
 export type EmailOtpStep = 'email' | 'otp';
 
@@ -25,14 +27,15 @@ export interface EmailOtpAuthProps {
   initialEmail?: string;
   /** Optional status message shown upon successful OTP verification */
   successMessage?: string;
+  /** Allow creating a new account if the email does not exist (defaults to false for login safety) */
+  shouldCreateUser?: boolean;
   /** Render without outer card chrome when embedded inside another card */
   embedded?: boolean;
   /** Optional container className */
   className?: string;
 }
 
-const MIN_OTP_LENGTH = 6;
-const MAX_OTP_LENGTH = 8;
+const OTP_LENGTH = 6;
 const RESEND_COOLDOWN_SECONDS = 60;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -40,10 +43,23 @@ function normalizeEmail(raw: string): string {
   return raw.trim().toLowerCase();
 }
 
+function formatOtpError(err: unknown, shouldCreateUser: boolean): string {
+  const rawMessage = err instanceof Error && err.message ? err.message : '';
+  const lower = rawMessage.toLowerCase();
+  if (
+    !shouldCreateUser &&
+    (lower.includes('signups not allowed') || lower.includes('user not found'))
+  ) {
+    return 'No VigilAMC account found for this email. Switch to Register Agency to create an account.';
+  }
+  return rawMessage || 'Could not send verification code. Check your email and try again.';
+}
+
 export function EmailOtpAuth({
   onSuccess,
   initialEmail = '',
   successMessage,
+  shouldCreateUser = false,
   embedded = false,
   className = '',
 }: EmailOtpAuthProps) {
@@ -58,10 +74,8 @@ export function EmailOtpAuth({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  const otpInputRef = useRef<HTMLInputElement | null>(null);
   const emailInputRef = useRef<HTMLInputElement | null>(null);
 
-  // 60-second resend cooldown countdown
   useEffect(() => {
     if (cooldownSeconds <= 0) return;
 
@@ -72,11 +86,8 @@ export function EmailOtpAuth({
     return () => window.clearInterval(timer);
   }, [cooldownSeconds]);
 
-  // Move focus cleanly when switching steps
   useEffect(() => {
-    if (step === 'otp') {
-      otpInputRef.current?.focus();
-    } else {
+    if (step === 'email') {
       emailInputRef.current?.focus();
     }
   }, [step]);
@@ -88,15 +99,14 @@ export function EmailOtpAuth({
 
     const cleanEmail = normalizeEmail(emailInput);
     if (!cleanEmail || !EMAIL_PATTERN.test(cleanEmail)) {
-      const msg = 'Please enter a valid work email address.';
+      const msg = 'Enter a valid work email address.';
       setErrorMessage(msg);
       toast.error(msg);
       return;
     }
 
     if (!isSupabaseConfigured) {
-      const msg =
-        'Authentication service is not configured. Please contact support.';
+      const msg = 'Authentication service is not configured. Contact support.';
       setErrorMessage(msg);
       toast.error(msg);
       return;
@@ -107,7 +117,7 @@ export function EmailOtpAuth({
       const { error } = await supabase.auth.signInWithOtp({
         email: cleanEmail,
         options: {
-          shouldCreateUser: true,
+          shouldCreateUser,
         },
       });
 
@@ -120,14 +130,11 @@ export function EmailOtpAuth({
       setToken('');
       setStep('otp');
       setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
-      const sentMsg = `A verification code has been sent to ${cleanEmail}. Enter the latest code from your inbox.`;
+      const sentMsg = `6-digit code sent to ${cleanEmail}. Check your inbox.`;
       setStatusMessage(sentMsg);
       toast.success(sentMsg);
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error && err.message
-          ? err.message
-          : 'Could not send Email OTP. Please check your email and try again.';
+      const msg = formatOtpError(err, shouldCreateUser);
       setErrorMessage(msg);
       toast.error(msg);
     } finally {
@@ -153,7 +160,7 @@ export function EmailOtpAuth({
       const { error } = await supabase.auth.signInWithOtp({
         email: cleanEmail,
         options: {
-          shouldCreateUser: true,
+          shouldCreateUser,
         },
       });
 
@@ -163,15 +170,11 @@ export function EmailOtpAuth({
 
       setToken('');
       setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
-      const resentMsg = `A new verification code has been sent to ${cleanEmail}. Use this latest code only.`;
+      const resentMsg = `New 6-digit code sent to ${cleanEmail}. Use this latest code.`;
       setStatusMessage(resentMsg);
       toast.success(resentMsg);
-      otpInputRef.current?.focus();
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error && err.message
-          ? err.message
-          : 'Failed to resend Email OTP. Please try again.';
+      const msg = formatOtpError(err, shouldCreateUser);
       setErrorMessage(msg);
       toast.error(msg);
     } finally {
@@ -184,9 +187,9 @@ export function EmailOtpAuth({
     setErrorMessage(null);
     setStatusMessage(null);
 
-    const cleanToken = token.replace(/\D/g, '').slice(0, MAX_OTP_LENGTH);
-    if (cleanToken.length < MIN_OTP_LENGTH || cleanToken.length > MAX_OTP_LENGTH) {
-      const msg = 'Please enter the complete verification code (6 to 8 digits) from your email.';
+    const cleanToken = token.replace(/\D/g, '').slice(0, OTP_LENGTH);
+    if (cleanToken.length !== OTP_LENGTH) {
+      const msg = 'Enter the full 6-digit verification code from your email.';
       setErrorMessage(msg);
       toast.error(msg);
       return;
@@ -194,7 +197,7 @@ export function EmailOtpAuth({
 
     const cleanEmail = normalizeEmail(normalizedEmail);
     if (!cleanEmail) {
-      const msg = 'Email address is missing. Please go back and enter your email.';
+      const msg = 'Email address is missing. Go back and enter your email.';
       setErrorMessage(msg);
       toast.error(msg);
       setStep('email');
@@ -209,8 +212,7 @@ export function EmailOtpAuth({
         type: 'email',
       });
 
-      // Fallback for previously unconfirmed signup accounts where GoTrue expects type: 'signup'
-      if (verifyResult.error) {
+      if (verifyResult.error && shouldCreateUser) {
         const lowerErr = (verifyResult.error.message || '').toLowerCase();
         if (lowerErr.includes('expired') || lowerErr.includes('invalid')) {
           const signupRetry = await supabase.auth.verifyOtp({
@@ -232,17 +234,17 @@ export function EmailOtpAuth({
 
       if (!data.session) {
         throw new Error(
-          'Verification completed, but no active session was returned. Please request a new code and try again.'
+          'Code verified, but no active session was returned. Request a new 6-digit code and try again.'
         );
       }
 
       setStatusMessage(
         successMessage ??
           (onSuccess
-            ? 'Email verified! Continuing...'
-            : 'Email verified! Redirecting to your dashboard...')
+            ? 'Email verified. Continuing to workspace...'
+            : 'Email verified. Redirecting to your dashboard...')
       );
-      toast.success('Email verified successfully.');
+      toast.success('Email verified.');
 
       if (onSuccess) {
         await onSuccess(data.session, data.user ?? data.session.user ?? null);
@@ -253,7 +255,7 @@ export function EmailOtpAuth({
       const msg =
         err instanceof Error && err.message
           ? err.message
-          : 'Invalid or expired OTP code. Please check the code or request a new one.';
+          : 'Invalid or expired 6-digit code. Check the latest email or request a new code.';
       setErrorMessage(msg);
       toast.error(msg);
     } finally {
@@ -272,31 +274,38 @@ export function EmailOtpAuth({
     }
   };
 
-  const handleTokenChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, MAX_OTP_LENGTH);
-    setToken(digitsOnly);
-    if (errorMessage) setErrorMessage(null);
-  };
-
   const isBusy = sendingOtp || verifyingOtp;
 
   const content = (
     <div className="space-y-4">
       {!embedded && (
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#FFF0E6] border border-[#FED7AA] text-[#C2410C] text-[11px] font-bold tracking-wider uppercase">
-            EMAIL OTP ACCESS
+        <div className="space-y-1.5">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#09090B] border border-[#27272A] text-[#F97316] text-[11px] font-bold tracking-wider uppercase">
+            <KeyRound className="w-3 h-3" />
+            <span>6-Digit Email OTP</span>
           </div>
           <h2 className="text-xl font-extrabold text-[#1C1917] tracking-tight">
-            {step === 'email' ? 'Sign in or create account' : 'Enter verification code'}
+            {step === 'email' ? 'Sign in with a 6-digit code' : 'Enter your 6-digit code'}
           </h2>
           <p className="text-xs sm:text-sm text-[#44403C] leading-snug">
             {step === 'email'
-              ? 'We will send a one-time 6-digit verification code to your email.'
+              ? 'We will email a one-time 6-digit verification code to your registered address.'
               : `Enter the 6-digit code sent to ${normalizedEmail}.`}
           </p>
         </div>
       )}
+
+      {/* Status badge strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#09090B] border border-[#27272A] text-white text-[11px] font-bold tracking-wide uppercase">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#F97316]" />
+          {step === 'email' ? 'Passwordless Login' : '6-Digit Code Sent'}
+        </span>
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#09090B] border border-[#EA580C]/40 text-[#F97316] text-[11px] font-semibold">
+          <ShieldCheck className="w-3.5 h-3.5" />
+          <span>{shouldCreateUser ? 'Email Verified' : 'Registered Accounts Only'}</span>
+        </span>
+      </div>
 
       {/* Accessible error and status banners */}
       {errorMessage && (
@@ -304,9 +313,9 @@ export function EmailOtpAuth({
           role="alert"
           aria-live="polite"
           data-testid="email-otp-error"
-          className="p-3 bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs rounded-xl flex items-start gap-2.5"
+          className="p-3 bg-[#09090B] border border-[#DC2626] text-white text-xs rounded-xl flex items-start gap-2.5"
         >
-          <AlertCircle className="w-4 h-4 shrink-0 text-[#DC2626] mt-0.5" />
+          <AlertCircle className="w-4 h-4 shrink-0 text-[#F87171] mt-0.5" />
           <span className="leading-snug">{errorMessage}</span>
         </div>
       )}
@@ -316,9 +325,9 @@ export function EmailOtpAuth({
           role="status"
           aria-live="polite"
           data-testid="email-otp-status"
-          className="p-3 bg-[#ECFDF5] border border-[#A7F3D0] text-[#047857] text-xs rounded-xl flex items-start gap-2.5"
+          className="p-3 bg-[#09090B] border border-[#F97316]/60 text-white text-xs rounded-xl flex items-start gap-2.5"
         >
-          <CheckCircle2 className="w-4 h-4 shrink-0 text-[#059669] mt-0.5" />
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-[#F97316] mt-0.5" />
           <span className="leading-snug">{statusMessage}</span>
         </div>
       )}
@@ -333,7 +342,7 @@ export function EmailOtpAuth({
               Work Email Address
             </label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Mail className="w-4 h-4 text-[#F97316] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 ref={emailInputRef}
                 id="email-otp-address"
@@ -349,11 +358,13 @@ export function EmailOtpAuth({
                   setEmailInput(e.target.value);
                   if (errorMessage) setErrorMessage(null);
                 }}
-                className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 text-sm text-[#1C1917] bg-white rounded-xl border border-[#DCE7F2] focus:outline-none focus:ring-2 focus:ring-[#EA580C] focus:border-transparent disabled:opacity-60 transition-all placeholder:text-stone-400"
+                className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 text-sm text-white bg-[#09090B] rounded-xl border border-[#27272A] focus:outline-none focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/35 disabled:opacity-60 transition-all placeholder:text-[#71717A]"
               />
             </div>
             <p className="mt-1.5 text-[11px] text-[#57534E]">
-              Works for both existing accounts and new signups — no password needed.
+              {shouldCreateUser
+                ? 'We will send a 6-digit verification code to this email.'
+                : 'Enter the email registered to your VigilAMC account. New accounts are created under Register Agency.'}
             </p>
           </div>
 
@@ -361,16 +372,16 @@ export function EmailOtpAuth({
             type="submit"
             disabled={isBusy || !emailInput.trim()}
             data-testid="send-email-otp-btn"
-            className="w-full min-h-[44px] h-11 sm:h-12 bg-[#EA580C] hover:bg-[#C2410C] active:bg-[#9A3412] disabled:opacity-60 text-white font-bold text-sm rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#EA580C]"
+            className="w-full min-h-[44px] h-11 sm:h-12 bg-[#EA580C] hover:bg-[#F97316] active:bg-[#C2410C] disabled:opacity-60 text-white font-bold text-sm rounded-xl shadow-md shadow-[#EA580C]/25 transition-all flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#F97316]"
           >
             {sendingOtp ? (
               <>
                 <RefreshCw className="w-4 h-4 animate-spin" />
-                <span>Sending OTP...</span>
+                <span>Sending 6-Digit Code...</span>
               </>
             ) : (
               <>
-                <span>Send OTP</span>
+                <span>Send 6-Digit OTP</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
@@ -379,11 +390,11 @@ export function EmailOtpAuth({
       ) : (
         <form onSubmit={handleVerifyOtp} className="space-y-4" noValidate>
           {/* Confirmed email pill + Change email button */}
-          <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#FFF8F2] border border-[#FED7AA]">
+          <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#09090B] border border-[#27272A]">
             <div className="flex items-center gap-2 min-w-0">
-              <Mail className="w-4 h-4 text-[#EA580C] shrink-0" />
+              <Mail className="w-4 h-4 text-[#F97316] shrink-0" />
               <span
-                className="text-xs font-semibold text-[#1C1917] truncate"
+                className="text-xs font-semibold text-white truncate"
                 title={normalizedEmail}
               >
                 {normalizedEmail}
@@ -394,7 +405,7 @@ export function EmailOtpAuth({
               onClick={handleChangeEmail}
               disabled={isBusy}
               data-testid="change-email-btn"
-              className="shrink-0 inline-flex items-center gap-1 text-xs font-bold text-[#C2410C] hover:text-[#9A3412] hover:underline disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C] rounded px-1 py-0.5 cursor-pointer"
+              className="shrink-0 inline-flex items-center gap-1 text-xs font-bold text-[#F97316] hover:text-[#FB923C] hover:underline disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] rounded px-1 py-0.5 cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Change email</span>
@@ -403,51 +414,50 @@ export function EmailOtpAuth({
 
           {/* 6-digit OTP input */}
           <div>
-            <label
-              htmlFor="email-otp-code"
-              className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-1.5"
-            >
-              Email Verification Code
-            </label>
-            <div className="relative">
-              <KeyRound className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                ref={otpInputRef}
-                id="email-otp-code"
-                name="otp"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={MAX_OTP_LENGTH}
-                pattern="[0-9]{6,8}"
-                required
-                disabled={verifyingOtp}
-                placeholder="Enter code"
-                value={token}
-                onChange={handleTokenChange}
-                className="w-full min-h-[48px] pl-10 pr-4 py-2.5 text-center font-mono text-lg font-bold tracking-[0.35em] text-[#1C1917] bg-white rounded-xl border border-[#DCE7F2] focus:outline-none focus:ring-2 focus:ring-[#EA580C] focus:border-transparent disabled:opacity-60 transition-all placeholder:text-stone-300 placeholder:tracking-normal"
-              />
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="email-otp-code"
+                className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider"
+              >
+                6-Digit Verification Code
+              </label>
+              <span className="text-[11px] font-mono font-semibold text-[#EA580C]">
+                {token.length}/{OTP_LENGTH}
+              </span>
             </div>
+            <OtpCodeInput
+              id="email-otp-code"
+              value={token}
+              onChange={(nextVal) => {
+                setToken(nextVal);
+                if (errorMessage) setErrorMessage(null);
+              }}
+              length={OTP_LENGTH}
+              autoFocus
+              disabled={verifyingOtp}
+              ariaLabel="6-digit login verification code"
+              testIdPrefix="email-otp-digit"
+            />
             <p className="mt-1.5 text-[11px] text-[#57534E]">
-              Enter the latest 6 or 8-digit code from VigilAMC (check spam if not in inbox).
+              Paste or type the 6-digit code from VigilAMC. Check spam if it does not arrive within a minute.
             </p>
           </div>
 
           {/* Verify OTP CTA */}
           <button
             type="submit"
-            disabled={isBusy || token.length < MIN_OTP_LENGTH || token.length > MAX_OTP_LENGTH}
+            disabled={isBusy || token.length !== OTP_LENGTH}
             data-testid="verify-email-otp-btn"
-            className="w-full min-h-[44px] h-11 sm:h-12 bg-[#EA580C] hover:bg-[#C2410C] active:bg-[#9A3412] disabled:opacity-60 text-white font-bold text-sm rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#EA580C]"
+            className="w-full min-h-[44px] h-11 sm:h-12 bg-[#EA580C] hover:bg-[#F97316] active:bg-[#C2410C] disabled:opacity-50 text-white font-bold text-sm rounded-xl shadow-md shadow-[#EA580C]/25 transition-all flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#F97316]"
           >
             {verifyingOtp ? (
               <>
                 <RefreshCw className="w-4 h-4 animate-spin" />
-                <span>Verifying Code...</span>
+                <span>Verifying 6-Digit Code...</span>
               </>
             ) : (
               <>
-                <span>Verify Code</span>
+                <span>Verify &amp; Sign In</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
@@ -455,13 +465,13 @@ export function EmailOtpAuth({
 
           {/* Resend cooldown row */}
           <div className="flex items-center justify-between pt-1 text-xs">
-            <span className="text-[#57534E]">Didn&apos;t receive the code?</span>
+            <span className="text-[#57534E]">Did not receive the code?</span>
             <button
               type="button"
               onClick={handleResendOtp}
               disabled={cooldownSeconds > 0 || isBusy}
               data-testid="resend-email-otp-btn"
-              className="inline-flex items-center gap-1.5 font-bold text-[#C2410C] hover:text-[#9A3412] hover:underline disabled:text-stone-400 disabled:no-underline disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C] rounded px-1 py-0.5 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#09090B] border border-[#27272A] font-bold text-[#F97316] hover:border-[#F97316] disabled:text-[#71717A] disabled:border-[#27272A] disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] cursor-pointer transition-colors"
             >
               {sendingOtp ? (
                 <>
@@ -474,7 +484,7 @@ export function EmailOtpAuth({
                   <span>Resend in {cooldownSeconds}s</span>
                 </>
               ) : (
-                <span>Resend OTP</span>
+                <span>Resend 6-Digit Code</span>
               )}
             </button>
           </div>

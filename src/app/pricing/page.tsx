@@ -1374,6 +1374,7 @@ export default function PricingPage() {
 
           <EmailOtpAuth
             embedded
+            shouldCreateUser={true}
             successMessage="Email verified! Preparing your checkout..."
             onSuccess={handleOtpVerified}
           />
