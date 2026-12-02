@@ -14,11 +14,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
-    const org = await (db as any).organization.findUnique({
-      where: { id: actor.organizationId },
-      select: { id: true, name: true },
-    });
-    const organizationName = org?.name?.trim() || 'Agency Office';
+    const organizationName = actor.organizationName || 'Agency Office';
 
     if (actor.kind === 'TECHNICIAN') {
       const unreadCount = await (db as any).message.count({
@@ -40,97 +36,95 @@ export async function GET(request: Request) {
       );
     }
 
-    // Agency view: list all technicians in org with last OFFICE message & unread count
+    // Agency view: single-round-trip SQL CTE for all technicians + unread counts + latest OFFICE message
     // PRIVACY: strictly scoped to office__* threads — tech<->tech DMs are never exposed to agency
-    const [technicians, unreadGrouped, recentMessages] = await Promise.all([
-      (db as any).userProfile.findMany({
-        where: {
-          organizationId: actor.organizationId,
-          role: 'TECHNICIAN',
-        },
-        select: {
-          id: true,
-          fullName: true,
-          email: true,
-          employeeId: true,
-          phone: true,
-          status: true,
-        },
-        orderBy: { fullName: 'asc' },
-      }),
-      (db as any).message.groupBy({
-        by: ['technicianId'],
-        where: {
-          organizationId: actor.organizationId,
-          senderRole: 'TECHNICIAN',
-          recipientRole: 'AGENCY',
-          dmKey: { startsWith: 'office__' },
-          readAt: null,
-        },
-        _count: { _all: true },
-      }),
-      (db as any).message.findMany({
-        where: {
-          organizationId: actor.organizationId,
-          dmKey: { startsWith: 'office__' },
-        },
-        orderBy: { createdAt: 'desc' },
-        distinct: ['technicianId'],
-        select: {
-          id: true,
-          technicianId: true,
-          senderRole: true,
-          body: true,
-          attachmentKind: true,
-          readAt: true,
-          createdAt: true,
-        },
-      }),
-    ]);
+    const rows: Array<{
+      technician_id: string;
+      full_name: string | null;
+      email: string | null;
+      employee_id: string | null;
+      status: string | null;
+      unread_count: number | bigint | null;
+      last_msg_id: string | null;
+      last_msg_sender_role: string | null;
+      last_msg_body: string | null;
+      last_msg_attachment_kind: string | null;
+      last_msg_read_at: Date | string | null;
+      last_msg_created_at: Date | string | null;
+    }> = await (db as any).$queryRaw`
+      WITH unread_counts AS (
+        SELECT technician_id, COUNT(*)::int AS unread_count
+        FROM public.messages
+        WHERE organization_id = ${actor.organizationId}
+          AND sender_role = 'TECHNICIAN'
+          AND recipient_role = 'AGENCY'
+          AND dm_key LIKE 'office__%'
+          AND read_at IS NULL
+        GROUP BY technician_id
+      ),
+      last_msgs AS (
+        SELECT DISTINCT ON (technician_id)
+          id::text AS id,
+          technician_id,
+          sender_role,
+          body,
+          attachment_kind,
+          read_at,
+          created_at
+        FROM public.messages
+        WHERE organization_id = ${actor.organizationId}
+          AND dm_key LIKE 'office__%'
+        ORDER BY technician_id, created_at DESC
+      )
+      SELECT
+        u."id" AS technician_id,
+        u."fullName" AS full_name,
+        u."email" AS email,
+        u."employeeId" AS employee_id,
+        u."status" AS status,
+        COALESCE(uc.unread_count, 0)::int AS unread_count,
+        lm.id AS last_msg_id,
+        lm.sender_role AS last_msg_sender_role,
+        lm.body AS last_msg_body,
+        lm.attachment_kind AS last_msg_attachment_kind,
+        lm.read_at AS last_msg_read_at,
+        lm.created_at AS last_msg_created_at
+      FROM "UserProfile" u
+      LEFT JOIN unread_counts uc ON uc.technician_id = u."id"
+      LEFT JOIN last_msgs lm ON lm.technician_id = u."id"
+      WHERE u."organizationId" = ${actor.organizationId}
+        AND u."role" = 'TECHNICIAN'
+      ORDER BY lm.created_at DESC NULLS LAST, u."fullName" ASC NULLS LAST
+    `;
 
-    const unreadMap = new Map<string, number>();
     let totalUnread = 0;
-    for (const row of unreadGrouped as Array<{ technicianId: string; _count: { _all: number } }>) {
-      const count = row._count?._all ?? 0;
-      unreadMap.set(row.technicianId, count);
-      totalUnread += count;
-    }
+    let activeTechnicianCount = 0;
 
-    const lastMsgMap = new Map<string, any>();
-    for (const msg of recentMessages as any[]) {
-      lastMsgMap.set(msg.technicianId, msg);
-    }
+    const threads = rows.map((row) => {
+      const unreadCount = Number(row.unread_count || 0);
+      totalUnread += unreadCount;
+      const status = row.status || 'ACTIVE';
+      if (status === 'ACTIVE') activeTechnicianCount += 1;
 
-    const threads = (technicians as any[]).map((tech) => {
-      const last = lastMsgMap.get(tech.id) || null;
       return {
-        technicianId: tech.id,
-        fullName: tech.fullName?.trim() || tech.email?.split('@')[0] || 'Technician',
-        employeeId: tech.employeeId || null,
-        status: tech.status || 'ACTIVE',
-        unreadCount: unreadMap.get(tech.id) || 0,
-        lastMessage: last
-          ? {
-              id: last.id,
-              senderRole: last.senderRole,
-              body: last.body ?? null,
-              attachmentKind: last.attachmentKind ?? null,
-              readAt: last.readAt ? new Date(last.readAt).toISOString() : null,
-              createdAt: new Date(last.createdAt).toISOString(),
-            }
-          : null,
+        technicianId: row.technician_id,
+        fullName: row.full_name?.trim() || row.email?.split('@')[0] || 'Technician',
+        employeeId: row.employee_id || null,
+        status,
+        unreadCount,
+        lastMessage:
+          row.last_msg_id && row.last_msg_created_at
+            ? {
+                id: row.last_msg_id,
+                senderRole: row.last_msg_sender_role as 'AGENCY' | 'TECHNICIAN',
+                body: row.last_msg_body ?? null,
+                attachmentKind: (row.last_msg_attachment_kind as 'IMAGE' | null) ?? null,
+                readAt: row.last_msg_read_at ? new Date(row.last_msg_read_at).toISOString() : null,
+                createdAt: new Date(row.last_msg_created_at).toISOString(),
+              }
+            : null,
       };
     });
-
-    // Sort: threads with latest message first, then alphabetical
-    threads.sort((a, b) => {
-      const aTime = a.lastMessage ? new Date(a.lastMessage.createdAt).getTime() : 0;
-      const bTime = b.lastMessage ? new Date(b.lastMessage.createdAt).getTime() : 0;
-      if (bTime !== aTime) return bTime - aTime;
-      return a.fullName.localeCompare(b.fullName);
-    });
-
-    const activeTechnicianCount = threads.filter((t) => t.status === 'ACTIVE').length;
 
     return NextResponse.json(
       {
@@ -139,6 +133,13 @@ export async function GET(request: Request) {
         totalUnread,
         activeTechnicianCount,
         threads,
+        profile: {
+          id: actor.userId,
+          fullName: actor.displayName,
+          email: actor.email,
+          role: actor.role,
+          preferredLanguage: actor.preferredLanguage,
+        },
       },
       { status: 200, headers: NO_STORE_HEADERS }
     );

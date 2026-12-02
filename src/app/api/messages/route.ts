@@ -39,8 +39,21 @@ export async function GET(request: Request) {
     const limitRaw = parseInt(url.searchParams.get('limit') || '50', 10);
     const limit = Math.min(Math.max(Number.isFinite(limitRaw) ? limitRaw : 50, 1), 100);
 
+    let cursorDate: Date | null = null;
+    if (cursorParam) {
+      const parsed = new Date(cursorParam);
+      if (Number.isNaN(parsed.getTime())) {
+        return NextResponse.json(
+          { error: 'Invalid cursor timestamp' },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+      cursorDate = parsed;
+    }
+
     let resolvedDmKey = '';
     let targetTechnicianId = '';
+    let techToVerifyId: string | null = null;
 
     if (actor.kind === 'AGENCY') {
       // PRIVACY: Agency can NEVER read private tech<->tech DMs
@@ -77,15 +90,9 @@ export async function GET(request: Request) {
         );
       }
 
-      const tech = await verifyTechnicianInOrg(techIdCandidate, actor.organizationId);
-      if (!tech) {
-        return NextResponse.json(
-          { error: 'Technician not found in your organization' },
-          { status: 404, headers: NO_STORE_HEADERS }
-        );
-      }
-      targetTechnicianId = tech.id;
-      resolvedDmKey = buildOfficeDmKey(tech.id);
+      techToVerifyId = techIdCandidate;
+      targetTechnicianId = techIdCandidate;
+      resolvedDmKey = buildOfficeDmKey(techIdCandidate);
     } else {
       // TECHNICIAN actor: can read own office thread OR any dm__ thread where they are a participant
       if (requestedDmKey) {
@@ -110,15 +117,9 @@ export async function GET(request: Request) {
             );
           }
           const peerId = parsed.techIds[0] === actor.userId ? parsed.techIds[1] : parsed.techIds[0];
-          const peer = await verifyTechnicianInOrg(peerId, actor.organizationId);
-          if (!peer) {
-            return NextResponse.json(
-              { error: 'Technician not found in your organization' },
-              { status: 404, headers: NO_STORE_HEADERS }
-            );
-          }
-          targetTechnicianId = peer.id;
-          resolvedDmKey = buildTechDmKey(actor.userId, peer.id);
+          techToVerifyId = peerId;
+          targetTechnicianId = peerId;
+          resolvedDmKey = buildTechDmKey(actor.userId, peerId);
         }
       } else if (requestedTarget && requestedTarget !== 'office') {
         if (!requestedTarget.startsWith('technician:')) {
@@ -134,15 +135,9 @@ export async function GET(request: Request) {
             { status: 400, headers: NO_STORE_HEADERS }
           );
         }
-        const peer = await verifyTechnicianInOrg(peerId, actor.organizationId);
-        if (!peer) {
-          return NextResponse.json(
-            { error: 'Technician not found in your organization' },
-            { status: 404, headers: NO_STORE_HEADERS }
-          );
-        }
-        targetTechnicianId = peer.id;
-        resolvedDmKey = buildTechDmKey(actor.userId, peer.id);
+        techToVerifyId = peerId;
+        targetTechnicianId = peerId;
+        resolvedDmKey = buildTechDmKey(actor.userId, peerId);
       } else {
         if (requestedTechId && requestedTechId !== actor.userId) {
           return NextResponse.json(
@@ -155,27 +150,28 @@ export async function GET(request: Request) {
       }
     }
 
-    let cursorDate: Date | null = null;
-    if (cursorParam) {
-      const parsed = new Date(cursorParam);
-      if (Number.isNaN(parsed.getTime())) {
-        return NextResponse.json(
-          { error: 'Invalid cursor timestamp' },
-          { status: 400, headers: NO_STORE_HEADERS }
-        );
-      }
-      cursorDate = parsed;
-    }
+    // Run technician org membership check + message query in parallel (saves 1 full DB round-trip)
+    const [verifiedTech, rows] = await Promise.all([
+      techToVerifyId
+        ? verifyTechnicianInOrg(techToVerifyId, actor.organizationId)
+        : Promise.resolve({ id: targetTechnicianId, fullName: null, status: 'ACTIVE' }),
+      (db as any).message.findMany({
+        where: {
+          organizationId: actor.organizationId,
+          dmKey: resolvedDmKey,
+          ...(cursorDate ? { createdAt: { lt: cursorDate } } : {}),
+        },
+        orderBy: { createdAt: 'desc' },
+        take: limit + 1,
+      }),
+    ]);
 
-    const rows = await (db as any).message.findMany({
-      where: {
-        organizationId: actor.organizationId,
-        dmKey: resolvedDmKey,
-        ...(cursorDate ? { createdAt: { lt: cursorDate } } : {}),
-      },
-      orderBy: { createdAt: 'desc' },
-      take: limit + 1,
-    });
+    if (techToVerifyId && !verifiedTech) {
+      return NextResponse.json(
+        { error: 'Technician not found in your organization' },
+        { status: 404, headers: NO_STORE_HEADERS }
+      );
+    }
 
     const hasMore = rows.length > limit;
     const slicedDesc = hasMore ? rows.slice(0, limit) : rows;

@@ -1,6 +1,15 @@
 import crypto from 'crypto';
+import { headers } from 'next/headers';
 import { db } from '@/lib/db';
-import { getAuthenticatedActor, type AuthenticatedActor } from '@/lib/techSession';
+import {
+  TECH_SESSION_COOKIE,
+  extractCookie,
+  extractSupabaseTokenFromCookies,
+  getAuthenticatedActor,
+  verifyTechSessionToken,
+  type AuthenticatedActor,
+} from '@/lib/techSession';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 
 export const CHAT_MEDIA_BUCKET = 'chat-media';
@@ -85,56 +94,190 @@ export interface MessagingActor {
   kind: 'AGENCY' | 'TECHNICIAN';
   userId: string;
   organizationId: string;
+  organizationName: string;
   displayName: string;
+  email: string;
+  preferredLanguage: string;
   role: string;
-  raw: AuthenticatedActor;
+  raw?: AuthenticatedActor;
 }
 
-/**
- * Reuses existing multi-path auth (Bearer JWT, chunked Supabase cookies, SSR cookies, vigil_tech_session).
- * ALL dashboard users (ORG_ADMIN, SUPER_ADMIN, STAFF, MANAGER, etc.) map to AGENCY.
- * TECHNICIAN maps to TECHNICIAN.
- * CLIENT or inactive/unscoped users are rejected.
- */
-export async function resolveMessagingActor(
-  req: Request
-): Promise<{ actor: MessagingActor | null; forbiddenReason?: string }> {
-  const auth = await getAuthenticatedActor(req);
-  if (!auth || !auth.user || !auth.profile) {
+const MESSAGING_PROFILE_SELECT = {
+  id: true,
+  email: true,
+  fullName: true,
+  role: true,
+  status: true,
+  organizationId: true,
+  preferredLanguage: true,
+  organization: {
+    select: {
+      id: true,
+      name: true,
+    },
+  },
+} as const;
+
+function buildMessagingActorFromProfile(
+  profile: any,
+  fallbackEmail?: string
+): { actor: MessagingActor | null; forbiddenReason?: string } {
+  if (!profile) {
     return { actor: null };
   }
 
-  if (auth.profile.status === 'INACTIVE' || auth.profile.status === 'SUSPENDED') {
+  if (profile.status === 'INACTIVE' || profile.status === 'SUSPENDED') {
     return { actor: null, forbiddenReason: 'Account is inactive' };
   }
 
-  const role = String(auth.profile.role || '').toUpperCase();
+  const role = String(profile.role || '').toUpperCase();
   if (role === 'CLIENT') {
     return { actor: null, forbiddenReason: 'Client accounts cannot access internal messaging' };
   }
 
-  const organizationId = auth.profile.organizationId || auth.organization?.id || '';
+  const organizationId = profile.organizationId || profile.organization?.id || '';
   if (!organizationId) {
     return { actor: null, forbiddenReason: 'No organization associated with this account' };
   }
 
+  const email = profile.email || fallbackEmail || '';
+  const organizationName = profile.organization?.name?.trim() || 'Agency Office';
   const kind: 'AGENCY' | 'TECHNICIAN' = role === 'TECHNICIAN' ? 'TECHNICIAN' : 'AGENCY';
   const displayName =
-    auth.profile.fullName?.trim() ||
-    (kind === 'AGENCY' ? auth.organization?.name?.trim() : null) ||
-    auth.user.email?.split('@')[0] ||
+    profile.fullName?.trim() ||
+    (kind === 'AGENCY' ? organizationName : null) ||
+    email.split('@')[0] ||
     (kind === 'AGENCY' ? 'Agency Office' : 'Technician');
 
   return {
     actor: {
       kind,
-      userId: auth.user.id,
+      userId: profile.id,
       organizationId,
+      organizationName,
       displayName,
+      email,
+      preferredLanguage: profile.preferredLanguage || 'en',
       role,
-      raw: auth,
     },
   };
+}
+
+/**
+ * Lean messaging auth resolver.
+ * Uses the exact same 4 auth paths and priority order as getAuthenticatedActor,
+ * but skips heavy subscription / assignedBuildings / building joins and subscription provisioning
+ * so messaging APIs stay fast on every poll, thread open, and read receipt.
+ */
+export async function resolveMessagingActor(
+  req: Request
+): Promise<{ actor: MessagingActor | null; forbiddenReason?: string }> {
+  try {
+    let authHeader = req?.headers?.get('authorization') || req?.headers?.get('Authorization');
+    if (!authHeader) {
+      try {
+        const headerStore = headers();
+        authHeader = headerStore.get('authorization') || headerStore.get('Authorization');
+      } catch {}
+    }
+
+    const supabase = createServerSupabaseClient();
+    let authUser: { id: string; email?: string } | null = null;
+
+    // PRIORITY 1: Bearer Access Token (Supabase JWT or signed Tech session token)
+    if (authHeader?.startsWith('Bearer ')) {
+      const bearerToken = authHeader.substring(7).trim();
+      if (bearerToken) {
+        const {
+          data: { user },
+          error,
+        } = await supabase.auth.getUser(bearerToken);
+        if (!error && user) {
+          authUser = { id: user.id, email: user.email };
+        } else if (bearerToken.includes('.')) {
+          const techPayload = verifyTechSessionToken(bearerToken);
+          if (techPayload?.userId) {
+            const profile = await (db as any).userProfile.findUnique({
+              where: { id: techPayload.userId },
+              select: MESSAGING_PROFILE_SELECT,
+            });
+            return buildMessagingActorFromProfile(profile, techPayload.email);
+          }
+        }
+      }
+    }
+
+    // PRIORITY 2: Chunk-reassembled sb-*-auth-token.{n} cookies
+    if (!authUser) {
+      const sbCookieToken = extractSupabaseTokenFromCookies(req);
+      if (sbCookieToken) {
+        const {
+          data: { user },
+          error,
+        } = await supabase.auth.getUser(sbCookieToken);
+        if (!error && user) {
+          authUser = { id: user.id, email: user.email };
+        }
+      }
+    }
+
+    // PRIORITY 3: Standard Supabase SSR Cookies fallback
+    if (!authUser) {
+      const {
+        data: { user },
+        error,
+      } = await supabase.auth.getUser();
+      if (!error && user) {
+        authUser = { id: user.id, email: user.email };
+      }
+    }
+
+    // PRIORITY 4: vigil_tech_session / vtech_session cookie
+    if (!authUser) {
+      const sessionToken =
+        extractCookie(req, TECH_SESSION_COOKIE) || extractCookie(req, 'vtech_session');
+      const payload = sessionToken ? verifyTechSessionToken(sessionToken) : null;
+      if (payload?.userId) {
+        const profile = await (db as any).userProfile.findUnique({
+          where: { id: payload.userId },
+          select: MESSAGING_PROFILE_SELECT,
+        });
+        return buildMessagingActorFromProfile(profile, payload.email);
+      }
+      return { actor: null };
+    }
+
+    // Lean profile lookup (skips assignedBuildings + subscription joins)
+    let profile = await (db as any).userProfile.findUnique({
+      where: { id: authUser.id },
+      select: MESSAGING_PROFILE_SELECT,
+    });
+
+    if (!profile && authUser.email) {
+      profile = await (db as any).userProfile.findUnique({
+        where: { email: authUser.email.trim().toLowerCase() },
+        select: MESSAGING_PROFILE_SELECT,
+      });
+    }
+
+    // Rare first-login auto-provisioning fallback
+    if (!profile) {
+      const auth = await getAuthenticatedActor(req);
+      if (!auth || !auth.profile) return { actor: null };
+      return buildMessagingActorFromProfile(
+        {
+          ...auth.profile,
+          organization: auth.organization || auth.profile.organization,
+        },
+        auth.user?.email
+      );
+    }
+
+    return buildMessagingActorFromProfile(profile, authUser.email);
+  } catch (err) {
+    console.error('[resolveMessagingActor] Error:', err);
+    return { actor: null };
+  }
 }
 
 /**

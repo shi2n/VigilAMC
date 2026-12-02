@@ -45,6 +45,7 @@ export type AdminNavTab =
 interface AdminSidebarProps {
   activeTab: AdminNavTab;
   onSelectTab: (tab: AdminNavTab) => void;
+  onHoverTab?: (tab: AdminNavTab) => void;
   isOpenMobile?: boolean;
   isMobileOpen?: boolean;
   onCloseMobile: () => void;
@@ -63,6 +64,7 @@ interface AdminSidebarProps {
 export function AdminSidebar({
   activeTab,
   onSelectTab,
+  onHoverTab,
   isOpenMobile,
   isMobileOpen,
   onCloseMobile,
@@ -144,7 +146,6 @@ export function AdminSidebar({
       id: 'MESSAGES',
       label: msgT.navMessages,
       icon: MessageSquare,
-      href: '/dashboard/messages',
       badge: unreadMessagesCount > 0 ? unreadMessagesCount : undefined,
       badgeColor: 'bg-[#C2410C] text-white',
     },
@@ -326,8 +327,11 @@ export function AdminSidebar({
                     onSelectTab(item.id);
                     onCloseMobile();
                   }}
+                  onMouseEnter={() => onHoverTab?.(item.id)}
+                  onFocus={() => onHoverTab?.(item.id)}
                   className={sharedClassName}
                   aria-label={item.label}
+                  data-testid={item.id === 'MESSAGES' ? 'sidebar-messages-link' : undefined}
                 >
                   {innerContent}
                 </button>

@@ -65,6 +65,10 @@ import { getServiceCycleLabel } from '@/lib/compliance';
 import { formatBuildingPickerLabel } from '@/lib/buildingUtils';
 import { WelcomeTestingModal } from '@/components/admin/WelcomeTestingModal';
 import { CreateWorkOrderModal } from '@/components/admin/CreateWorkOrderModal';
+import {
+  AgencyMessagesPanel,
+  prefetchAgencyMessageThreads,
+} from '@/components/messaging/AgencyMessagesPanel';
 
 const DashboardOverview = dynamic(
   () => import('@/components/admin/DashboardOverview').then((m) => m.DashboardOverview),
@@ -286,7 +290,18 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     const orgId = data?.profile?.organizationId || data?.organization?.id || data?.company?.id;
     if (!orgId) return;
-    fetchUnreadMessages();
+    // Warm the full threads cache + unread badge in a single fast request so Messages opens instantly
+    prefetchAgencyMessageThreads()
+      .then((payload) => {
+        if (payload && typeof payload.totalUnread === 'number') {
+          setUnreadMessagesCount(payload.totalUnread);
+        } else {
+          fetchUnreadMessages();
+        }
+      })
+      .catch(() => {
+        fetchUnreadMessages();
+      });
     const supabase = createClient();
     const handle = subscribeToAgencyMessages({
       supabase,
@@ -1335,6 +1350,7 @@ export default function AdminDashboardPage() {
             'FIRE_EQUIPMENT',
             'INSPECTIONS_WORK',
             'FIELD_TEAM',
+            'MESSAGES',
             'CLIENT_PORTAL',
             'REPORTS',
             'SETTINGS',
@@ -1348,13 +1364,52 @@ export default function AdminDashboardPage() {
               lastAccessed: Date.now() - 1000,
             }));
 
-          setOpenTabs([
-            { id: 'OVERVIEW', minimized: false, lastAccessed: Date.now() },
+          const requestedTabRaw =
+            typeof window !== 'undefined'
+              ? (new URLSearchParams(window.location.search).get('tab') || '').toUpperCase()
+              : '';
+          const requestedTab = validIds.includes(requestedTabRaw as AdminNavTab)
+            ? (requestedTabRaw as AdminNavTab)
+            : null;
+
+          const baseTabs = [
+            { id: 'OVERVIEW' as AdminNavTab, minimized: false, lastAccessed: Date.now() },
             ...otherValidTabs,
-          ]);
+          ];
+          if (requestedTab && !baseTabs.some((t) => t.id === requestedTab)) {
+            baseTabs.push({ id: requestedTab, minimized: false, lastAccessed: Date.now() });
+          }
+
+          setOpenTabs(baseTabs);
+          setActiveTab(requestedTab || 'OVERVIEW');
+          return;
         }
       }
-      setActiveTab('OVERVIEW');
+      const requestedTabRaw =
+        typeof window !== 'undefined'
+          ? (new URLSearchParams(window.location.search).get('tab') || '').toUpperCase()
+          : '';
+      const validIdsFallback: AdminNavTab[] = [
+        'OVERVIEW',
+        'CLIENTS_SITES',
+        'FIRE_EQUIPMENT',
+        'INSPECTIONS_WORK',
+        'FIELD_TEAM',
+        'MESSAGES',
+        'CLIENT_PORTAL',
+        'REPORTS',
+        'SETTINGS',
+      ];
+      if (validIdsFallback.includes(requestedTabRaw as AdminNavTab) && requestedTabRaw !== 'OVERVIEW') {
+        const nextTab = requestedTabRaw as AdminNavTab;
+        setOpenTabs([
+          { id: 'OVERVIEW', minimized: false, lastAccessed: Date.now() - 1000 },
+          { id: nextTab, minimized: false, lastAccessed: Date.now() },
+        ]);
+        setActiveTab(nextTab);
+      } else {
+        setActiveTab('OVERVIEW');
+      }
     } catch (e) {
       console.warn('Failed to restore workspace tabs', e);
       setActiveTab('OVERVIEW');
@@ -1381,6 +1436,11 @@ export default function AdminDashboardPage() {
         badge: liveOpenRepairsCount > 0 ? liveOpenRepairsCount : undefined,
       },
       FIELD_TEAM: { label: t.navFieldTeam || 'Technicians', icon: Users },
+      MESSAGES: {
+        label: getMessagingDictionary(currentLanguage).navMessages || 'Messages',
+        icon: MessageSquare,
+        badge: unreadMessagesCount > 0 ? unreadMessagesCount : undefined,
+      },
       CLIENT_PORTAL: { label: t.portalNavTab || 'Client Portal', icon: ShieldCheck },
       REPORTS: { label: t.navReports || 'Reports', icon: FileText },
       SETTINGS: { label: t.navSettings || 'Settings', icon: SettingsIcon },
@@ -1394,7 +1454,7 @@ export default function AdminDashboardPage() {
       TECHNICIANS: { label: t.navFieldTeam || 'Technicians', icon: Users },
       CLIENT_LOGIN: { label: t.portalNavTab || 'Client Portal', icon: ShieldCheck },
     }),
-    [liveOpenRepairsCount, t]
+    [liveOpenRepairsCount, unreadMessagesCount, currentLanguage, t]
   );
 
   // Open or switch to a section tab (Cap: max 4 tabs open with LRU eviction)
@@ -1901,6 +1961,11 @@ export default function AdminDashboardPage() {
           handleOpenTab(tab);
           setMobileSidebarOpen(false);
         }}
+        onHoverTab={(tab) => {
+          if (tab === 'MESSAGES') {
+            void prefetchAgencyMessageThreads();
+          }
+        }}
         isMobileOpen={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
         company={company}
@@ -1937,6 +2002,7 @@ export default function AdminDashboardPage() {
                   {(activeTab === 'FIRE_EQUIPMENT' || activeTab === 'EQUIPMENT') && (t.navEquipment || 'Equipment')}
                   {(activeTab === 'INSPECTIONS_WORK' || activeTab === 'INSPECTIONS' || activeTab === 'REPAIRS') && (t.navInspections || 'Inspections & Repairs')}
                   {(activeTab === 'FIELD_TEAM' || activeTab === 'TECHNICIANS') && (t.navFieldTeam || 'Technicians')}
+                  {activeTab === 'MESSAGES' && (getMessagingDictionary(currentLanguage).navMessages || 'Messages')}
                   {activeTab === 'REPORTS' && (t.navReports || 'Reports')}
                   {(activeTab === 'CLIENT_PORTAL' || activeTab === 'CLIENT_LOGIN') && (t.portalNavTab || 'Client Portal')}
                   {activeTab === 'SETTINGS' && (t.navSettings || 'Settings')}
@@ -2599,6 +2665,20 @@ export default function AdminDashboardPage() {
                   buildings={buildings}
                 />
               </div>
+            )}
+
+            {/* =========================================================================
+                GROUP 5B: MESSAGES (Embedded Zero-Latency Chat Workspace)
+            ========================================================================= */}
+            {tab.id === 'MESSAGES' && (
+              <AgencyMessagesPanel
+                embedded
+                initialOrgId={data?.profile?.organizationId || data?.organization?.id || data?.company?.id || ''}
+                initialOrgName={company?.name || data?.organization?.name || ''}
+                initialTechnicians={techniciansList}
+                language={currentLanguage}
+                onUnreadCountChange={setUnreadMessagesCount}
+              />
             )}
 
             {/* =========================================================================

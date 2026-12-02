@@ -167,30 +167,44 @@ export async function POST(request: Request) {
       select: { id: true },
     });
 
+    if (unreadRows.length === 0) {
+      return NextResponse.json(
+        {
+          ok: true,
+          dmKey: resolvedDmKey,
+          technicianId: targetTechnicianId,
+          updatedCount: 0,
+          readAt: now.toISOString(),
+        },
+        { status: 200, headers: NO_STORE_HEADERS }
+      );
+    }
+
     const result = await (db as any).message.updateMany({
-      where: whereClause,
+      where: {
+        id: { in: unreadRows.map((r) => r.id) },
+        readAt: null,
+      },
       data: {
         readAt: now,
       },
     });
 
-    if (unreadRows.length > 0) {
-      await emitRealtimeMessageBroadcast({
-        event: 'message_read',
-        organizationId: actor.organizationId,
-        technicianId: targetTechnicianId,
-        recipientTechnicianIds: isTechToTechDm ? [actor.userId, peerTechId] : [targetTechnicianId],
-        includeAgency: !isTechToTechDm,
-        payload: {
-          organization_id: actor.organizationId,
-          technician_id: targetTechnicianId,
-          dm_key: resolvedDmKey,
-          sender_role: isTechToTechDm ? 'TECHNICIAN' : actor.kind === 'TECHNICIAN' ? 'AGENCY' : 'TECHNICIAN',
-          read_at: now.toISOString(),
-          ids: unreadRows.map((r) => r.id),
-        },
-      });
-    }
+    await emitRealtimeMessageBroadcast({
+      event: 'message_read',
+      organizationId: actor.organizationId,
+      technicianId: targetTechnicianId,
+      recipientTechnicianIds: isTechToTechDm ? [actor.userId, peerTechId] : [targetTechnicianId],
+      includeAgency: !isTechToTechDm,
+      payload: {
+        organization_id: actor.organizationId,
+        technician_id: targetTechnicianId,
+        dm_key: resolvedDmKey,
+        sender_role: isTechToTechDm ? 'TECHNICIAN' : actor.kind === 'TECHNICIAN' ? 'AGENCY' : 'TECHNICIAN',
+        read_at: now.toISOString(),
+        ids: unreadRows.map((r) => r.id),
+      },
+    });
 
     return NextResponse.json(
       {
