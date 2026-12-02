@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { dueChip, safeFormatDueDate } from '@/lib/dates';
+import { directionsUrl, isIosApp } from '@/lib/native/nativeBridge';
 import {
   getActionTakenLabel,
   getTaskActionDictionary,
@@ -151,8 +152,8 @@ export function AssignedTaskDetailView({
   const mapDestination =
     task?.building?.latitude && task?.building?.longitude
       ? `${task.building.latitude},${task.building.longitude}`
-      : encodeURIComponent(task?.building?.address || task?.building?.name || task?.buildingName || '');
-  const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${mapDestination}`;
+      : task?.building?.address || task?.building?.name || task?.buildingName || '';
+  const mapsUrl = directionsUrl(mapDestination);
 
   return (
     <div data-testid="assigned-task-detail-view" className="p-4 space-y-4">
@@ -252,7 +253,7 @@ export function AssignedTaskDetailView({
             className="min-h-[44px] py-2 px-3 rounded-xl bg-white hover:bg-[#FFF8F2] border border-[#D6D3D1] text-[#1C1917] font-bold text-xs flex items-center justify-center gap-1.5"
           >
             <Navigation className="w-4 h-4 text-[#C2410C]" />
-            <span>{t.navigate}</span>
+            <span>{isIosApp() ? 'Apple Maps' : t.navigate}</span>
           </a>
           {task?.contactPhone ? (
             <a

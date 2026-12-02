@@ -28,6 +28,7 @@ import { EmailOtpAuth } from '@/components/EmailOtpAuth';
 import { OtpCodeInput } from '@/components/OtpCodeInput';
 import type { Session, User as SupabaseUser } from '@supabase/supabase-js';
 import { SITE_CONFIG } from '@/lib/siteConfig';
+import { isIosApp } from '@/lib/native/nativeBridge';
 import { toast } from 'sonner';
 
 export default function LoginPage() {
@@ -119,7 +120,7 @@ export default function LoginPage() {
       } else if (urlParams.get('error')?.startsWith('google_')) {
         setErrorMsg('Google sign-in could not be completed. Please try again.');
         setMode('SIGN_IN');
-      } else if (requestedMode === 'signup') {
+      } else if (requestedMode === 'signup' && !isIosApp()) {
         setMode('SIGN_UP');
       } else if (requestedMode === 'otp') {
         setMode('SIGN_IN');
@@ -1122,7 +1123,7 @@ export default function LoginPage() {
           {/* Top Bar: VigilAMC flame-V logo + LIVE status chip */}
           <div className="flex items-center justify-between">
             <Link
-              href="/"
+              href={isIosApp() ? '/technician' : '/'}
               className="flex items-center gap-3 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-white rounded-xl"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1230,7 +1231,7 @@ export default function LoginPage() {
           className="relative z-10 w-full max-w-md bg-white/95 backdrop-blur-xl border border-[#DCE7F2] rounded-3xl p-4 sm:p-6 shadow-xl shadow-stone-900/5 space-y-3.5"
         >
           {/* Mode Switch Tabs at top of card (clean 2-tab layout: Sign In & Register Agency) */}
-          {mode !== 'FORGOT_PASSWORD' && mode !== 'COMPLETE_PROFILE' && (
+          {mode !== 'FORGOT_PASSWORD' && mode !== 'COMPLETE_PROFILE' && !isIosApp() && (
             <div className="flex rounded-xl bg-[#FFF0E6] p-1 border border-[#FED7AA] text-xs font-bold gap-1">
               <button
                 type="button"
@@ -2347,7 +2348,7 @@ export default function LoginPage() {
 
           {/* 9. Footer row */}
           <div className="pt-3 border-t border-[#DCE7F2]/80 space-y-2 text-center">
-            {mode === 'SIGN_IN' && (
+            {mode === 'SIGN_IN' && !isIosApp() && (
               <p className="text-xs text-[#44403C]">
                 New to VigilAMC?{' '}
                 <button
@@ -2380,6 +2381,7 @@ export default function LoginPage() {
               </p>
             )}
 
+            {!isIosApp() && (
             <div className="pt-1 flex flex-col items-center gap-1">
               <p className="text-[11px] text-[#57534E]">
                 Field technician?{' '}
@@ -2395,6 +2397,7 @@ export default function LoginPage() {
                 <span className="font-semibold text-stone-700">Apple App Store (Soon)</span>
               </p>
             </div>
+            )}
 
             <p className="text-[11px] text-[#57534E] font-medium">
               DPIIT-recognized startup · Made in India

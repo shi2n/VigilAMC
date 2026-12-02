@@ -66,6 +66,24 @@ export function isNativePlatform(): boolean {
   }
 }
 
+/** True inside the iOS app shell. Website and Android keep their own flows. */
+export function isIosApp(): boolean {
+  if (!isNativePlatform()) return false;
+  return Capacitor.getPlatform() === 'ios';
+}
+
+/** Turn-by-turn URL. iOS opens Apple Maps. Other platforms open Google Maps. */
+export function directionsUrl(destination: string): string {
+  const dest = encodeURIComponent(destination);
+  return isIosApp()
+    ? `https://maps.apple.com/?daddr=${dest}&dirflg=d`
+    : `https://www.google.com/maps/dir/?api=1&destination=${dest}`;
+}
+
+export function openDirections(destination: string): void {
+  window.open(directionsUrl(destination), '_blank', 'noopener,noreferrer');
+}
+
 /**
  * Listen to native app state (resumed / brought to foreground)
  */

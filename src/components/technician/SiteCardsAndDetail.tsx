@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { directionsUrl, isIosApp } from '@/lib/native/nativeBridge';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -200,17 +201,14 @@ function getDueCountSummary(site: SiteGroup): string {
   return `${dueCount} Extinguishers / Tasks Due`;
 }
 
-function buildMapsUrl(site: {
+function mapDestination(site: {
   latitude?: number | null;
   longitude?: number | null;
   address?: string;
   name?: string;
 }): string {
-  const dest =
-    site.latitude && site.longitude
-      ? `${site.latitude},${site.longitude}`
-      : encodeURIComponent(site.address || site.name || '');
-  return `https://www.google.com/maps/dir/?api=1&destination=${dest}`;
+  if (site.latitude && site.longitude) return `${site.latitude},${site.longitude}`;
+  return site.address || site.name || '';
 }
 
 interface MySitesHomeViewProps {
@@ -520,7 +518,7 @@ export function MySitesHomeView({
               site.totalAssets > 0
                 ? Math.min(100, Math.round((site.checkedCount / site.totalAssets) * 100))
                 : 0;
-            const mapsUrl = buildMapsUrl(site);
+            const mapsUrl = directionsUrl(mapDestination(site));
             const hasOverdue = site.overdueCount > 0;
             const hasDueSoon = site.dueSoonCount > 0;
             const dueSummary = getDueCountSummary(site);
@@ -656,7 +654,7 @@ export function MySitesHomeView({
                     className="min-h-[46px] min-w-[46px] px-3 rounded-xl bg-white hover:bg-[#FFF8F2] border border-[#FED7AA] text-[#1C1917] font-bold text-xs flex items-center justify-center gap-1.5 shrink-0"
                   >
                     <Navigation className="w-4 h-4 text-[#C2410C]" />
-                    <span className="hidden sm:inline">Maps</span>
+                    <span className="hidden sm:inline">{isIosApp() ? 'Apple Maps' : 'Maps'}</span>
                   </a>
 
                   {site.clientPhone && (
@@ -739,7 +737,7 @@ export function UnifiedSiteDetailView({
     return site.tasks;
   }, [site.tasks, site.activeTasks, serviceFilter, getLiveTaskDue]);
 
-  const mapsUrl = buildMapsUrl(site);
+  const mapsUrl = directionsUrl(mapDestination(site));
 
   return (
     <div data-testid="unified-site-detail-view" className="p-4 sm:p-6 space-y-4">
@@ -763,7 +761,7 @@ export function UnifiedSiteDetailView({
             className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-[#FED7AA] hover:border-[#EA580C] text-[#1C1917] font-bold text-xs flex items-center gap-1.5 shadow-xs"
           >
             <Navigation className="w-4 h-4 text-[#C2410C]" />
-            <span>Navigate</span>
+            <span>{isIosApp() ? 'Apple Maps' : 'Navigate'}</span>
           </a>
           {site.clientPhone && (
             <a

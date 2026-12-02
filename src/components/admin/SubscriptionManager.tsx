@@ -16,6 +16,7 @@ import {
   CreditCard
 } from 'lucide-react';
 import { PlanConfig } from '@/lib/plans';
+import { isIosApp } from '@/lib/native/nativeBridge';
 
 interface SubscriptionManagerProps {
   showToast: (msg: string) => void;
@@ -112,6 +113,7 @@ export function SubscriptionManager({ showToast, onPlanChanged }: SubscriptionMa
   };
 
   const currentPlan = availablePlans?.find((p: any) => p.id === subscription?.plan);
+  const iosApp = isIosApp();
 
   return (
     <div className="space-y-8">
@@ -136,12 +138,16 @@ export function SubscriptionManager({ showToast, onPlanChanged }: SubscriptionMa
           </div>
 
           <div className="text-left md:text-right space-y-1">
+            {iosApp ? (
+              <p className="text-sm font-semibold text-slate-700">Managed by your agency administrator.</p>
+            ) : (
             <div className="flex items-baseline md:justify-end gap-1 text-slate-900">
               <span className="text-3xl sm:text-4xl font-black text-[#1C1917] tabular-nums">
                 ₹{subscription?.amount ? subscription.amount.toLocaleString('en-IN') : '3,999'}
               </span>
               <span className="text-xs text-slate-500 font-semibold">/ month</span>
             </div>
+            )}
             <p className="text-xs text-slate-500 flex items-center md:justify-end gap-1.5">
               <Clock className="w-3.5 h-3.5 text-slate-400" />
               <span>
@@ -243,6 +249,7 @@ export function SubscriptionManager({ showToast, onPlanChanged }: SubscriptionMa
       </div>
 
       {/* 2. PLAN COMPARISON & UPGRADE GRID */}
+      {!iosApp && (
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
@@ -391,6 +398,7 @@ export function SubscriptionManager({ showToast, onPlanChanged }: SubscriptionMa
           })}
         </div>
       </div>
+      )}
 
       {/* =========================================================================
           CONFIRM DOWNGRADE MODAL
