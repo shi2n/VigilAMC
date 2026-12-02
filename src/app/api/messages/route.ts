@@ -9,6 +9,7 @@ import {
   checkMessageRateLimit,
   deriveBroadcastClientMsgId,
   emitRealtimeMessageBroadcast,
+  isTechnicianPeerChatAllowed,
   isValidUuid,
   parseDmKey,
   resolveMessagingActor,
@@ -110,6 +111,12 @@ export async function GET(request: Request) {
           targetTechnicianId = actor.userId;
           resolvedDmKey = buildOfficeDmKey(actor.userId);
         } else {
+          if (!isTechnicianPeerChatAllowed(null)) {
+            return NextResponse.json(
+              { error: 'Forbidden: direct technician chat is not enabled by your agency' },
+              { status: 403, headers: NO_STORE_HEADERS }
+            );
+          }
           if (!parsed.techIds.includes(actor.userId)) {
             return NextResponse.json(
               { error: 'Forbidden: you are not a participant in this DM thread' },
@@ -122,6 +129,12 @@ export async function GET(request: Request) {
           resolvedDmKey = buildTechDmKey(actor.userId, peerId);
         }
       } else if (requestedTarget && requestedTarget !== 'office') {
+        if (!isTechnicianPeerChatAllowed(null)) {
+          return NextResponse.json(
+            { error: 'Forbidden: direct technician chat is not enabled by your agency' },
+            { status: 403, headers: NO_STORE_HEADERS }
+          );
+        }
         if (!requestedTarget.startsWith('technician:')) {
           return NextResponse.json(
             { error: 'Invalid target parameter' },
@@ -289,6 +302,12 @@ export async function POST(request: Request) {
       }
 
       if (peerTechId) {
+        if (!isTechnicianPeerChatAllowed(null)) {
+          return NextResponse.json(
+            { error: 'Forbidden: direct technician chat is not enabled by your agency' },
+            { status: 403, headers: NO_STORE_HEADERS }
+          );
+        }
         if (peerTechId === actor.userId) {
           return NextResponse.json(
             { error: 'Cannot send a direct message to yourself' },

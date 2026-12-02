@@ -370,19 +370,19 @@ export function ChatBubble({
       className={`flex w-full ${isOwn ? 'justify-end' : 'justify-start'}`}
     >
       <div
-        className={`max-w-[82%] sm:max-w-[70%] rounded-2xl px-3.5 py-2.5 shadow-xs ${
+        className={`max-w-[85%] sm:max-w-[72%] rounded-2xl px-4 py-3 border ${
           isOwn
-            ? 'bg-[#FEE6E0] text-[#1C1917] rounded-br-md'
-            : 'bg-[#F4F4F5] text-[#1C1917] rounded-bl-md'
+            ? 'bg-[#FDF2EB] border-[#E8D5C8] text-[#1F1916] rounded-br-md'
+            : 'bg-white border-[#E8D5C8] text-[#1F1916] rounded-bl-md'
         }`}
       >
         {message.attachmentKind === 'IMAGE' && (
-          <div className="mb-1.5">
+          <div className="mb-2">
             {imgSrc ? (
               <button
                 type="button"
                 onClick={() => onOpenImage?.(imgSrc, message.body)}
-                className="block w-[220px] sm:w-[260px] aspect-[4/3] rounded-xl overflow-hidden bg-[#1C1917]/5 focus:outline-none focus:ring-2 focus:ring-[#EA580C]"
+                className="block w-[220px] sm:w-[260px] aspect-[4/3] rounded-xl overflow-hidden bg-[#1F1916]/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F]"
                 aria-label={t.photoLabel}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -396,7 +396,7 @@ export function ChatBubble({
                 />
               </button>
             ) : (
-              <div className="w-[220px] sm:w-[260px] aspect-[4/3] rounded-xl bg-[#1C1917]/5 flex items-center justify-center text-xs font-medium text-[#57534E]">
+              <div className="w-[220px] sm:w-[260px] aspect-[4/3] rounded-xl bg-[#1F1916]/5 flex items-center justify-center text-sm font-medium text-[#5C524B]">
                 {t.photoLabel}
               </div>
             )}
@@ -404,13 +404,13 @@ export function ChatBubble({
         )}
 
         {message.body && (
-          <p className="text-sm leading-relaxed whitespace-pre-wrap break-words text-[#1C1917]">
+          <p className="text-base leading-relaxed whitespace-pre-wrap break-words text-[#1F1916]">
             {message.body}
           </p>
         )}
 
-        <div className="mt-1 flex items-center justify-end gap-1.5 select-none">
-          <span className="text-[11px] font-medium text-[#44403C]">
+        <div className="mt-1.5 flex items-center justify-end gap-1.5 select-none">
+          <span className="text-xs font-semibold text-[#5C524B] tabular-nums">
             {formatTimeShort(message.createdAt, lang)}
           </span>
 

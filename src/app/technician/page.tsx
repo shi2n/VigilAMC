@@ -1373,13 +1373,17 @@ export default function TechnicianPWA() {
       }
     }, 1200);
 
-    // Check URL parameters for tapped notification deep link (?taskId=...)
+    // Check URL parameters for tapped notification deep link (?taskId=...) or bottom-nav tab (?tab=...)
     if (typeof window !== 'undefined') {
       try {
-        const paramTaskId = new URLSearchParams(window.location.search).get('taskId');
+        const sp = new URLSearchParams(window.location.search);
+        const paramTaskId = sp.get('taskId');
+        const paramTab = (sp.get('tab') || '').toUpperCase();
         if (paramTaskId) {
           setActiveTab('SITES');
           setActiveTaskDetailId(paramTaskId);
+        } else if (paramTab === 'SITES' || paramTab === 'HISTORY' || paramTab === 'PROFILE') {
+          setActiveTab(paramTab);
         }
       } catch {}
     }
@@ -1582,7 +1586,7 @@ export default function TechnicianPWA() {
   // ----------------------------------------------------------------------------------
   // 8. VOICE-TO-TEXT MIC HANDLER (Feature 7.2)
   // ----------------------------------------------------------------------------------
-  const toggleSpeechRecognition = () => {
+  const toggleSpeechRecognition = (target: 'remarks' | 'history' = 'remarks') => {
     if (typeof window === 'undefined') return;
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -1608,14 +1612,18 @@ export default function TechnicianPWA() {
 
       recognition.onstart = () => {
         setIsListeningMic(true);
-        triggerToast(`🎤 ${t.micListening} (${langMeta?.name || 'Speech'})`);
+        triggerToast(`${t.micListening} (${langMeta?.name || 'Speech'})`);
       };
 
       recognition.onresult = (event: any) => {
         const transcript = event.results[0][0].transcript;
-        setRemarks((prev) => (prev ? `${prev} • ${transcript}` : transcript));
+        if (target === 'history') {
+          setHistorySearch(transcript);
+        } else {
+          setRemarks((prev) => (prev ? `${prev}, ${transcript}` : transcript));
+        }
         setIsListeningMic(false);
-        triggerToast('✓ Voice note captured!');
+        triggerToast('Voice input captured');
       };
 
       recognition.onerror = (e: any) => {
@@ -2519,24 +2527,20 @@ export default function TechnicianPWA() {
   // ----------------------------------------------------------------------------------
   const assignedBuildings = assignedBuildingsList;
 
+  const totalPendingSyncItems = pendingSyncCount + pendingPhotoCount;
+
   return (
-    <div
-      className="relative min-h-screen bg-[#FFF8F2] text-[#1C1917] flex flex-col justify-between selection:bg-[#EA580C]/20 w-full max-w-full overflow-x-hidden"
-      style={{
-        backgroundImage:
-          'radial-gradient(circle at 50% 12%, rgba(232, 89, 12, 0.14) 0%, rgba(255, 140, 66, 0.08) 36%, rgba(255, 248, 242, 0) 70%)',
-      }}
-    >
+    <div className="relative min-h-screen bg-[#FDF2EB] text-[#1F1916] flex flex-col justify-between selection:bg-[#D94E1F]/20 w-full max-w-full overflow-x-clip">
       {/* Toast Alert */}
       {toastMsg && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-[#1C1917] text-white px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-2 text-sm font-bold border border-white/20">
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-[#1F1916] text-white px-5 py-3 rounded-2xl shadow-lg flex items-center gap-2 text-base font-bold">
           <span>{toastMsg}</span>
         </div>
       )}
 
       {/* Main Responsive Container (scales cleanly across mobile and desktop) */}
       <div
-        className="max-w-3xl w-full mx-auto flex-1 flex flex-col pb-24 overflow-x-hidden md:border-x md:border-[#FED7AA]/50 md:bg-[#FFF8F2]/80"
+        className="max-w-3xl w-full mx-auto flex-1 flex flex-col pb-24 overflow-x-clip md:border-x md:border-[#E8D5C8] bg-[#FDF2EB]"
         onTouchStart={(e) => {
           if (typeof window !== 'undefined' && window.scrollY === 0) {
             touchStartYRef.current = e.touches[0].clientY;
@@ -2581,20 +2585,20 @@ export default function TechnicianPWA() {
           </div>
         )}
         {/* =========================================================================
-            TOP APP HEADER (Clean Brand + Notifications + Profile Avatar)
+            GLOBAL TOP HEADER (VigilAMC Logo + Agency Name | Notification Bell Only)
         ========================================================================= */}
-        <header className="sticky top-0 z-40 glass-panel-dense border-t-0 border-x-0 px-4 py-3 space-y-2.5 bg-white/95 backdrop-blur-md border-b border-[#FED7AA]/70">
-          {/* Top Bar: Logo/Back, Wordmark, and Right Actions */}
-          <div className="flex items-center justify-between gap-2 min-w-0">
-            <div className="flex items-center gap-2.5 min-w-0">
+        <header className="sticky top-0 z-40 px-4 py-3 space-y-2.5 bg-white border-b border-[#E8D5C8]">
+          {/* Top Bar */}
+          <div className="flex items-center justify-between gap-3 min-w-0">
+            <div className="flex items-center gap-3 min-w-0">
               {activeTab === 'SITES' && activeTaskDetail ? (
                 <button
                   type="button"
                   onClick={() => setActiveTaskDetailId(null)}
-                  className="w-10 h-10 rounded-full bg-stone-100 border border-[#FED7AA] text-[#1C1917] hover:border-[#EA580C] flex items-center justify-center shrink-0 active:scale-95 transition-transform"
+                  className="w-12 h-12 rounded-xl bg-[#FDF2EB] border border-[#E8D5C8] text-[#1F1916] hover:border-[#D94E1F] flex items-center justify-center shrink-0 active:scale-95 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F]"
                   aria-label={taskT.taskBackToTasks}
                 >
-                  <ArrowLeft className="w-4 h-4" />
+                  <ArrowLeft className="w-5 h-5" aria-hidden="true" />
                 </button>
               ) : activeTab === 'SITES' && selectedSite ? (
                 <button
@@ -2603,51 +2607,33 @@ export default function TechnicianPWA() {
                     setSelectedSiteId(null);
                     setSelectedBuilding(null);
                   }}
-                  className="w-10 h-10 rounded-full bg-stone-100 border border-[#FED7AA] text-[#1C1917] hover:border-[#EA580C] flex items-center justify-center shrink-0 active:scale-95 transition-transform"
+                  className="w-12 h-12 rounded-xl bg-[#FDF2EB] border border-[#E8D5C8] text-[#1F1916] hover:border-[#D94E1F] flex items-center justify-center shrink-0 active:scale-95 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F]"
                   aria-label="Back to My Sites"
                 >
-                  <ArrowLeft className="w-4 h-4" />
+                  <ArrowLeft className="w-5 h-5" aria-hidden="true" />
                 </button>
               ) : (
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#EA580C] to-[#C2410C] text-white flex items-center justify-center shadow-xs shrink-0">
-                  <Flame className="w-5 h-5 stroke-[2.5]" />
+                <div className="w-11 h-11 rounded-xl bg-[#D94E1F] text-white flex items-center justify-center shrink-0">
+                  <Flame className="w-6 h-6 stroke-[2.25]" aria-hidden="true" />
                 </div>
               )}
 
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="font-display font-black text-base sm:text-lg text-[#1C1917] tracking-tight">
-                    VigilAMC
-                  </span>
-                  <span className="text-xs font-extrabold uppercase px-2 py-0.5 rounded-md bg-[#FFF0E6] text-[#9A3412] border border-[#FED7AA]">
-                    Field
-                  </span>
+                <div className="font-display font-bold text-lg text-[#1F1916] leading-tight">
+                  VigilAMC
                 </div>
-                <p className="text-xs text-[#57534E] font-medium truncate max-w-[180px] sm:max-w-[320px]">
-                  {userProfile?.agencyName || 'Fire AMC Operations'}
+                <p className="text-sm sm:text-base text-[#5C524B] font-medium truncate">
+                  {userProfile?.agencyName || 'Fire Safety Operations'}
                 </p>
               </div>
             </div>
 
-            {/* Right Actions (Notifications, Admin link for testers, Avatar) */}
+            {/* Right Action: Notification Bell Only (duplicate avatar removed) */}
             <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setShowNotificationsDrawer(true)}
-                className="relative w-10 h-10 rounded-full bg-white border border-[#FED7AA] text-[#1C1917] hover:border-[#EA580C] flex items-center justify-center shadow-xs active:scale-95 transition-transform"
-                title="Notifications"
-                aria-label="Notifications"
-              >
-                <Bell className="w-4 h-4 text-[#C2410C]" />
-                {notifications.some((n: any) => !n.isRead) && (
-                  <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-[#EA580C] border-2 border-white animate-pulse" />
-                )}
-              </button>
-
               {isAdminTester && (
                 <Link
                   href="/dashboard"
-                  className="px-3 py-1.5 rounded-full bg-[#FFF0E6] text-[#9A3412] border border-[#FED7AA] text-xs font-bold hover:border-[#EA580C]"
+                  className="min-h-[48px] px-3.5 py-2 rounded-xl bg-[#FDF2EB] text-[#D94E1F] border border-[#E8D5C8] text-sm font-bold flex items-center hover:border-[#D94E1F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F]"
                 >
                   Admin
                 </Link>
@@ -2655,131 +2641,80 @@ export default function TechnicianPWA() {
 
               <button
                 type="button"
-                onClick={() => setActiveTab('PROFILE')}
-                className="relative cursor-pointer active:scale-95 transition-transform"
-                title="Technician Profile"
-                aria-label="Open Profile"
+                data-testid="tech-header-notifications-btn"
+                onClick={() => setShowNotificationsDrawer(true)}
+                className="relative w-12 h-12 rounded-xl bg-[#FDF2EB] border border-[#E8D5C8] text-[#1F1916] hover:border-[#D94E1F] flex items-center justify-center active:scale-95 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F]"
+                title="Notifications"
+                aria-label="Notifications"
               >
-                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#EA580C] to-[#C2410C] text-white flex items-center justify-center font-bold text-sm ring-2 ring-white shadow-xs">
-                  {userProfile?.fullName?.charAt(0).toUpperCase() || 'T'}
-                </div>
-                <span
-                  className={`absolute bottom-0 right-0 w-3 h-3 rounded-full ring-2 ring-white ${
-                    isOnline ? 'bg-emerald-500' : 'bg-stone-400'
-                  }`}
-                />
+                <Bell className="w-6 h-6 text-[#D94E1F]" aria-hidden="true" />
+                {notifications.some((n: any) => !n.isRead) && (
+                  <span className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-[#D94E1F] ring-2 ring-white" />
+                )}
               </button>
             </div>
           </div>
 
-          {/* Sync Confidence Pill (Minimum 12px text-xs) */}
+          {/* Simplified Status Bar: Full clear status text + Sync Now button (no B1 Cache, no truncation) */}
           <div
             data-testid="tech-sync-status-pill"
-            onClick={() => setShowSyncDiagnostics(true)}
-            className="cursor-pointer hover:bg-white active:scale-[0.99] motion-safe:transition-all flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/90 border border-[#FED7AA] text-xs"
-            title="Tap to view Sync Diagnostics"
+            className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-[#FDF2EB] border border-[#E8D5C8]"
           >
-            <div className="flex items-center gap-2 truncate">
-              {isOnline ? (
-                failedPhotoCount > 0 ? (
-                  <span
-                    data-testid="sync-pill-photo-failed"
-                    className="text-[#9A3412] font-extrabold flex items-center gap-1.5"
-                  >
-                    <AlertTriangle className="w-3.5 h-3.5 text-[#C2410C] shrink-0" />
-                    <span>{photoT.uploadFailedRetry}</span>
-                  </span>
-                ) : pendingPhotoCount > 0 ? (
-                  <span
-                    data-testid="sync-pill-photos-pending"
-                    className="text-[#9A3412] font-extrabold flex items-center gap-1.5"
-                  >
-                    <span className="w-2 h-2 rounded-full bg-[#EA580C] motion-safe:animate-pulse shrink-0" />
-                    <span>
-                      {pendingPhotoCount === 1
-                        ? photoT.photoPendingSingle
-                        : formatPhotoTemplate(photoT.photosPending, pendingPhotoCount)}
-                    </span>
-                  </span>
-                ) : pendingSyncCount > 0 ? (
-                  <span
-                    data-testid="sync-pill-records-pending"
-                    className="text-[#9A3412] font-bold flex items-center gap-1.5"
-                  >
-                    <span className="w-2 h-2 rounded-full bg-[#EA580C] motion-safe:animate-pulse shrink-0" />
-                    <span>{t.syncWaiting.replace('{n}', String(pendingSyncCount))}</span>
-                  </span>
-                ) : (
-                  <span
-                    data-testid="sync-pill-all-synced"
-                    className="text-[#047857] font-bold flex items-center gap-1.5"
-                  >
-                    <span className="w-2 h-2 rounded-full bg-[#059669] shrink-0" />
-                    <span>{t.syncAllSynced}</span>
-                  </span>
-                )
+            <button
+              type="button"
+              onClick={() => setShowSyncDiagnostics(true)}
+              className="flex items-center gap-2.5 text-left min-w-0 flex-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F] rounded-lg"
+            >
+              {isOnline && failedPhotoCount === 0 && totalPendingSyncItems === 0 ? (
+                <span
+                  data-testid="sync-pill-all-synced"
+                  className="text-[#047857] font-bold text-base flex items-center gap-2 leading-snug"
+                >
+                  <span className="w-3 h-3 rounded-full bg-[#10B981] shrink-0" aria-hidden="true" />
+                  <span>Online • All Saved</span>
+                </span>
+              ) : isOnline && failedPhotoCount > 0 ? (
+                <span
+                  data-testid="sync-pill-photo-failed"
+                  className="text-[#B45309] font-bold text-base flex items-center gap-2 leading-snug"
+                >
+                  <span className="w-3 h-3 rounded-full bg-[#D97706] shrink-0" aria-hidden="true" />
+                  <span>Online • {failedPhotoCount} Photo Retry</span>
+                </span>
+              ) : isOnline ? (
+                <span
+                  data-testid="sync-pill-records-pending"
+                  className="text-[#B45309] font-bold text-base flex items-center gap-2 leading-snug"
+                >
+                  <span className="w-3 h-3 rounded-full bg-[#D97706] shrink-0" aria-hidden="true" />
+                  <span>Online • {totalPendingSyncItems} Pending Sync</span>
+                </span>
               ) : (
                 <span
                   data-testid="sync-pill-offline"
-                  className="text-[#9A3412] font-bold flex items-center gap-1.5"
+                  className="text-[#B45309] font-bold text-base flex items-center gap-2 leading-snug"
                 >
-                  <WifiOff className="w-3.5 h-3.5 text-[#C2410C] shrink-0" />
-                  <span>
-                    {pendingPhotoCount > 0
-                      ? `${t.syncOfflineSaved.replace('{n}', String(pendingSyncCount))} · ${
-                          pendingPhotoCount === 1
-                            ? photoT.photoPendingSingle
-                            : formatPhotoTemplate(photoT.photosPending, pendingPhotoCount)
-                        }`
-                      : t.syncOfflineSaved.replace('{n}', String(pendingSyncCount))}
-                  </span>
+                  <span className="w-3 h-3 rounded-full bg-[#D97706] shrink-0" aria-hidden="true" />
+                  <span>Offline • {totalPendingSyncItems} Pending Sync</span>
                 </span>
               )}
+            </button>
 
-              {lastSyncedTime && pendingPhotoCount === 0 && pendingSyncCount === 0 && failedPhotoCount === 0 && (
-                <span className="text-xs text-[#57534E] font-mono hidden sm:inline">
-                  • {t.syncedAtTime.replace('{time}', lastSyncedTime)}
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              {/* GPS indicator with cached age (Section 8.9) */}
-              <span
-                className={`text-xs font-mono px-2 py-0.5 rounded-lg border font-semibold flex items-center gap-1 ${
-                  gpsStatus === 'LOCKED'
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                    : gpsStatus === 'BASEMENT_CACHED'
-                    ? 'bg-amber-50 text-amber-800 border-amber-200'
-                    : 'bg-stone-100 text-[#44403C] border-stone-200'
-                }`}
-              >
-                <Crosshair className="w-3 h-3" />
-                {gpsStatus === 'LOCKED'
-                  ? `±${gpsLocation?.accuracy || 8}m`
-                  : gpsStatus === 'BASEMENT_CACHED'
-                  ? 'B1 Cache'
-                  : 'GPS...'}
-              </span>
-
-              {/* Manual "Sync now" button (Section 8.2) */}
-              <button
-                type="button"
-                disabled={isSyncing}
-                onClick={async (e) => {
-                  e.stopPropagation();
-                  await Promise.allSettled([
-                    handleTriggerSync({ force: true }),
-                    loadDashboardData(),
-                  ]);
-                }}
-                className="px-2.5 py-1 rounded-lg bg-[#FFF0E6] hover:bg-[#FED7AA] text-[#9A3412] font-bold text-xs flex items-center gap-1 border border-[#FED7AA] active:scale-95 transition-all"
-                title={t.syncNow}
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                <span>{isSyncing ? t.syncing : t.syncNow}</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              data-testid="tech-sync-now-btn"
+              disabled={isSyncing}
+              onClick={async () => {
+                await Promise.allSettled([
+                  handleTriggerSync({ force: true }),
+                  loadDashboardData(),
+                ]);
+              }}
+              className="min-h-[48px] px-4 py-2 rounded-xl bg-white hover:bg-[#FCE6D8] text-[#D94E1F] font-bold text-base flex items-center gap-2 border border-[#D94E1F] shrink-0 whitespace-nowrap active:scale-[0.98] transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F]"
+            >
+              <RefreshCw className={`w-4 h-4 ${isSyncing ? 'motion-safe:animate-spin' : ''}`} aria-hidden="true" />
+              <span>{isSyncing ? 'Syncing...' : 'Sync Now'}</span>
+            </button>
           </div>
 
           {/* Section 2 [A] & 4.3: Session Expired Alert with Re-Auth */}
@@ -3210,165 +3145,185 @@ export default function TechnicianPWA() {
         )}
 
         {/* =========================================================================
-            TAB 3: "HISTORY" OF COMPLETED TASKS (Feature B & Section 4)
+            TAB 2: HISTORY SCREEN
         ========================================================================= */}
         {activeTab === 'HISTORY' && (
-          <div className="p-4 sm:p-6 space-y-4">
+          <div className="px-4 py-5 sm:px-6 sm:py-6 space-y-5">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h2 className="text-lg font-black text-[#1C1917]">{t.historyTab}</h2>
-                <p className="text-xs sm:text-sm text-[#57534E]">Completed field inspections &amp; work orders</p>
+                <h1 className="text-2xl font-bold text-[#1F1916]">History</h1>
+                <p className="text-base text-[#5C524B] mt-0.5">Completed inspections and tasks</p>
               </div>
-              <span className="px-3 py-1 rounded-full bg-[#FFF0E6] border border-[#FED7AA] text-xs font-extrabold text-[#9A3412]">
+              <span className="px-3.5 py-1.5 rounded-full bg-white border border-[#E8D5C8] text-sm font-bold text-[#1F1916] tabular-nums shrink-0">
                 {filteredHistory.length} Done
               </span>
             </div>
 
-            {/* Search Box with Voice Mic */}
+            {/* Full-Width Search Input with Voice Mic (zero text clipping) */}
             <div className="relative flex items-center">
-              <Search className="w-4 h-4 text-[#78716C] absolute left-3.5" />
+              <Search
+                className="w-5 h-5 text-[#5C524B] absolute left-4 pointer-events-none"
+                aria-hidden="true"
+              />
               <input
                 type="text"
+                data-testid="history-search-input"
                 value={historySearch}
                 onChange={(e) => setHistorySearch(e.target.value)}
-                placeholder={t.searchHistory}
-                className="w-full pl-10 pr-12 py-3 bg-white border border-[#FED7AA] rounded-2xl text-sm text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:ring-2 focus:ring-[#C2410C] shadow-xs min-h-[48px]"
+                placeholder="Search building or tag..."
+                aria-label="Search building or tag"
+                className="w-full pl-12 pr-14 py-3 bg-white border border-[#E8D5C8] rounded-2xl text-base text-[#1F1916] placeholder:text-[#5C524B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F] focus-visible:border-[#D94E1F] min-h-[54px]"
               />
               <button
                 type="button"
-                onClick={toggleSpeechRecognition}
-                className={`absolute right-2 p-2 rounded-xl transition-all ${
-                  isListeningMic ? 'bg-red-500 text-white animate-pulse' : 'text-[#57534E] hover:text-[#C2410C]'
+                data-testid="history-voice-mic-btn"
+                onClick={() => toggleSpeechRecognition('history')}
+                className={`absolute right-1.5 w-12 h-12 rounded-xl flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F] ${
+                  isListeningMic
+                    ? 'bg-[#DC2626] text-white'
+                    : 'text-[#5C524B] hover:text-[#D94E1F] hover:bg-[#FDF2EB]'
                 }`}
-                title="Search via Voice"
-                aria-label="Search via Voice"
+                title="Search by voice"
+                aria-label="Search by voice"
               >
-                {isListeningMic ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                {isListeningMic ? (
+                  <MicOff className="w-5 h-5" aria-hidden="true" />
+                ) : (
+                  <Mic className="w-5 h-5" aria-hidden="true" />
+                )}
               </button>
             </div>
 
-            {/* Date Range & Result Chips */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none text-xs">
-              {(['all', 'week', 'month'] as const).map((range) => (
+            {/* 3 Equal-Width Pill Tabs (fit 100% on screen, zero horizontal scroll) */}
+            <div
+              role="tablist"
+              aria-label="Filter history by date"
+              data-testid="history-date-tabs"
+              className="grid grid-cols-3 gap-2"
+            >
+              {(
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'week', label: 'This Week' },
+                  { id: 'month', label: 'This Month' },
+                ] as const
+              ).map((tab) => (
                 <button
-                  key={range}
+                  key={tab.id}
                   type="button"
-                  onClick={() => setHistoryDateRange(range)}
-                  className={`min-h-[44px] px-3.5 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all ${
-                    historyDateRange === range
-                      ? 'bg-[#C2410C] text-white shadow-xs'
-                      : 'bg-white border border-[#FED7AA] text-[#44403C]'
+                  role="tab"
+                  aria-selected={historyDateRange === tab.id}
+                  data-testid={`history-tab-${tab.id}`}
+                  onClick={() => {
+                    setHistoryDateRange(tab.id);
+                    setHistoryResultFilter('ALL');
+                  }}
+                  className={`min-h-[48px] px-2 py-2.5 rounded-full text-sm sm:text-base font-bold text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F] focus-visible:ring-offset-1 ${
+                    historyDateRange === tab.id
+                      ? 'bg-[#D94E1F] text-white'
+                      : 'bg-white border border-[#E8D5C8] text-[#1F1916] hover:border-[#D94E1F]'
                   }`}
                 >
-                  {range === 'week' ? t.filterWeek : range === 'month' ? t.filterMonth : t.filterAll}
-                </button>
-              ))}
-
-              {(['ALL', 'PASSED', 'FAILED', 'SERVICE_REQUIRED'] as const).map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => setHistoryResultFilter(r)}
-                  className={`min-h-[44px] px-3.5 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all ${
-                    historyResultFilter === r
-                      ? 'bg-[#1C1917] text-white shadow-xs'
-                      : 'bg-white border border-stone-200 text-[#44403C]'
-                  }`}
-                >
-                  {r === 'ALL'
-                    ? 'All Results'
-                    : r === 'PASSED'
-                    ? t.resultPassed
-                    : r === 'FAILED'
-                    ? t.resultFailed
-                    : t.resultServiceRequired}
+                  {tab.label}
                 </button>
               ))}
             </div>
 
-            {/* History Feed Cards (Responsive 1-col mobile / 2-col desktop) */}
+            {/* History Feed Cards */}
             {filteredHistory.length === 0 ? (
-              <div className="bg-white border border-[#FED7AA] rounded-3xl p-8 text-center space-y-3 shadow-xs">
-                <HistoryIcon className="w-10 h-10 text-[#78716C] mx-auto" />
-                <h3 className="text-base font-bold text-[#1C1917]">{t.emptyHistory}</h3>
-                <p className="text-sm text-[#57534E]">Your completed service logs will appear here.</p>
+              <div className="bg-white border border-[#E8D5C8] rounded-2xl p-8 text-center space-y-3">
+                <HistoryIcon className="w-10 h-10 text-[#5C524B] mx-auto" aria-hidden="true" />
+                <h2 className="text-xl font-bold text-[#1F1916]">No Completed Work Found</h2>
+                <p className="text-base text-[#5C524B]">
+                  Your completed inspections and service tasks will appear here.
+                </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-1 gap-4">
                 {filteredHistory.map((item: any) => {
                   const dateStr = formatLocalizedDateTime(item.date, currentLang, 'Not scheduled');
                   const resultColor =
                     item.result === 'PASSED' || item.result === 'COMPLETED'
-                      ? 'bg-emerald-50 text-[#047857] border-emerald-200'
+                      ? 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]'
                       : item.result === 'FAILED'
-                      ? 'bg-red-50 text-[#DC2626] border-red-200'
-                      : 'bg-amber-50 text-[#92400E] border-amber-300';
+                      ? 'bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]'
+                      : 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]';
+                  const resultLabel =
+                    item.result === 'PASSED'
+                      ? 'Passed'
+                      : item.result === 'COMPLETED'
+                      ? 'Completed'
+                      : item.result === 'FAILED'
+                      ? 'Failed'
+                      : 'Service Needed';
 
                   const photos = item.photos || [];
 
                   return (
-                    <div
+                    <article
                       key={item.id}
-                      className="bg-white border border-[#FED7AA] rounded-2xl p-4 space-y-2.5 shadow-xs hover:border-[#EA580C]/50 transition-colors"
+                      className="bg-white border border-[#E8D5C8] rounded-2xl p-5 space-y-3"
                     >
-                      {/* Top Row: Date & Result Chip */}
-                      <div className="flex flex-wrap items-center justify-between text-xs gap-2">
-                        <span className="font-mono text-[#57534E] text-xs truncate flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5 text-[#78716C] shrink-0" />
+                      {/* Top Row: Status Pills */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm sm:text-base font-semibold text-[#5C524B] flex items-center gap-1.5 tabular-nums">
+                          <Clock className="w-4 h-4 text-[#5C524B] shrink-0" aria-hidden="true" />
                           <span>{dateStr}</span>
                         </span>
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center gap-2 shrink-0">
                           <span
-                            className={`px-2.5 py-0.5 rounded-full border text-xs font-extrabold uppercase ${resultColor}`}
+                            className={`px-3 py-1 rounded-full border text-sm font-bold ${resultColor}`}
                           >
-                            {item.result}
+                            {resultLabel}
                           </span>
                           {item.syncStatus === 'PENDING' ? (
-                            <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-[#92400E] border border-amber-200 text-xs font-bold">
-                              {t.pendingSyncBadge}
+                            <span className="px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A] text-sm font-bold">
+                              Pending Sync
                             </span>
                           ) : (
-                            <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#047857] border border-emerald-200 text-xs font-bold flex items-center gap-0.5">
-                              <Check className="w-3 h-3" />
-                              <span>{t.syncedBadge}</span>
+                            <span className="px-3 py-1 rounded-full bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0] text-sm font-bold inline-flex items-center gap-1">
+                              <Check className="w-4 h-4" aria-hidden="true" />
+                              <span>Saved</span>
                             </span>
                           )}
                         </div>
                       </div>
 
                       {/* Building & Asset Tag */}
-                      <div>
-                        <h4 className="text-base font-extrabold text-[#1C1917] leading-snug">
-                          {item.building?.name || 'Facility'} · {item.assetTag}
-                        </h4>
-                        <p className="text-xs text-[#57534E] flex items-center gap-1 mt-1 truncate">
-                          <Layers className="w-3.5 h-3.5 text-[#78716C] shrink-0" />
+                      <div className="space-y-1">
+                        <h2 className="text-lg font-bold text-[#1F1916] leading-snug">
+                          {item.building?.name || 'Assigned Building'}
+                        </h2>
+                        <p className="text-base font-bold text-[#D94E1F]">
+                          Tag: {item.assetTag || 'Equipment'}
+                        </p>
+                        <p className="text-base text-[#5C524B] flex flex-wrap items-center gap-2">
                           <span>{item.floorZone || 'Main Zone'}</span>
-                          {item.equipmentType && <span>· {item.equipmentType}</span>}
+                          {item.equipmentType && <span>({item.equipmentType})</span>}
                         </p>
                       </div>
 
                       {item.source === 'WORK_ORDER' && item.actionTaken && (
-                        <div className="flex items-center gap-1.5 text-xs">
-                          <span className="font-bold text-[#44403C]">{taskT.actionTakenLabel}:</span>
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#FEE6E0] text-[#9A3412] border border-[#EA580C]/30 font-extrabold">
+                        <div className="flex flex-wrap items-center gap-2 text-base">
+                          <span className="font-bold text-[#1F1916]">Action:</span>
+                          <span className="px-3 py-1 rounded-full bg-[#FDF2EB] text-[#D94E1F] border border-[#E8D5C8] font-bold text-sm">
                             {getActionTakenLabel(item.actionTaken, currentLang)}
                           </span>
                         </div>
                       )}
 
                       {item.remarks && (
-                        <p className="text-xs sm:text-sm text-[#44403C] bg-[#FFF8F2] p-2.5 rounded-xl border border-[#FED7AA]/70 line-clamp-2">
+                        <p className="text-base text-[#1F1916] bg-[#FDF2EB] p-3.5 rounded-xl border border-[#E8D5C8] leading-relaxed">
                           {item.remarks}
                         </p>
                       )}
 
                       {photos.length > 0 && (
                         <div className="pt-1">
-                          <span className="text-xs font-bold text-[#57534E] block mb-1.5">
-                            {t.viewPhotoEvidence} ({photos.length})
+                          <span className="text-sm font-bold text-[#5C524B] block mb-2">
+                            Photos ({photos.length})
                           </span>
-                          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                          <div className="flex flex-wrap items-center gap-2.5">
                             {photos.map((p: any, idx: number) => (
                               <button
                                 key={p.id || idx}
@@ -3380,23 +3335,20 @@ export default function TechnicianPWA() {
                                     assetTag: item.assetTag,
                                   })
                                 }
-                                className="relative rounded-xl overflow-hidden border border-stone-300 w-16 h-16 shrink-0 group hover:ring-2 hover:ring-[#C2410C]"
+                                className="relative rounded-xl overflow-hidden border border-[#E8D5C8] w-[72px] h-[72px] shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F]"
                               >
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
                                   src={p.photoUrl}
-                                  alt="Inspection evidence"
-                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                                  alt="Inspection photo"
+                                  className="w-full h-full object-cover"
                                 />
-                                <span className="absolute bottom-0 inset-x-0 bg-black/75 text-white text-xs font-mono text-center truncate px-0.5">
-                                  {p.dayOfWeek || 'GPS'}
-                                </span>
                               </button>
                             ))}
                           </div>
                         </div>
                       )}
-                    </div>
+                    </article>
                   );
                 })}
               </div>
@@ -3405,65 +3357,72 @@ export default function TechnicianPWA() {
         )}
 
         {/* =========================================================================
-            TAB 4: PROFILE & FIELD SETTINGS
+            TAB 4: PROFILE SCREEN
         ========================================================================= */}
         {activeTab === 'PROFILE' && (
-          <div className="p-4 sm:p-6 space-y-4">
-            {/* Profile Hero Card */}
-            <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#FED7AA] shadow-xs space-y-4 text-center">
-              <div className="relative w-20 h-20 mx-auto">
-                <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#EA580C] to-[#C2410C] text-white flex items-center justify-center font-black text-2xl shadow-md ring-4 ring-orange-50">
-                  {userProfile?.fullName?.charAt(0).toUpperCase() || 'T'}
-                </div>
-                <span className={`absolute bottom-1 right-1 w-4 h-4 rounded-full ring-2 ring-white ${
-                  isOnline ? 'bg-emerald-500' : 'bg-stone-400'
-                }`} />
+          <div className="px-4 py-5 sm:px-6 sm:py-6 space-y-5">
+            {/* Profile Identity Card */}
+            <div className="p-6 rounded-2xl bg-white border border-[#E8D5C8] space-y-5 text-center">
+              <div className="w-20 h-20 mx-auto rounded-full bg-[#D94E1F] text-white flex items-center justify-center font-bold text-3xl">
+                {userProfile?.fullName?.charAt(0).toUpperCase() || 'T'}
               </div>
 
-              <div>
-                <h3 className="font-display font-black text-lg sm:text-xl text-[#1C1917]">
+              <div className="space-y-1">
+                <h1 className="text-2xl font-bold text-[#1F1916]">
                   {userProfile?.fullName || 'Field Technician'}
-                </h3>
-                <p className="text-xs font-mono font-bold text-[#C2410C] mt-0.5">
-                  {userProfile?.employeeId || 'STAFF-TECH'}
+                </h1>
+                <p className="text-base font-bold text-[#D94E1F]">
+                  {userProfile?.employeeId || userProfile?.email || 'Technician'}
                 </p>
-                <p className="text-sm text-[#57534E] mt-1">
-                  {userProfile?.agencyName || 'VigilAMC Operations'}
+                <p className="text-base text-[#5C524B] font-medium">
+                  {userProfile?.agencyName || 'Fire Safety Operations'}
                 </p>
               </div>
 
-              {/* Performance Mini Stats */}
-              <div className="grid grid-cols-3 gap-2.5 pt-2 border-t border-stone-100 text-left">
-                <div className="p-3 rounded-xl bg-[#FFF8F2] border border-[#FED7AA]/70">
-                  <span className="text-lg font-black text-[#1C1917] block leading-tight tabular-nums">
+              {/* 3 Clean Stat Boxes */}
+              <div className="grid grid-cols-3 gap-2.5 pt-4 border-t border-[#F3E6DD]">
+                <div className="p-3 rounded-xl bg-[#FDF2EB] border border-[#E8D5C8] text-center">
+                  <span className="text-2xl font-bold text-[#1F1916] block leading-tight tabular-nums">
                     {historyList.length}
                   </span>
-                  <span className="text-xs font-bold text-[#57534E] mt-0.5 block">Inspections</span>
+                  <span className="text-sm font-bold text-[#5C524B] mt-1 block leading-tight">
+                    Inspections
+                  </span>
                 </div>
-                <div className="p-3 rounded-xl bg-[#FFF8F2] border border-[#FED7AA]/70">
-                  <span className="text-lg font-black text-[#059669] block leading-tight tabular-nums">
+                <div className="p-3 rounded-xl bg-[#FDF2EB] border border-[#E8D5C8] text-center">
+                  <span className="text-2xl font-bold text-[#047857] block leading-tight tabular-nums">
                     {siteGroups.length}
                   </span>
-                  <span className="text-xs font-bold text-[#57534E] mt-0.5 block">Assigned Sites</span>
-                </div>
-                <div className="p-3 rounded-xl bg-[#FFF8F2] border border-[#FED7AA]/70">
-                  <span className="text-lg font-black text-[#EA580C] block leading-tight tabular-nums">
-                    {pendingSyncCount === 0 ? '100%' : `${pendingSyncCount} pend`}
+                  <span className="text-sm font-bold text-[#5C524B] mt-1 block leading-tight">
+                    Assigned Sites
                   </span>
-                  <span className="text-xs font-bold text-[#57534E] mt-0.5 block">Sync Health</span>
+                </div>
+                <div className="p-3 rounded-xl bg-[#FDF2EB] border border-[#E8D5C8] text-center">
+                  <span
+                    className={`text-lg sm:text-xl font-bold block leading-tight tabular-nums ${
+                      totalPendingSyncItems === 0 ? 'text-[#047857]' : 'text-[#B45309]'
+                    }`}
+                  >
+                    {totalPendingSyncItems === 0 ? 'Saved' : `${totalPendingSyncItems} Left`}
+                  </span>
+                  <span className="text-sm font-bold text-[#5C524B] mt-1 block leading-tight">
+                    Sync Status
+                  </span>
                 </div>
               </div>
             </div>
 
-            {/* Per-User Message Sound Toggle */}
-            <div className="p-4 rounded-2xl bg-white border border-[#FED7AA] shadow-xs flex items-center justify-between gap-3">
-              <div className="min-w-0 text-left">
-                <div className="text-sm font-extrabold text-[#1C1917]">{msgSoundT.soundToggleTitle}</div>
-                <div className="text-xs font-medium text-[#44403C] mt-0.5">{msgSoundT.soundToggleDesc}</div>
+            {/* Message Sound Toggle Card with Large Switch */}
+            <div className="p-5 rounded-2xl bg-white border border-[#E8D5C8] flex items-center justify-between gap-4">
+              <div className="min-w-0 text-left space-y-1">
+                <div className="text-lg font-bold text-[#1F1916]">Message Sound</div>
+                <div className="text-base text-[#5C524B]">
+                  Play a sound when a new message arrives
+                </div>
               </div>
-              <label className="inline-flex items-center gap-2 cursor-pointer select-none shrink-0">
-                <span className="text-xs font-bold text-[#44403C]">
-                  {msgSoundOn ? msgSoundT.soundOn : msgSoundT.soundOff}
+              <label className="inline-flex items-center gap-3 cursor-pointer select-none shrink-0 min-h-[48px]">
+                <span className="text-base font-bold text-[#1F1916] min-w-[28px] text-right">
+                  {msgSoundOn ? 'On' : 'Off'}
                 </span>
                 <input
                   type="checkbox"
@@ -3476,89 +3435,12 @@ export default function TechnicianPWA() {
                   }}
                   className="sr-only peer"
                 />
-                <span className="w-10 h-5 rounded-full bg-[#D6D3D1] peer-checked:bg-[#EA580C] relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-4 after:h-4 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-5" />
+                <span className="w-16 h-9 rounded-full bg-[#D6CCC5] peer-checked:bg-[#D94E1F] peer-focus-visible:ring-2 peer-focus-visible:ring-[#D94E1F] peer-focus-visible:ring-offset-2 relative transition-colors after:content-[''] after:absolute after:top-1 after:left-1 after:w-7 after:h-7 after:rounded-full after:bg-white after:shadow-xs after:transition-transform peer-checked:after:translate-x-7" />
               </label>
             </div>
 
-
-            {/* Persistent Deletion Request Banner */}
-            {pendingDeletionRequest && pendingDeletionRequest.status === 'PENDING' && (
-              <div className="p-4 rounded-2xl bg-amber-50 border-2 border-[#DC2626] shadow-xs space-y-3">
-                <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-full bg-rose-100 flex items-center justify-center shrink-0 text-[#DC2626]">
-                    <AlertTriangle className="w-4 h-4" />
-                  </div>
-                  <div className="space-y-1">
-                    <h4 className="text-xs font-black text-[#DC2626] uppercase tracking-wider">
-                      {t.deletionPendingBannerTitle || 'Account Deletion Requested'}
-                    </h4>
-                    <p className="text-[11px] text-slate-700 leading-relaxed font-medium">
-                      {t.deletionPendingBannerText || 'Your account deletion request has been submitted and is pending review by your agency administrator (processed within 7 days). Your account remains active until approved.'}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex justify-end pt-1 border-t border-rose-200">
-                  <button
-                    type="button"
-                    onClick={handleCancelDeletion}
-                    disabled={cancelSubmitting}
-                    className="px-3.5 py-1.5 rounded-xl bg-white border border-rose-300 hover:bg-rose-50 text-[#DC2626] text-xs font-bold shadow-xs active:scale-95 transition-all disabled:opacity-50"
-                  >
-                    {cancelSubmitting ? '...' : (t.cancelDeletionRequestBtn || 'Cancel Request')}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Account & Data Card (DPDP Right-to-Erasure) */}
-            <div className="bg-white rounded-2xl border border-[#FED7AA] shadow-xs p-4 space-y-3">
-              <div className="flex items-center gap-2 text-slate-900 font-bold text-xs">
-                <Shield className="w-4 h-4 text-[#EA580C]" />
-                <span>{t.accountAndDataTitle || 'Account & Data'}</span>
-              </div>
-
-              <div className="pt-2 border-t border-slate-100">
-                <div className="flex items-center justify-between pb-2">
-                  <span className="text-[11px] font-black text-[#DC2626] uppercase tracking-wider">
-                    {t.dangerZoneTitle || 'Danger Zone'}
-                  </span>
-                </div>
-                {pendingDeletionRequest && pendingDeletionRequest.status === 'PENDING' ? (
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs">
-                    <div className="flex items-center gap-2 text-[#DC2626] font-semibold">
-                      <span className="w-2 h-2 rounded-full bg-[#DC2626] animate-pulse" />
-                      <span>{t.deletionPendingBannerTitle || 'Deletion Requested'}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleCancelDeletion}
-                      disabled={cancelSubmitting}
-                      className="text-xs text-[#DC2626] font-bold underline hover:text-[#991B1B]"
-                    >
-                      {cancelSubmitting ? '...' : (t.cancelDeletionRequestBtn || 'Cancel')}
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDeletePinInput('');
-                      setShowDeleteModal(true);
-                    }}
-                    className="w-full p-3 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-[#DC2626] text-xs font-bold flex items-center justify-between transition-colors shadow-xs"
-                  >
-                    <span className="flex items-center gap-2">
-                      <Trash2 className="w-4 h-4" />
-                      {t.requestAccountDeletionBtn || 'Request account deletion'}
-                    </span>
-                    <span>›</span>
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Quick Settings & Secondary Tools (Moved from old drawer into Profile) */}
-            <div className="bg-white rounded-2xl border border-[#FED7AA] shadow-xs divide-y divide-stone-100 text-sm font-semibold">
+            {/* Helpful Actions */}
+            <div className="bg-white rounded-2xl border border-[#E8D5C8] divide-y divide-[#F3E6DD]">
               <button
                 type="button"
                 data-testid="profile-sync-diagnostics-btn"
@@ -3567,43 +3449,14 @@ export default function TechnicianPWA() {
                   setDiagnosticLogs(logs);
                   setShowSyncDiagnostics(true);
                 }}
-                className="w-full p-4 flex items-center justify-between hover:bg-[#FFF8F2] transition-colors min-h-[54px]"
+                className="w-full px-5 py-4 flex items-center justify-between gap-3 hover:bg-[#FDF2EB] transition-colors min-h-[56px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D94E1F]"
               >
-                <div className="flex items-center gap-3 text-[#1C1917]">
-                  <Activity className="w-4 h-4 text-[#EA580C]" />
-                  <span>Sync Diagnostics &amp; Outbox</span>
+                <div className="flex items-center gap-3 text-base font-bold text-[#1F1916]">
+                  <Activity className="w-5 h-5 text-[#D94E1F] shrink-0" aria-hidden="true" />
+                  <span>Sync Details</span>
                 </div>
-                <span className="text-xs font-bold text-[#57534E]">
-                  {pendingSyncCount + pendingPhotoCount > 0
-                    ? `${pendingSyncCount + pendingPhotoCount} pending ›`
-                    : 'Healthy ›'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                data-testid="profile-progress-btn"
-                onClick={() => setShowProgressModal(true)}
-                className="w-full p-4 flex items-center justify-between hover:bg-[#FFF8F2] transition-colors min-h-[54px]"
-              >
-                <div className="flex items-center gap-3 text-[#1C1917]">
-                  <TrendingUp className="w-4 h-4 text-[#059669]" />
-                  <span>Today&apos;s Field Progress</span>
-                </div>
-                <span className="text-xs font-bold text-[#57534E]">View ›</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={requestLiveLocation}
-                className="w-full p-4 flex items-center justify-between hover:bg-[#FFF8F2] transition-colors min-h-[54px]"
-              >
-                <div className="flex items-center gap-3 text-[#1C1917]">
-                  <Crosshair className="w-4 h-4 text-[#059669]" />
-                  <span>GPS Location Status</span>
-                </div>
-                <span className="text-xs font-bold text-[#57534E]">
-                  {gpsStatus === 'LOCKED' ? `±${gpsLocation?.accuracy || 8}m Locked` : gpsStatus} ›
+                <span className="text-base font-semibold text-[#5C524B] shrink-0">
+                  {totalPendingSyncItems > 0 ? `${totalPendingSyncItems} Pending` : 'All Saved'}
                 </span>
               </button>
 
@@ -3611,121 +3464,42 @@ export default function TechnicianPWA() {
                 type="button"
                 data-testid="profile-support-faq-btn"
                 onClick={() => setShowSupportModal(true)}
-                className="w-full p-4 flex items-center justify-between hover:bg-[#FFF8F2] transition-colors min-h-[54px]"
+                className="w-full px-5 py-4 flex items-center justify-between gap-3 hover:bg-[#FDF2EB] transition-colors min-h-[56px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D94E1F]"
               >
-                <div className="flex items-center gap-3 text-[#1C1917]">
-                  <Headphones className="w-4 h-4 text-[#C2410C]" />
-                  <span>Support &amp; FAQ</span>
+                <div className="flex items-center gap-3 text-base font-bold text-[#1F1916]">
+                  <Headphones className="w-5 h-5 text-[#D94E1F] shrink-0" aria-hidden="true" />
+                  <span>Help &amp; FAQ</span>
                 </div>
-                <span className="text-xs font-bold text-[#57534E]">Help ›</span>
+                <ChevronRight className="w-5 h-5 text-[#5C524B] shrink-0" aria-hidden="true" />
               </button>
 
               <button
                 type="button"
                 onClick={async () => {
-                  triggerToast('Refreshing site and task data...');
+                  triggerToast('Refreshing site data...');
                   await loadDashboardData();
                   triggerToast('Data refreshed');
                 }}
-                className="w-full p-4 flex items-center justify-between hover:bg-[#FFF8F2] transition-colors min-h-[54px]"
+                className="w-full px-5 py-4 flex items-center justify-between gap-3 hover:bg-[#FDF2EB] transition-colors min-h-[56px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D94E1F]"
               >
-                <div className="flex items-center gap-3 text-[#1C1917]">
-                  <RefreshCw className="w-4 h-4 text-[#C2410C]" />
+                <div className="flex items-center gap-3 text-base font-bold text-[#1F1916]">
+                  <RefreshCw className="w-5 h-5 text-[#D94E1F] shrink-0" aria-hidden="true" />
                   <span>Refresh App Data</span>
                 </div>
-                <span className="text-xs font-bold text-[#57534E]">Sync ›</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="w-full p-4 flex items-center justify-between hover:bg-rose-50 text-[#DC2626] transition-colors min-h-[54px]"
-              >
-                <div className="flex items-center gap-3">
-                  <LogOut className="w-4 h-4" />
-                  <span>Sign Out</span>
-                </div>
-                <span className="text-xs font-bold">›</span>
+                <ChevronRight className="w-5 h-5 text-[#5C524B] shrink-0" aria-hidden="true" />
               </button>
             </div>
 
-            {/* Account Deletion Confirmation Modal */}
-            {showDeleteModal && (
-              <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-                <div className="bg-white rounded-3xl border border-[#FED7AA] shadow-2xl max-w-sm w-full p-5 space-y-4 animate-in fade-in zoom-in-95 duration-150">
-                  <div className="flex items-center gap-3 text-[#DC2626]">
-                    <div className="w-10 h-10 rounded-2xl bg-rose-100 flex items-center justify-center shrink-0">
-                      <AlertTriangle className="w-5 h-5 text-[#DC2626]" />
-                    </div>
-                    <div>
-                      <h3 className="font-display font-black text-base text-slate-900">
-                        {t.deleteAccountModalTitle || 'Request Account Deletion'}
-                      </h3>
-                      <p className="text-[10px] text-slate-500 font-medium">DPDP Act 2023 • Right to Erasure</p>
-                    </div>
-                  </div>
-
-                  {/* Information list */}
-                  <div className="p-3.5 rounded-2xl bg-[#FFF8F2] border border-[#FED7AA] text-[11px] space-y-2 text-slate-700">
-                    <p className="leading-snug">
-                      <strong className="text-rose-700 block mb-0.5">• What is deleted:</strong>
-                      {t.deleteWhatDeleted}
-                    </p>
-                    <p className="leading-snug">
-                      <strong className="text-slate-900 block mb-0.5">• What is retained:</strong>
-                      {t.deleteWhatRetained}
-                    </p>
-                    <p className="leading-snug">
-                      <strong className="text-slate-900 block mb-0.5">• Processing time:</strong>
-                      {t.deleteProcessingTime}
-                    </p>
-                    <p className="leading-snug">
-                      <strong className="text-emerald-700 block mb-0.5">• Cancellable:</strong>
-                      {t.deleteCanCancel}
-                    </p>
-                  </div>
-
-                  {/* Re-authentication PIN */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-800 block">
-                      {t.deleteEnterPinPrompt || 'Enter your 6-digit login PIN to confirm:'}
-                    </label>
-                    <input
-                      type="password"
-                      inputMode="numeric"
-                      maxLength={8}
-                      value={deletePinInput}
-                      onChange={(e) => setDeletePinInput(e.target.value)}
-                      placeholder="••••••"
-                      className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-center text-lg font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-[#DC2626]"
-                      autoFocus
-                    />
-                  </div>
-
-                  {/* Modal Actions */}
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowDeleteModal(false);
-                        setDeletePinInput('');
-                      }}
-                      className="w-full py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 transition-colors"
-                    >
-                      {t.deleteModalCancel || 'Keep Account'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleRequestDeletion}
-                      disabled={deleteSubmitting || deletePinInput.trim().length < 4}
-                      className="w-full py-2.5 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-bold text-xs transition-colors disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
-                    >
-                      {deleteSubmitting ? '...' : (t.deleteConfirmSubmitBtn || 'Confirm Deletion')}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
+            {/* Clean Full-Width Log Out Button (replaces Danger Zone / Account Deletion) */}
+            <button
+              type="button"
+              data-testid="profile-logout-btn"
+              onClick={handleSignOut}
+              className="w-full min-h-[56px] px-6 py-3.5 rounded-2xl bg-white hover:bg-[#FCE6D8] border-2 border-[#D94E1F] text-[#D94E1F] font-bold text-lg flex items-center justify-center gap-2.5 active:scale-[0.98] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F] focus-visible:ring-offset-2"
+            >
+              <LogOut className="w-5 h-5" aria-hidden="true" />
+              <span>Log Out</span>
+            </button>
           </div>
         )}
 
@@ -3934,7 +3708,7 @@ export default function TechnicianPWA() {
                 <span className="text-xs font-bold text-slate-600">{t.remarksLabel}</span>
                 <button
                   type="button"
-                  onClick={toggleSpeechRecognition}
+                  onClick={() => toggleSpeechRecognition('remarks')}
                   className={`text-[11px] font-bold px-2 py-1 rounded-lg flex items-center gap-1 min-h-[36px] ${
                     isListeningMic
                       ? 'bg-red-500 text-white animate-pulse'

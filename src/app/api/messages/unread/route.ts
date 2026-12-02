@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { NO_STORE_HEADERS, resolveMessagingActor } from '@/lib/messaging';
+import {
+  NO_STORE_HEADERS,
+  buildOfficeDmKey,
+  isTechnicianPeerChatAllowed,
+  resolveMessagingActor,
+} from '@/lib/messaging';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +20,9 @@ export async function GET(request: Request) {
     }
 
     if (actor.kind === 'TECHNICIAN') {
-      // Count ALL unread messages addressed to this technician (Office + Tech<->Tech DMs)
+      const peerChatEnabled = isTechnicianPeerChatAllowed(null);
+      const officeDmKey = buildOfficeDmKey(actor.userId);
+      // Count unread messages from permitted threads (Agency Office only by default)
       const grouped: Array<{ dmKey: string | null; _count: { _all: number } }> = await (
         db as any
       ).message.groupBy({
@@ -25,6 +32,7 @@ export async function GET(request: Request) {
           recipientRole: 'TECHNICIAN',
           recipientId: actor.userId,
           readAt: null,
+          ...(peerChatEnabled ? {} : { dmKey: officeDmKey }),
         },
         _count: { _all: true },
       });

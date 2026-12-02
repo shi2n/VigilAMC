@@ -4,6 +4,7 @@ import {
   NO_STORE_HEADERS,
   buildOfficeDmKey,
   buildTechDmKey,
+  isTechnicianPeerChatAllowed,
   resolveMessagingActor,
 } from '@/lib/messaging';
 
@@ -31,27 +32,32 @@ export async function GET(request: Request) {
 
     const officeDmKey = buildOfficeDmKey(actor.userId);
 
-    const [org, otherTechs, unreadGrouped, recentMessages] = await Promise.all([
-      (db as any).organization.findUnique({
-        where: { id: actor.organizationId },
-        select: { id: true, name: true },
-      }),
-      (db as any).userProfile.findMany({
-        where: {
-          organizationId: actor.organizationId,
-          role: 'TECHNICIAN',
-          status: 'ACTIVE',
-          id: { not: actor.userId },
-        },
-        select: {
-          id: true,
-          fullName: true,
-          email: true,
-          employeeId: true,
-          status: true,
-        },
-        orderBy: { fullName: 'asc' },
-      }),
+    const org = await (db as any).organization.findUnique({
+      where: { id: actor.organizationId },
+      select: { id: true, name: true },
+    });
+
+    const peerChatEnabled = isTechnicianPeerChatAllowed(org);
+
+    const [otherTechs, unreadGrouped, recentMessages] = await Promise.all([
+      peerChatEnabled
+        ? (db as any).userProfile.findMany({
+            where: {
+              organizationId: actor.organizationId,
+              role: 'TECHNICIAN',
+              status: 'ACTIVE',
+              id: { not: actor.userId },
+            },
+            select: {
+              id: true,
+              fullName: true,
+              email: true,
+              employeeId: true,
+              status: true,
+            },
+            orderBy: { fullName: 'asc' },
+          })
+        : Promise.resolve([]),
       (db as any).message.groupBy({
         by: ['dmKey'],
         where: {
@@ -59,17 +65,22 @@ export async function GET(request: Request) {
           recipientRole: 'TECHNICIAN',
           recipientId: actor.userId,
           readAt: null,
+          ...(peerChatEnabled ? {} : { dmKey: officeDmKey }),
         },
         _count: { _all: true },
       }),
       (db as any).message.findMany({
         where: {
           organizationId: actor.organizationId,
-          OR: [
-            { dmKey: officeDmKey },
-            { senderId: actor.userId, recipientRole: 'TECHNICIAN' },
-            { recipientId: actor.userId, recipientRole: 'TECHNICIAN' },
-          ],
+          ...(peerChatEnabled
+            ? {
+                OR: [
+                  { dmKey: officeDmKey },
+                  { senderId: actor.userId, recipientRole: 'TECHNICIAN' },
+                  { recipientId: actor.userId, recipientRole: 'TECHNICIAN' },
+                ],
+              }
+            : { dmKey: officeDmKey }),
         },
         orderBy: { createdAt: 'desc' },
         distinct: ['dmKey'],
@@ -168,6 +179,7 @@ export async function GET(request: Request) {
         organizationId: actor.organizationId,
         organizationName,
         technicianId: actor.userId,
+        peerChatEnabled,
         totalUnread,
         contacts: filteredContacts,
       },

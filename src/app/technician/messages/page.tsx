@@ -6,15 +6,15 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
   ArrowLeft,
+  Bell,
   Building2,
+  Flame,
   Lock,
   RefreshCw,
   Search,
-  Volume2,
-  VolumeX,
-  WifiOff,
   X,
 } from 'lucide-react';
+import { TechnicianBottomNav } from '@/components/technician/SiteCardsAndDetail';
 import { createClient } from '@/lib/supabase/client';
 import {
   formatMsgTemplate,
@@ -33,6 +33,7 @@ import {
   drainOutbox,
   enqueueOutboxItem,
   getLocalCache,
+  getOutboxCount,
   getPendingMessageOutboxItems,
   resetOutboxItemForRetry,
   setLocalCache,
@@ -107,10 +108,14 @@ export default function TechnicianMessagesPage() {
 
   const [agencyName, setAgencyName] = useState<string>('');
   const [technicianId, setTechnicianId] = useState<string>('');
+  const [peerChatEnabled, setPeerChatEnabled] = useState<boolean>(false);
   const [contacts, setContacts] = useState<TechContactItem[]>([]);
   const [contactsLoading, setContactsLoading] = useState<boolean>(true);
   const [contactsError, setContactsError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [pendingSyncTotal, setPendingSyncTotal] = useState<number>(0);
+  const [isSyncingNow, setIsSyncingNow] = useState<boolean>(false);
+  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState<number>(0);
 
   const [activeDmKey, setActiveDmKey] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
@@ -213,13 +218,20 @@ export default function TechnicianMessagesPage() {
         const cached = await getLocalCache<{
           agencyName?: string;
           technicianId?: string;
+          peerChatEnabled?: boolean;
           contacts?: TechContactItem[];
         }>(CONTACTS_CACHE_KEY);
         if (cached?.data) {
           if (cached.data.agencyName) setAgencyName(cached.data.agencyName);
           if (cached.data.technicianId) setTechnicianId(cached.data.technicianId);
+          const cachedPeerAllowed = Boolean(cached.data.peerChatEnabled);
+          setPeerChatEnabled(cachedPeerAllowed);
           if (Array.isArray(cached.data.contacts)) {
-            setContacts(cached.data.contacts);
+            setContacts(
+              cachedPeerAllowed
+                ? cached.data.contacts
+                : cached.data.contacts.filter((c) => c.kind === 'OFFICE')
+            );
           }
         }
       }
@@ -246,18 +258,29 @@ export default function TechnicianMessagesPage() {
 
         const resolvedOrg = json.organizationName || '';
         const resolvedTechId = json.technicianId || '';
-        const list: TechContactItem[] = Array.isArray(json.contacts) ? json.contacts : [];
+        const resolvedPeerEnabled = Boolean(json.peerChatEnabled);
+        const rawList: TechContactItem[] = Array.isArray(json.contacts) ? json.contacts : [];
+        const list = resolvedPeerEnabled
+          ? rawList
+          : rawList.filter((c) => c.kind === 'OFFICE');
 
         if (resolvedOrg) setAgencyName(resolvedOrg);
         if (resolvedTechId) setTechnicianId(resolvedTechId);
+        setPeerChatEnabled(resolvedPeerEnabled);
         setContacts(list);
         setContactsError(null);
 
         await setLocalCache(CONTACTS_CACHE_KEY, {
           agencyName: resolvedOrg,
           technicianId: resolvedTechId,
+          peerChatEnabled: resolvedPeerEnabled,
           contacts: list,
         }).catch(() => null);
+
+        // Refresh pending outbox count for the global status bar
+        getOutboxCount()
+          .then((counts) => setPendingSyncTotal((counts?.pending || 0) + (counts?.failed || 0)))
+          .catch(() => null);
 
         // Deep-link support (?dmKey=...) or desktop auto-select Office
         const urlDmKey = readDmKeyFromLocation();
@@ -792,513 +815,547 @@ export default function TechnicianMessagesPage() {
     );
   }, [messages, queuedMessages]);
 
+  const totalUnreadMessages = useMemo(
+    () => contacts.reduce((sum, c) => sum + (c.unreadCount || 0), 0),
+    [contacts]
+  );
+
+  // Sync Now handler for the global status bar
+  const handleManualSync = async () => {
+    setIsSyncingNow(true);
+    try {
+      await drainOutbox({ force: true }).catch(() => null);
+      const counts = await getOutboxCount().catch(() => ({ pending: 0, failed: 0 }));
+      setPendingSyncTotal((counts?.pending || 0) + (counts?.failed || 0));
+      await loadContacts(true);
+      if (activeDmKeyRef.current) {
+        await loadThread(activeDmKeyRef.current, null, true);
+      }
+      toast.success('All messages synced');
+    } catch {
+      toast.error('Could not sync right now');
+    } finally {
+      setIsSyncingNow(false);
+    }
+  };
+
+  // Load unread notification indicator for the global top header bell
+  useEffect(() => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    fetch('/api/technician/notifications', {
+      credentials: 'include',
+      cache: 'no-store',
+      headers: getTechAuthHeaders(),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const list = Array.isArray(data?.notifications) ? data.notifications : [];
+        setUnreadNotificationsCount(list.filter((n: any) => !n.isRead).length);
+      })
+      .catch(() => null);
+  }, []);
+
   return (
-    <div className="flex h-[100dvh] w-full max-w-5xl mx-auto bg-white text-[#1C1917] md:border-x md:border-[#E7E5E4]">
-      {/* LEFT PANE: CONTACTS LIST (full screen on mobile when no thread active, always visible on md+) */}
-      <aside
-        data-testid="tech-contacts-pane"
-        className={`${
-          activeDmKey ? 'hidden md:flex' : 'flex'
-        } flex-col w-full md:w-[340px] shrink-0 md:border-r md:border-[#E7E5E4] bg-white h-full`}
-      >
-        {/* Contacts Header */}
-        <header className="h-14 shrink-0 border-b border-[#E7E5E4] px-3 sm:px-4 flex items-center justify-between gap-2 bg-white">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Link
-              href="/technician"
-              data-testid="tech-messages-back"
-              className="w-9 h-9 rounded-full flex items-center justify-center text-[#1C1917] hover:bg-[#FFF0E6] hover:text-[#C2410C] shrink-0"
-              aria-label={msgT.backToHome}
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </Link>
-            <div className="min-w-0">
-              <h1
-                data-testid="tech-messages-header-title"
-                className="text-base font-extrabold text-[#1C1917] truncate"
-              >
-                {contactT.contactsTitle}
-              </h1>
-              {agencyName && (
-                <p className="text-[11px] font-semibold text-[#44403C] truncate">{agencyName}</p>
-              )}
+    <div className="h-[100dvh] w-full bg-[#FDF2EB] text-[#1F1916] flex flex-col overflow-x-clip">
+      <div className="max-w-3xl w-full mx-auto flex-1 min-h-0 flex flex-col pb-[76px] md:border-x md:border-[#E8D5C8] bg-[#FDF2EB]">
+        {/* GLOBAL TOP HEADER (identical across all 4 main tabs) */}
+        <header className="shrink-0 px-4 py-3 space-y-2.5 bg-white border-b border-[#E8D5C8]">
+          <div className="flex items-center justify-between gap-3 min-w-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-11 h-11 rounded-xl bg-[#D94E1F] text-white flex items-center justify-center shrink-0">
+                <Flame className="w-6 h-6 stroke-[2.25]" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <div className="font-display font-bold text-lg text-[#1F1916] leading-tight">
+                  VigilAMC
+                </div>
+                <p className="text-sm sm:text-base text-[#5C524B] font-medium truncate">
+                  {agencyName || 'Fire Safety Operations'}
+                </p>
+              </div>
             </div>
+
+            <Link
+              href="/technician?tab=SITES"
+              data-testid="tech-header-notifications-btn"
+              className="relative w-12 h-12 rounded-xl bg-[#FDF2EB] border border-[#E8D5C8] text-[#1F1916] hover:border-[#D94E1F] flex items-center justify-center shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F]"
+              title="Notifications"
+              aria-label="Notifications"
+            >
+              <Bell className="w-6 h-6 text-[#D94E1F]" aria-hidden="true" />
+              {unreadNotificationsCount > 0 && (
+                <span className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-[#D94E1F] ring-2 ring-white" />
+              )}
+            </Link>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              data-testid="tech-messages-sound-toggle"
-              onClick={() => {
-                const next = !soundEnabled;
-                setSoundEnabled(next);
-                setMessageSoundEnabled('TECHNICIAN', next);
-              }}
-              className="w-9 h-9 rounded-full border border-[#E7E5E4] bg-white hover:bg-[#FFF0E6] flex items-center justify-center shrink-0"
-              aria-label={soundT.soundToggleTitle}
-              title={soundEnabled ? soundT.soundOn : soundT.soundOff}
-            >
-              {soundEnabled ? (
-                <Volume2 className="w-4 h-4 text-[#C2410C]" />
-              ) : (
-                <VolumeX className="w-4 h-4 text-[#57534E]" />
-              )}
-            </button>
-
-            {!isOnline && (
-              <span
-                data-testid="tech-messages-offline-pill"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FEF3C7] text-[#92400E] text-[11px] font-extrabold shrink-0"
-              >
-                <WifiOff className="w-3.5 h-3.5" />
-                <span>{msgT.queuedStatus}</span>
+          {/* Simplified Status Bar */}
+          <div
+            data-testid="tech-sync-status-pill"
+            className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-[#FDF2EB] border border-[#E8D5C8]"
+          >
+            {isOnline && pendingSyncTotal === 0 ? (
+              <span className="text-[#047857] font-bold text-base flex items-center gap-2 leading-snug">
+                <span className="w-3 h-3 rounded-full bg-[#10B981] shrink-0" aria-hidden="true" />
+                <span>Online • All Saved</span>
+              </span>
+            ) : isOnline ? (
+              <span className="text-[#B45309] font-bold text-base flex items-center gap-2 leading-snug">
+                <span className="w-3 h-3 rounded-full bg-[#D97706] shrink-0" aria-hidden="true" />
+                <span>Online • {pendingSyncTotal} Pending Sync</span>
+              </span>
+            ) : (
+              <span className="text-[#B45309] font-bold text-base flex items-center gap-2 leading-snug">
+                <span className="w-3 h-3 rounded-full bg-[#D97706] shrink-0" aria-hidden="true" />
+                <span>Offline • {pendingSyncTotal} Pending Sync</span>
               </span>
             )}
+
+            <button
+              type="button"
+              disabled={isSyncingNow}
+              onClick={handleManualSync}
+              className="min-h-[48px] px-4 py-2 rounded-xl bg-white hover:bg-[#FCE6D8] text-[#D94E1F] font-bold text-base flex items-center gap-2 border border-[#D94E1F] shrink-0 whitespace-nowrap active:scale-[0.98] transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F]"
+            >
+              <RefreshCw className={`w-4 h-4 ${isSyncingNow ? 'motion-safe:animate-spin' : ''}`} aria-hidden="true" />
+              <span>{isSyncingNow ? 'Syncing...' : 'Sync Now'}</span>
+            </button>
           </div>
         </header>
 
-        {/* Search Input */}
-        <div className="p-3 border-b border-[#E7E5E4] bg-[#FFFDFB] shrink-0">
-          <div className="relative">
-            <Search
-              className="w-4 h-4 text-[#57534E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              data-testid="tech-contacts-search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={contactT.searchContacts}
-              aria-label={contactT.searchContacts}
-              className="w-full h-10 pl-9 pr-3 rounded-xl border border-[#D6D3D1] bg-white text-sm text-[#1C1917] placeholder:text-[#57534E] focus:outline-none focus:border-[#EA580C] focus:ring-2 focus:ring-[#EA580C]/20"
-            />
-          </div>
-        </div>
+        {/* MESSAGES WORKSPACE */}
+        <div className="flex flex-1 min-h-0 w-full">
+          {/* LEFT PANE: OFFICIAL AGENCY OFFICE (and peers ONLY if enabled by agency permissions) */}
+          <aside
+            data-testid="tech-contacts-pane"
+            className={`${
+              activeDmKey ? 'hidden md:flex' : 'flex'
+            } flex-col w-full md:w-[300px] shrink-0 md:border-r md:border-[#E8D5C8] bg-[#FDF2EB] h-full`}
+          >
+            <div className="px-4 pt-5 pb-3 shrink-0">
+              <h1
+                data-testid="tech-messages-header-title"
+                className="text-2xl font-bold text-[#1F1916]"
+              >
+                Messages
+              </h1>
+              <p className="text-base text-[#5C524B] mt-0.5">
+                {peerChatEnabled ? 'Agency office and team' : 'Official agency office chat'}
+              </p>
+            </div>
 
-        {/* Contact List */}
-        <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-[#F4F4F5]">
-          {contactsLoading && contacts.length === 0 ? (
-            <div className="p-4 space-y-3" aria-busy="true">
-              {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="flex items-center gap-3 p-2">
-                  <div className="w-11 h-11 rounded-full bg-[#F4F4F5] animate-pulse shrink-0" />
-                  <div className="flex-1 space-y-2">
-                    <div className="h-3.5 w-32 rounded bg-[#F4F4F5] animate-pulse" />
-                    <div className="h-3 w-48 rounded bg-[#F4F4F5] animate-pulse" />
+            {/* Search Input (ONLY shown if agency enabled peer contacts) */}
+            {peerChatEnabled && contacts.length > 1 && (
+              <div className="px-4 pb-3 shrink-0">
+                <div className="relative">
+                  <Search
+                    className="w-5 h-5 text-[#5C524B] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    data-testid="tech-contacts-search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search chats..."
+                    aria-label="Search chats"
+                    className="w-full min-h-[48px] pl-12 pr-4 rounded-2xl border border-[#E8D5C8] bg-white text-base text-[#1F1916] placeholder:text-[#5C524B] focus-visible:outline-none focus-visible:border-[#D94E1F] focus-visible:ring-2 focus-visible:ring-[#D94E1F]/25"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Thread List */}
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-4 space-y-3">
+              {contactsLoading && contacts.length === 0 ? (
+                <div className="space-y-3" aria-busy="true">
+                  <div className="p-4 rounded-2xl bg-white border border-[#E8D5C8] flex items-center gap-3.5">
+                    <div className="w-12 h-12 rounded-full bg-[#FDF2EB] shrink-0" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-4 w-36 rounded bg-[#FDF2EB]" />
+                      <div className="h-3.5 w-48 rounded bg-[#FDF2EB]" />
+                    </div>
                   </div>
                 </div>
-              ))}
-            </div>
-          ) : contactsError && contacts.length === 0 ? (
-            <div className="p-6 text-center space-y-2.5">
-              <p className="text-sm font-bold text-[#DC2626]">{contactsError}</p>
-              <button
-                type="button"
-                onClick={() => loadContacts(false)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#C2410C] text-white text-xs font-bold"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                {msgT.retry}
-              </button>
-            </div>
-          ) : filteredContacts.length === 0 ? (
-            <div className="p-8 text-center text-sm font-semibold text-[#57534E]">
-              {contactT.noMatchingContacts}
-            </div>
-          ) : (
-            filteredContacts.map((contact) => {
-              const isSelected = activeDmKey === contact.dmKey;
-              const previewText = contact.lastMessage
-                ? contact.lastMessage.body ||
-                  (contact.lastMessage.attachmentKind === 'IMAGE'
-                    ? msgT.photoLabel
-                    : contactT.startChatHint)
-                : contactT.startChatHint;
+              ) : contactsError && contacts.length === 0 ? (
+                <div className="p-6 rounded-2xl bg-white border border-[#E8D5C8] text-center space-y-3">
+                  <p className="text-base font-bold text-[#DC2626]">{contactsError}</p>
+                  <button
+                    type="button"
+                    onClick={() => loadContacts(false)}
+                    className="min-h-[48px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#D94E1F] text-white text-base font-bold"
+                  >
+                    <RefreshCw className="w-4 h-4" aria-hidden="true" />
+                    <span>Retry</span>
+                  </button>
+                </div>
+              ) : filteredContacts.length === 0 ? (
+                <div className="p-6 rounded-2xl bg-white border border-[#E8D5C8] text-center text-base font-semibold text-[#5C524B]">
+                  No chats found
+                </div>
+              ) : (
+                filteredContacts.map((contact) => {
+                  const isSelected = activeDmKey === contact.dmKey;
+                  const previewText = contact.lastMessage
+                    ? contact.lastMessage.body ||
+                      (contact.lastMessage.attachmentKind === 'IMAGE'
+                        ? 'Photo'
+                        : 'Tap to open chat')
+                    : 'Tap to message your agency office';
 
-              return (
-                <button
-                  key={contact.dmKey}
-                  type="button"
-                  data-testid={
-                    contact.kind === 'OFFICE'
-                      ? 'contact-row-office'
-                      : `contact-row-tech-${contact.id}`
-                  }
-                  onClick={() => handleSelectContact(contact)}
-                  className={`w-full px-3.5 py-3 flex items-center gap-3 text-left motion-safe:transition-colors ${
-                    isSelected
-                      ? 'bg-[#FFF0E6] border-l-4 border-[#EA580C]'
-                      : 'bg-white hover:bg-[#FFF8F2] border-l-4 border-transparent'
-                  }`}
-                >
-                  {/* Avatar */}
-                  {contact.kind === 'OFFICE' ? (
-                    <div className="w-11 h-11 rounded-full bg-[#C2410C] text-white flex items-center justify-center shrink-0 shadow-xs">
+                  return (
+                    <button
+                      key={contact.dmKey}
+                      type="button"
+                      data-testid={
+                        contact.kind === 'OFFICE'
+                          ? 'contact-row-office'
+                          : `contact-row-tech-${contact.id}`
+                      }
+                      onClick={() => handleSelectContact(contact)}
+                      className={`w-full p-4 min-h-[84px] rounded-2xl border flex items-center gap-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F] ${
+                        isSelected
+                          ? 'bg-white border-[#D94E1F] ring-2 ring-[#D94E1F]/20'
+                          : 'bg-white border-[#E8D5C8] hover:border-[#D94E1F]'
+                      }`}
+                    >
+                      {contact.kind === 'OFFICE' ? (
+                        <div className="w-12 h-12 rounded-full bg-[#D94E1F] text-white flex items-center justify-center shrink-0">
+                          <Building2 className="w-6 h-6" aria-hidden="true" />
+                        </div>
+                      ) : (
+                        <div className="w-12 h-12 rounded-full bg-[#FDF2EB] border border-[#E8D5C8] text-[#D94E1F] font-bold text-base flex items-center justify-center shrink-0">
+                          {getInitials(contact.name)}
+                        </div>
+                      )}
+
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-lg font-bold text-[#1F1916] truncate">
+                            {contact.name}
+                          </span>
+                          {contact.lastMessage && (
+                            <span className="text-xs font-semibold text-[#5C524B] shrink-0 tabular-nums">
+                              {formatTimeShort(contact.lastMessage.createdAt, currentLang)}
+                            </span>
+                          )}
+                        </div>
+
+                        {contact.pinned && (
+                          <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#FDF2EB] border border-[#E8D5C8] text-[#D94E1F] text-xs font-bold">
+                            Agency Office
+                          </span>
+                        )}
+
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-base font-medium text-[#5C524B] truncate">
+                            {previewText}
+                          </p>
+                          {contact.unreadCount > 0 && (
+                            <span
+                              data-testid={`contact-unread-${contact.id}`}
+                              className="min-w-[24px] h-6 px-2 rounded-full bg-[#D94E1F] text-white text-sm font-bold inline-flex items-center justify-center shrink-0 tabular-nums"
+                            >
+                              {contact.unreadCount}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </aside>
+
+          {/* RIGHT PANE: ACTIVE CHAT THREAD */}
+          <section
+            data-testid="tech-thread-pane"
+            className={`${
+              activeDmKey ? 'flex' : 'hidden md:flex'
+            } flex-col flex-1 min-w-0 bg-[#FDF2EB] h-full`}
+          >
+            {!activeContact ? (
+              <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-3">
+                <ChatEmptyIllustration className="w-16 h-16" />
+                <h2 className="text-xl font-bold text-[#1F1916]">Agency Office Chat</h2>
+                <p className="text-base text-[#5C524B] max-w-xs">
+                  Select your agency office thread to view and send messages.
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Thread Sub-Header */}
+                <div className="shrink-0 border-b border-[#E8D5C8] px-4 py-3 flex items-center gap-3 bg-white">
+                  <button
+                    type="button"
+                    data-testid="tech-thread-back"
+                    onClick={handleBackToContacts}
+                    className="md:hidden w-12 h-12 rounded-xl bg-[#FDF2EB] border border-[#E8D5C8] flex items-center justify-center text-[#1F1916] hover:border-[#D94E1F] shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F]"
+                    aria-label="Back to messages list"
+                  >
+                    <ArrowLeft className="w-5 h-5" aria-hidden="true" />
+                  </button>
+
+                  {activeContact.kind === 'OFFICE' ? (
+                    <div className="w-11 h-11 rounded-full bg-[#D94E1F] text-white flex items-center justify-center shrink-0">
                       <Building2 className="w-5 h-5" aria-hidden="true" />
                     </div>
                   ) : (
-                    <div className="w-11 h-11 rounded-full bg-[#FEE6E0] text-[#9A3412] font-extrabold text-sm flex items-center justify-center shrink-0">
-                      {getInitials(contact.name)}
+                    <div className="w-11 h-11 rounded-full bg-[#FDF2EB] border border-[#E8D5C8] text-[#D94E1F] font-bold text-base flex items-center justify-center shrink-0">
+                      {getInitials(activeContact.name)}
                     </div>
                   )}
 
-                  {/* Details */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="text-sm font-extrabold text-[#1C1917] truncate">
-                          {contact.name}
-                        </span>
-                        {contact.pinned && (
-                          <span className="px-1.5 py-0.5 rounded bg-[#FFF0E6] text-[#9A3412] text-[10px] font-extrabold shrink-0">
-                            {contactT.officeLabel}
-                          </span>
-                        )}
-                      </div>
-                      {contact.lastMessage && (
-                        <span className="text-[11px] font-semibold text-[#57534E] shrink-0">
-                          {formatTimeShort(contact.lastMessage.createdAt, currentLang)}
-                        </span>
+                  <div className="min-w-0">
+                    <h2
+                      data-testid="tech-thread-title"
+                      className="text-lg font-bold text-[#1F1916] truncate"
+                    >
+                      {activeContact.name}
+                    </h2>
+                    <p className="text-sm font-semibold text-[#5C524B] truncate flex items-center gap-1">
+                      {activeContact.kind === 'TECHNICIAN' && (
+                        <Lock className="w-3.5 h-3.5 text-[#5C524B] shrink-0" aria-hidden="true" />
                       )}
-                    </div>
-
-                    <div className="mt-0.5 flex items-center justify-between gap-2">
-                      <p className="text-xs font-medium text-[#44403C] truncate">{previewText}</p>
-                      {contact.unreadCount > 0 && (
-                        <span
-                          data-testid={`contact-unread-${contact.id}`}
-                          className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#C2410C] text-white text-[11px] font-extrabold inline-flex items-center justify-center shrink-0"
-                        >
-                          {contact.unreadCount}
-                        </span>
-                      )}
-                    </div>
+                      <span>
+                        {activeContact.kind === 'OFFICE' ? 'Official Agency Office' : 'Direct Chat'}
+                      </span>
+                    </p>
                   </div>
-                </button>
-              );
-            })
-          )}
-
-          {!contactsLoading &&
-            contacts.length === 1 &&
-            contacts[0]?.kind === 'OFFICE' &&
-            !searchQuery.trim() && (
-              <div className="px-4 py-6 text-center text-xs font-medium text-[#57534E]">
-                {contactT.noOtherTechnicians}
-              </div>
-            )}
-        </div>
-      </aside>
-
-      {/* RIGHT PANE: ACTIVE CHAT THREAD */}
-      <section
-        data-testid="tech-thread-pane"
-        className={`${
-          activeDmKey ? 'flex' : 'hidden md:flex'
-        } flex-col flex-1 min-w-0 bg-white h-full`}
-      >
-        {!activeContact ? (
-          <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-[#FFFDFB] space-y-3">
-            <ChatEmptyIllustration className="w-16 h-16" />
-            <h2 className="text-base font-extrabold text-[#1C1917]">{contactT.contactsTitle}</h2>
-            <p className="text-xs font-medium text-[#44403C] max-w-xs">
-              {contactT.startChatHint}
-            </p>
-          </div>
-        ) : (
-          <>
-            {/* Thread Header (h-14) */}
-            <header className="h-14 shrink-0 border-b border-[#E7E5E4] px-3 sm:px-4 flex items-center justify-between gap-2 bg-white">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <button
-                  type="button"
-                  data-testid="tech-thread-back"
-                  onClick={handleBackToContacts}
-                  className="md:hidden w-9 h-9 rounded-full flex items-center justify-center text-[#1C1917] hover:bg-[#FFF0E6] hover:text-[#C2410C] shrink-0"
-                  aria-label={contactT.backToContacts}
-                >
-                  <ArrowLeft className="w-5 h-5" />
-                </button>
-
-                {activeContact.kind === 'OFFICE' ? (
-                  <div className="w-9 h-9 rounded-full bg-[#C2410C] text-white flex items-center justify-center shrink-0">
-                    <Building2 className="w-4 h-4" aria-hidden="true" />
-                  </div>
-                ) : (
-                  <div className="w-9 h-9 rounded-full bg-[#FEE6E0] text-[#9A3412] font-extrabold text-xs flex items-center justify-center shrink-0">
-                    {getInitials(activeContact.name)}
-                  </div>
-                )}
-
-                <div className="min-w-0">
-                  <h2
-                    data-testid="tech-thread-title"
-                    className="text-sm sm:text-base font-extrabold text-[#1C1917] truncate"
-                  >
-                    {activeContact.name}
-                  </h2>
-                  <p className="text-[11px] font-semibold text-[#44403C] truncate flex items-center gap-1">
-                    {activeContact.kind === 'TECHNICIAN' && (
-                      <Lock className="w-3 h-3 text-[#57534E] shrink-0" aria-hidden="true" />
-                    )}
-                    <span>
-                      {activeContact.kind === 'OFFICE'
-                        ? msgT.agencyOffice
-                        : contactT.privateDmBadge}
-                    </span>
-                  </p>
                 </div>
-              </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = !soundEnabled;
-                    setSoundEnabled(next);
-                    setMessageSoundEnabled('TECHNICIAN', next);
-                  }}
-                  className="md:hidden w-9 h-9 rounded-full border border-[#E7E5E4] bg-white hover:bg-[#FFF0E6] flex items-center justify-center shrink-0"
-                  aria-label={soundT.soundToggleTitle}
-                  title={soundEnabled ? soundT.soundOn : soundT.soundOff}
-                >
-                  {soundEnabled ? (
-                    <Volume2 className="w-4 h-4 text-[#C2410C]" />
-                  ) : (
-                    <VolumeX className="w-4 h-4 text-[#57534E]" />
-                  )}
-                </button>
-
+                {/* Offline Banner */}
                 {!isOnline && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FEF3C7] text-[#92400E] text-[11px] font-extrabold shrink-0">
-                    <WifiOff className="w-3.5 h-3.5" />
-                    <span>{msgT.queuedStatus}</span>
-                  </span>
-                )}
-              </div>
-            </header>
-
-            {/* Offline Banner */}
-            {!isOnline && (
-              <div
-                data-testid="tech-messages-offline-banner"
-                className="shrink-0 px-3.5 py-2 bg-[#FFF8F2] border-b border-[#FED7AA] text-xs font-semibold text-[#9A3412]"
-              >
-                {msgT.offlineBanner}
-              </div>
-            )}
-
-            {/* Thread Scroll Area */}
-            <main className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-4 py-4 space-y-3 bg-[#FFFDFB]">
-              {threadLoading ? (
-                <ChatSkeleton />
-              ) : threadError && combinedMessages.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center p-6 text-center space-y-2.5">
-                  <p className="text-sm font-bold text-[#DC2626]">{threadError}</p>
-                  <button
-                    type="button"
-                    onClick={() => loadThread(activeContact.dmKey, null, false)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#C2410C] text-white text-xs font-bold"
+                  <div
+                    data-testid="tech-messages-offline-banner"
+                    className="shrink-0 px-4 py-2.5 bg-[#FFFBEB] border-b border-[#FDE68A] text-sm font-bold text-[#B45309]"
                   >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    {msgT.retry}
-                  </button>
-                </div>
-              ) : combinedMessages.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center p-6 text-center space-y-2.5">
-                  <ChatEmptyIllustration className="w-16 h-16" />
-                  <h3 className="text-sm font-extrabold text-[#1C1917]">{msgT.emptyThreadTitle}</h3>
-                  <p className="text-xs text-[#44403C] max-w-xs">{msgT.emptyThreadDesc}</p>
-                </div>
-              ) : (
-                <>
-                  {hasMore && nextCursor && (
-                    <div className="flex justify-center pb-2">
+                    You are offline. Text messages will send once you are back online.
+                  </div>
+                )}
+
+                {/* Thread Scroll Area */}
+                <main className="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-3 bg-[#FDF2EB]">
+                  {threadLoading ? (
+                    <ChatSkeleton />
+                  ) : threadError && combinedMessages.length === 0 ? (
+                    <div className="h-full flex flex-col items-center justify-center p-6 text-center space-y-3">
+                      <p className="text-base font-bold text-[#DC2626]">{threadError}</p>
                       <button
                         type="button"
-                        onClick={() => loadThread(activeContact.dmKey, nextCursor, false)}
-                        className="px-3 py-1.5 rounded-full border border-[#D6D3D1] bg-white text-xs font-bold text-[#44403C] hover:border-[#EA580C] hover:text-[#C2410C]"
+                        onClick={() => loadThread(activeContact.dmKey, null, false)}
+                        className="min-h-[48px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#D94E1F] text-white text-base font-bold"
                       >
-                        {msgT.loadOlder}
+                        <RefreshCw className="w-4 h-4" aria-hidden="true" />
+                        <span>Retry</span>
                       </button>
                     </div>
+                  ) : combinedMessages.length === 0 ? (
+                    <div className="h-full flex flex-col items-center justify-center p-6 text-center space-y-3">
+                      <ChatEmptyIllustration className="w-16 h-16" />
+                      <h3 className="text-lg font-bold text-[#1F1916]">No messages yet</h3>
+                      <p className="text-base text-[#5C524B] max-w-xs">
+                        Send a message below to contact your agency office.
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      {hasMore && nextCursor && (
+                        <div className="flex justify-center pb-2">
+                          <button
+                            type="button"
+                            onClick={() => loadThread(activeContact.dmKey, nextCursor, false)}
+                            className="min-h-[48px] px-4 py-2 rounded-full border border-[#E8D5C8] bg-white text-base font-bold text-[#1F1916] hover:border-[#D94E1F] hover:text-[#D94E1F]"
+                          >
+                            Load Older Messages
+                          </button>
+                        </div>
+                      )}
+
+                      {combinedMessages.map((msg, idx) => {
+                        const prev = idx > 0 ? combinedMessages[idx - 1] : null;
+                        const showDateDivider =
+                          !prev || getLocalDayKey(prev.createdAt) !== getLocalDayKey(msg.createdAt);
+
+                        const isOwnMessage = technicianId
+                          ? msg.senderId === technicianId
+                          : msg.senderRole === 'TECHNICIAN';
+
+                        return (
+                          <React.Fragment key={msg.id || msg.clientMsgId}>
+                            {showDateDivider && (
+                              <div className="flex justify-center py-1">
+                                <span className="px-3.5 py-1 rounded-full bg-white border border-[#E8D5C8] text-[#5C524B] text-sm font-bold">
+                                  {formatDateDivider(msg.createdAt, msgT, currentLang)}
+                                </span>
+                              </div>
+                            )}
+                            <ChatBubble
+                              message={msg}
+                              isOwn={isOwnMessage}
+                              lang={currentLang}
+                              t={msgT}
+                              onRetry={handleRetryQueued}
+                              onOpenImage={(url, caption) => setLightbox({ url, caption })}
+                            />
+                          </React.Fragment>
+                        );
+                      })}
+                      <div ref={scrollEndRef} />
+                    </>
                   )}
+                </main>
 
-                  {combinedMessages.map((msg, idx) => {
-                    const prev = idx > 0 ? combinedMessages[idx - 1] : null;
-                    const showDateDivider =
-                      !prev || getLocalDayKey(prev.createdAt) !== getLocalDayKey(msg.createdAt);
-
-                    const isOwnMessage = technicianId
-                      ? msg.senderId === technicianId
-                      : msg.senderRole === 'TECHNICIAN';
-
-                    return (
-                      <React.Fragment key={msg.id || msg.clientMsgId}>
-                        {showDateDivider && (
-                          <div className="flex justify-center py-1">
-                            <span className="px-3 py-0.5 rounded-full bg-[#F4F4F5] text-[#44403C] text-[11px] font-bold">
-                              {formatDateDivider(msg.createdAt, msgT, currentLang)}
-                            </span>
-                          </div>
-                        )}
-                        <ChatBubble
-                          message={msg}
-                          isOwn={isOwnMessage}
-                          lang={currentLang}
-                          t={msgT}
-                          onRetry={handleRetryQueued}
-                          onOpenImage={(url, caption) => setLightbox({ url, caption })}
-                        />
-                      </React.Fragment>
-                    );
-                  })}
-                  <div ref={scrollEndRef} />
-                </>
-              )}
-            </main>
-
-            {/* Offline Photo Hint */}
-            {offlinePhotoNotice && !isOnline && (
-              <div
-                data-testid="offline-photo-hint"
-                role="status"
-                className="shrink-0 px-3.5 py-2 bg-[#FEF3C7] border-t border-[#FDE68A] flex items-center justify-between gap-2 text-xs font-bold text-[#92400E]"
-              >
-                <span>{msgT.offlinePhotoHint}</span>
-                <button
-                  type="button"
-                  onClick={() => setOfflinePhotoNotice(false)}
-                  className="p-1 rounded text-[#92400E]"
-                  aria-label="Dismiss"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
-
-            {/* Pending Photo Preview */}
-            {pendingPhoto && (
-              <div
-                data-testid="tech-photo-preview"
-                className="shrink-0 px-3.5 py-2 bg-[#FFF8F2] border-t border-[#FED7AA] flex items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={pendingPhoto.previewUrl}
-                    alt={msgT.photoLabel}
-                    width={48}
-                    height={48}
-                    className="w-12 h-12 rounded-lg object-cover border border-[#FED7AA] shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-[#1C1917] truncate">
-                      {pendingPhoto.file.name}
-                    </div>
-                    <div className="text-[11px] font-medium text-[#44403C]">
-                      {Math.max(1, Math.round(pendingPhoto.sizeBytes / 1024))} KB
-                    </div>
+                {/* Offline Photo Hint */}
+                {offlinePhotoNotice && !isOnline && (
+                  <div
+                    data-testid="offline-photo-hint"
+                    role="status"
+                    className="shrink-0 px-4 py-2.5 bg-[#FFFBEB] border-t border-[#FDE68A] flex items-center justify-between gap-2 text-sm font-bold text-[#B45309]"
+                  >
+                    <span>Photos can only be sent when you are online.</span>
+                    <button
+                      type="button"
+                      onClick={() => setOfflinePhotoNotice(false)}
+                      className="p-2 rounded-lg text-[#B45309]"
+                      aria-label="Dismiss"
+                    >
+                      <X className="w-4 h-4" aria-hidden="true" />
+                    </button>
                   </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    URL.revokeObjectURL(pendingPhoto.previewUrl);
-                    setPendingPhoto(null);
-                  }}
-                  className="p-1.5 rounded-lg text-[#44403C] hover:bg-[#FEE6E0] hover:text-[#9A3412]"
-                  aria-label={msgT.removePhoto}
+                )}
+
+                {/* Pending Photo Preview */}
+                {pendingPhoto && (
+                  <div
+                    data-testid="tech-photo-preview"
+                    className="shrink-0 px-4 py-2.5 bg-white border-t border-[#E8D5C8] flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={pendingPhoto.previewUrl}
+                        alt="Selected photo"
+                        width={48}
+                        height={48}
+                        className="w-12 h-12 rounded-xl object-cover border border-[#E8D5C8] shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-[#1F1916] truncate">
+                          {pendingPhoto.file.name}
+                        </div>
+                        <div className="text-xs font-medium text-[#5C524B]">
+                          {Math.max(1, Math.round(pendingPhoto.sizeBytes / 1024))} KB
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        URL.revokeObjectURL(pendingPhoto.previewUrl);
+                        setPendingPhoto(null);
+                      }}
+                      className="w-12 h-12 rounded-xl text-[#5C524B] hover:bg-[#FDF2EB] hover:text-[#D94E1F] flex items-center justify-center"
+                      aria-label="Remove photo"
+                    >
+                      <X className="w-5 h-5" aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+
+                {/* Composer (generous 48px+ touch targets) */}
+                <form
+                  onSubmit={handleSend}
+                  className="min-h-[72px] shrink-0 border-t border-[#E8D5C8] px-3 py-2 flex items-center gap-2 bg-white"
                 >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleSelectPhoto}
+                    className="hidden"
+                    data-testid="tech-photo-input"
+                  />
+
+                  <button
+                    type="button"
+                    data-testid="tech-attach-btn"
+                    onClick={() => {
+                      if (!isOnline) {
+                        setOfflinePhotoNotice(true);
+                        return;
+                      }
+                      fileInputRef.current?.click();
+                    }}
+                    className="w-12 h-12 rounded-xl flex items-center justify-center text-[#5C524B] hover:bg-[#FDF2EB] hover:text-[#D94E1F] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F]"
+                    aria-label="Attach photo"
+                    title="Attach photo"
+                  >
+                    <PaperclipIcon className="w-5 h-5" />
+                  </button>
+
+                  <input
+                    type="text"
+                    data-testid="tech-composer-input"
+                    value={composerText}
+                    onChange={(e) => setComposerText(e.target.value)}
+                    maxLength={2000}
+                    placeholder={pendingPhoto ? 'Add a caption...' : 'Type a message...'}
+                    aria-label={pendingPhoto ? 'Add a caption' : 'Type a message'}
+                    className="flex-1 min-h-[48px] px-4 rounded-2xl border border-[#E8D5C8] bg-[#FDF2EB] text-base text-[#1F1916] placeholder:text-[#5C524B] focus-visible:outline-none focus-visible:border-[#D94E1F] focus-visible:ring-2 focus-visible:ring-[#D94E1F]/25"
+                  />
+
+                  <button
+                    type="submit"
+                    data-testid="tech-send-btn"
+                    disabled={sending || (!composerText.trim() && !pendingPhoto)}
+                    className="w-12 h-12 rounded-xl bg-[#D94E1F] hover:bg-[#B83E14] disabled:opacity-45 text-white flex items-center justify-center transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F] focus-visible:ring-offset-2"
+                    aria-label="Send message"
+                    title="Send message"
+                  >
+                    <PaperPlaneIcon className="w-5 h-5" />
+                  </button>
+                </form>
+              </>
             )}
+          </section>
+        </div>
+      </div>
 
-            {/* Fixed-height Composer (h-[68px] -> CLS = 0) */}
-            <form
-              onSubmit={handleSend}
-              className="h-[68px] shrink-0 border-t border-[#E7E5E4] px-3 flex items-center gap-2 bg-white"
-            >
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleSelectPhoto}
-                className="hidden"
-                data-testid="tech-photo-input"
-              />
-
-              <button
-                type="button"
-                data-testid="tech-attach-btn"
-                onClick={() => {
-                  if (!isOnline) {
-                    setOfflinePhotoNotice(true);
-                    return;
-                  }
-                  fileInputRef.current?.click();
-                }}
-                className="w-10 h-10 rounded-full flex items-center justify-center text-[#44403C] hover:bg-[#FFF0E6] hover:text-[#C2410C] motion-safe:transition-colors shrink-0"
-                aria-label={msgT.attachPhoto}
-                title={msgT.attachPhoto}
-              >
-                <PaperclipIcon className="w-5 h-5" />
-              </button>
-
-              <input
-                type="text"
-                data-testid="tech-composer-input"
-                value={composerText}
-                onChange={(e) => setComposerText(e.target.value)}
-                maxLength={2000}
-                placeholder={pendingPhoto ? msgT.addCaption : msgT.typeMessage}
-                aria-label={pendingPhoto ? msgT.addCaption : msgT.typeMessage}
-                className="flex-1 h-11 px-4 rounded-full border border-[#D6D3D1] bg-[#FFFDFB] text-sm text-[#1C1917] placeholder:text-[#57534E] focus:outline-none focus:border-[#EA580C] focus:ring-2 focus:ring-[#EA580C]/20"
-              />
-
-              <button
-                type="submit"
-                data-testid="tech-send-btn"
-                disabled={sending || (!composerText.trim() && !pendingPhoto)}
-                className="w-10 h-10 rounded-full bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-45 text-white flex items-center justify-center motion-safe:transition-colors shrink-0 focus:outline-none focus:ring-2 focus:ring-[#EA580C] focus:ring-offset-2"
-                aria-label={msgT.send}
-                title={msgT.send}
-              >
-                <PaperPlaneIcon className="w-4 h-4" />
-              </button>
-            </form>
-          </>
-        )}
-      </section>
+      {/* Persistent 4-Tab Bottom Navigation Bar (Messages active) */}
+      <TechnicianBottomNav
+        activeTab="MESSAGES"
+        unreadMessagesCount={totalUnreadMessages}
+        pendingSyncCount={pendingSyncTotal}
+      />
 
       {/* Photo Lightbox */}
       {lightbox && (
         <div
-          className="fixed inset-0 z-50 bg-[#1C1917]/80 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#1F1916]/80 flex items-center justify-center p-4"
           onClick={() => setLightbox(null)}
         >
           <div
-            className="relative max-w-lg w-full bg-white rounded-2xl overflow-hidden shadow-2xl"
+            className="relative max-w-lg w-full bg-white rounded-2xl overflow-hidden shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setLightbox(null)}
-              className="absolute top-3 right-3 w-9 h-9 rounded-full bg-white text-[#1C1917] flex items-center justify-center shadow"
+              className="absolute top-3 right-3 w-12 h-12 rounded-full bg-white text-[#1F1916] flex items-center justify-center shadow"
               aria-label="Close"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={lightbox.url}
-              alt={lightbox.caption || msgT.photoLabel}
-              className="w-full max-h-[75vh] object-contain bg-[#F4F4F5]"
+              alt={lightbox.caption || 'Photo'}
+              className="w-full max-h-[75vh] object-contain bg-[#FDF2EB]"
             />
             {lightbox.caption && (
-              <p className="p-4 text-sm text-[#1C1917]">{lightbox.caption}</p>
+              <p className="p-4 text-base text-[#1F1916]">{lightbox.caption}</p>
             )}
           </div>
         </div>

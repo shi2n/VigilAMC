@@ -52,6 +52,15 @@ export function buildTechDmKey(techIdA: string, techIdB: string): string {
   return `dm__${first}__${second}`;
 }
 
+/**
+ * Agency Owner permission gate for technician-to-technician direct chat.
+ * Defaults strictly to false so technicians ONLY see the official Agency Office
+ * thread unless explicitly enabled by agency permissions.
+ */
+export function isTechnicianPeerChatAllowed(org?: Record<string, any> | null): boolean {
+  return Boolean(org && (org as any).allowTechnicianPeerChat === true);
+}
+
 export type ParsedDmKey =
   | { kind: 'OFFICE'; technicianId: string }
   | { kind: 'DM'; techIds: [string, string] };
