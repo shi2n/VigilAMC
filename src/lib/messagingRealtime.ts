@@ -41,6 +41,28 @@ interface BaseSubscribeOptions {
   pollIntervalMs?: number;
 }
 
+interface ChannelListener {
+  onInsert?: (row: RealtimeMessageRow) => void;
+  onUpdate?: (row: RealtimeMessageRow, oldRow?: Partial<RealtimeMessageRow>) => void;
+  onPollFallback: () => void | Promise<void>;
+  onStatusChange?: (status: RealtimeChannelStatus, pollingActive: boolean) => void;
+}
+
+interface ManagedChannelEntry {
+  supabase: SupabaseClient;
+  channel: RealtimeChannel;
+  listeners: Set<ChannelListener>;
+  pollTimer: ReturnType<typeof setInterval> | null;
+  pollIntervalMs: number;
+  lastStatus: RealtimeChannelStatus | null;
+  disposed: boolean;
+}
+
+// Ref-counted channel registry keyed by channelName so multiple components
+// (e.g. /dashboard sidebar badge + embedded AgencyMessagesPanel) can safely share
+// the exact same Supabase Realtime channel without calling .on() after .subscribe().
+const activeChannels = new Map<string, ManagedChannelEntry>();
+
 function attachManagedChannel(params: {
   supabase: SupabaseClient;
   channelName: string;
@@ -51,110 +73,217 @@ function attachManagedChannel(params: {
   onStatusChange?: (status: RealtimeChannelStatus, pollingActive: boolean) => void;
   pollIntervalMs: number;
 }): MessagingSubscriptionHandle {
-  let pollTimer: ReturnType<typeof setInterval> | null = null;
-  let disposed = false;
-
-  const startPolling = () => {
-    if (disposed || pollTimer) return;
-    // Trigger an immediate catch-up poll when degraded, then every pollIntervalMs (15s)
-    Promise.resolve(params.onPollFallback()).catch(() => null);
-    pollTimer = setInterval(() => {
-      if (!disposed) {
-        Promise.resolve(params.onPollFallback()).catch(() => null);
-      }
-    }, params.pollIntervalMs);
+  const listener: ChannelListener = {
+    onInsert: params.onInsert,
+    onUpdate: params.onUpdate,
+    onPollFallback: params.onPollFallback,
+    onStatusChange: params.onStatusChange,
   };
 
-  const stopPolling = () => {
-    if (pollTimer) {
-      clearInterval(pollTimer);
-      pollTimer = null;
+  let entry = activeChannels.get(params.channelName);
+
+  // If an existing live entry exists for this channelName, multiplex onto it cleanly
+  if (entry && !entry.disposed) {
+    entry.listeners.add(listener);
+    if (entry.lastStatus) {
+      listener.onStatusChange?.(entry.lastStatus, entry.pollTimer !== null);
+    }
+    const existingEntry = entry;
+    return {
+      channel: existingEntry.channel,
+      isPollingFallbackActive: () => existingEntry.pollTimer !== null,
+      unsubscribe: async () => {
+        existingEntry.listeners.delete(listener);
+        if (existingEntry.listeners.size === 0 && !existingEntry.disposed) {
+          existingEntry.disposed = true;
+          if (existingEntry.pollTimer) {
+            clearInterval(existingEntry.pollTimer);
+            existingEntry.pollTimer = null;
+          }
+          activeChannels.delete(params.channelName);
+          await existingEntry.supabase.removeChannel(existingEntry.channel).catch(() => null);
+        }
+      },
+    };
+  }
+
+  // Defensive cleanup: if Supabase client already holds a stale/subscribed channel with
+  // the same topic (e.g. React StrictMode remount), remove it before creating a fresh one.
+  const existingOnClient = params.supabase
+    .getChannels?.()
+    .find((ch: any) => ch?.topic === `realtime:${params.channelName}`);
+  if (existingOnClient) {
+    try {
+      void params.supabase.removeChannel(existingOnClient);
+    } catch {
+      // Ignore cleanup errors
+    }
+  }
+
+  const listeners = new Set<ChannelListener>([listener]);
+  const channel = params.supabase.channel(params.channelName);
+
+  entry = {
+    supabase: params.supabase,
+    channel,
+    listeners,
+    pollTimer: null,
+    pollIntervalMs: params.pollIntervalMs,
+    lastStatus: null,
+    disposed: false,
+  };
+  activeChannels.set(params.channelName, entry);
+
+  const currentEntry = entry;
+
+  const runPollFallback = () => {
+    if (currentEntry.disposed) return;
+    for (const l of Array.from(currentEntry.listeners)) {
+      Promise.resolve(l.onPollFallback()).catch(() => null);
     }
   };
 
-  const channel = params.supabase
-    .channel(params.channelName)
-    .on(
-      'postgres_changes',
-      {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'messages',
-        filter: params.filter,
-      },
-      (payload: any) => {
-        if (payload?.new && params.onInsert) {
-          params.onInsert(payload.new as RealtimeMessageRow);
+  const startPolling = () => {
+    if (currentEntry.disposed || currentEntry.pollTimer) return;
+    runPollFallback();
+    currentEntry.pollTimer = setInterval(() => {
+      runPollFallback();
+    }, currentEntry.pollIntervalMs);
+  };
+
+  const stopPolling = () => {
+    if (currentEntry.pollTimer) {
+      clearInterval(currentEntry.pollTimer);
+      currentEntry.pollTimer = null;
+    }
+  };
+
+  const dispatchInsert = (row: RealtimeMessageRow) => {
+    if (currentEntry.disposed) return;
+    for (const l of Array.from(currentEntry.listeners)) {
+      try {
+        l.onInsert?.(row);
+      } catch {
+        // Isolate listener errors
+      }
+    }
+  };
+
+  const dispatchUpdate = (row: RealtimeMessageRow, oldRow?: Partial<RealtimeMessageRow>) => {
+    if (currentEntry.disposed) return;
+    for (const l of Array.from(currentEntry.listeners)) {
+      try {
+        l.onUpdate?.(row, oldRow);
+      } catch {
+        // Isolate listener errors
+      }
+    }
+  };
+
+  try {
+    channel
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'messages',
+          filter: params.filter,
+        },
+        (payload: any) => {
+          if (payload?.new) {
+            dispatchInsert(payload.new as RealtimeMessageRow);
+          }
         }
-      }
-    )
-    .on(
-      'postgres_changes',
-      {
-        event: 'UPDATE',
-        schema: 'public',
-        table: 'messages',
-        filter: params.filter,
-      },
-      (payload: any) => {
-        if (payload?.new && params.onUpdate) {
-          params.onUpdate(
-            payload.new as RealtimeMessageRow,
-            payload.old as Partial<RealtimeMessageRow> | undefined
-          );
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'messages',
+          filter: params.filter,
+        },
+        (payload: any) => {
+          if (payload?.new) {
+            dispatchUpdate(
+              payload.new as RealtimeMessageRow,
+              payload.old as Partial<RealtimeMessageRow> | undefined
+            );
+          }
         }
-      }
-    )
-    .on('broadcast', { event: 'message_insert' }, (msg: any) => {
-      const row = msg?.payload as RealtimeMessageRow | undefined;
-      if (row && params.onInsert) {
-        params.onInsert(row);
-      }
-    })
-    .on('broadcast', { event: 'message_read' }, (msg: any) => {
-      const info = msg?.payload as
-        | { technician_id?: string; organization_id?: string; read_at?: string; sender_role?: 'AGENCY' | 'TECHNICIAN'; ids?: string[] }
-        | undefined;
-      if (!info || !params.onUpdate) return;
-      const ids = Array.isArray(info.ids) ? info.ids : [];
-      for (const id of ids) {
-        params.onUpdate({
-          id,
-          client_msg_id: '',
-          organization_id: info.organization_id || '',
-          technician_id: info.technician_id || '',
-          sender_role: info.sender_role || 'AGENCY',
-          sender_id: '',
-          body: null,
-          attachment_url: null,
-          attachment_kind: null,
-          read_at: info.read_at || new Date().toISOString(),
-          created_at: info.read_at || new Date().toISOString(),
-        });
-      }
-    })
-    .subscribe((status) => {
-      if (disposed) return;
-      const typedStatus = status as RealtimeChannelStatus;
-      if (typedStatus === 'SUBSCRIBED') {
-        stopPolling();
-      } else if (
-        typedStatus === 'CHANNEL_ERROR' ||
-        typedStatus === 'TIMED_OUT' ||
-        typedStatus === 'CLOSED'
-      ) {
-        startPolling();
-      }
-      params.onStatusChange?.(typedStatus, pollTimer !== null);
-    });
+      )
+      .on('broadcast', { event: 'message_insert' }, (msg: any) => {
+        const row = msg?.payload as RealtimeMessageRow | undefined;
+        if (row) {
+          dispatchInsert(row);
+        }
+      })
+      .on('broadcast', { event: 'message_read' }, (msg: any) => {
+        const info = msg?.payload as
+          | {
+              technician_id?: string;
+              organization_id?: string;
+              read_at?: string;
+              sender_role?: 'AGENCY' | 'TECHNICIAN';
+              ids?: string[];
+            }
+          | undefined;
+        if (!info) return;
+        const ids = Array.isArray(info.ids) ? info.ids : [];
+        for (const id of ids) {
+          dispatchUpdate({
+            id,
+            client_msg_id: '',
+            organization_id: info.organization_id || '',
+            technician_id: info.technician_id || '',
+            sender_role: info.sender_role || 'AGENCY',
+            sender_id: '',
+            body: null,
+            attachment_url: null,
+            attachment_kind: null,
+            read_at: info.read_at || new Date().toISOString(),
+            created_at: info.read_at || new Date().toISOString(),
+          });
+        }
+      })
+      .subscribe((status) => {
+        if (currentEntry.disposed) return;
+        const typedStatus = status as RealtimeChannelStatus;
+        currentEntry.lastStatus = typedStatus;
+        if (typedStatus === 'SUBSCRIBED') {
+          stopPolling();
+        } else if (
+          typedStatus === 'CHANNEL_ERROR' ||
+          typedStatus === 'TIMED_OUT' ||
+          typedStatus === 'CLOSED'
+        ) {
+          startPolling();
+        }
+        for (const l of Array.from(currentEntry.listeners)) {
+          try {
+            l.onStatusChange?.(typedStatus, currentEntry.pollTimer !== null);
+          } catch {
+            // Isolate listener errors
+          }
+        }
+      });
+  } catch (err) {
+    console.warn('[messagingRealtime] Channel subscribe failed, falling back to polling:', err);
+    startPolling();
+  }
 
   return {
     channel,
-    isPollingFallbackActive: () => pollTimer !== null,
+    isPollingFallbackActive: () => currentEntry.pollTimer !== null,
     unsubscribe: async () => {
-      disposed = true;
-      stopPolling();
-      await params.supabase.removeChannel(channel);
+      currentEntry.listeners.delete(listener);
+      if (currentEntry.listeners.size === 0 && !currentEntry.disposed) {
+        currentEntry.disposed = true;
+        stopPolling();
+        activeChannels.delete(params.channelName);
+        await params.supabase.removeChannel(channel).catch(() => null);
+      }
     },
   };
 }

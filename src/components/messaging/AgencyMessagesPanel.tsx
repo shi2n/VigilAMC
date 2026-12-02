@@ -582,7 +582,7 @@ export function AgencyMessagesPanel({
       onInsert: async (row) => {
         const isCurrentThread = selectedTechRef.current === row.technician_id;
 
-        if (row.sender_role === 'TECHNICIAN') {
+        if (row.sender_role === 'TECHNICIAN' && !embedded) {
           const preview = (row.body || msgTRef.current.photoLabel).slice(0, 80);
           onMessageReceived({
             surface: 'DASHBOARD',
@@ -659,7 +659,7 @@ export function AgencyMessagesPanel({
     return () => {
       handle.unsubscribe().catch(() => null);
     };
-  }, [orgId, supabase, loadThreads, loadMessages, markThreadRead]);
+  }, [orgId, supabase, loadThreads, loadMessages, markThreadRead, embedded]);
 
   const handleSelectPhotoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
