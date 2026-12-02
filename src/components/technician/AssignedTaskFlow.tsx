@@ -107,28 +107,26 @@ export function AssignedTaskDetailView({
 }: AssignedTaskDetailViewProps) {
   const taskT = useMemo(() => getTaskActionDictionary(currentLang), [currentLang]);
 
-  // Dual enforcement (server-filtered task.taskEquipments + live client-side dueChip filter & sort)
-  // Guard 1: linked equipment always shown with its real status
-  // Guard 2: zero overdue + no linked -> empty array (honest empty state)
-  // Sort: most overdue first (most negative diff first)
+  // STRICT ASSET ISOLATION: Only display equipment explicitly linked to THIS assigned task.
+  // NEVER fall back to showing all assets of the building.
   const displayEquipments = useMemo(() => {
     const sourceList: TaskEquipmentItem[] = Array.isArray(task?.taskEquipments)
       ? task.taskEquipments
-      : fallbackBuildingEquipments;
+      : [];
 
     const filtered: Array<TaskEquipmentItem & { _chip: ReturnType<typeof dueChip> }> = [];
     const seen = new Set<string>();
 
     for (const eq of sourceList) {
       if (!eq?.id || seen.has(eq.id)) continue;
-      const chip = dueChip(eq.nextDueDate);
       const isLinked = Boolean(eq.isLinkedToTask || (task?.equipmentId && eq.id === task.equipmentId));
-      if (chip.state !== 'EXPIRED' && !isLinked) continue;
+      if (!isLinked) continue;
+      const chip = dueChip(eq.nextDueDate);
       seen.add(eq.id);
-      filtered.push({ ...eq, isLinkedToTask: isLinked, _chip: chip });
+      filtered.push({ ...eq, isLinkedToTask: true, _chip: chip });
     }
 
-    // Fallback: ensure task.equipment is never hidden even if missing from cached list
+    // Fallback: ensure task.equipment is never hidden if linked directly on the work order
     if (task?.equipment?.id && !seen.has(task.equipment.id)) {
       const chip = dueChip(task.equipment.nextDueDate);
       filtered.push({
@@ -138,15 +136,8 @@ export function AssignedTaskDetailView({
       });
     }
 
-    filtered.sort((a, b) => {
-      const dA = typeof a._chip.diff === 'number' ? a._chip.diff : Number.MAX_SAFE_INTEGER;
-      const dB = typeof b._chip.diff === 'number' ? b._chip.diff : Number.MAX_SAFE_INTEGER;
-      if (dA !== dB) return dA - dB;
-      return String(a.qrCode || a.id).localeCompare(String(b.qrCode || b.id));
-    });
-
     return filtered;
-  }, [task, fallbackBuildingEquipments]);
+  }, [task]);
 
   const overdueCount = useMemo(
     () => displayEquipments.filter((eq) => eq._chip.state === 'EXPIRED').length,

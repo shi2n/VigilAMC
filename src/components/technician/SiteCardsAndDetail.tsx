@@ -44,6 +44,7 @@ export interface SiteGroup {
   longitude?: number | null;
   clientName?: string;
   clientPhone?: string;
+  isBuildingAssigned: boolean;
   totalAssets: number;
   checkedCount: number;
   equipments: any[];
@@ -77,6 +78,7 @@ export function buildSiteGroups(
       longitude: b.longitude ?? null,
       clientName: b.clientName || b.client?.name || '',
       clientPhone: b.clientPhone || b.client?.phone || '',
+      isBuildingAssigned: true,
       totalAssets: Number(b.totalAssets ?? b.equipments?.length ?? 0),
       checkedCount: Number(b.checkedCount ?? 0),
       equipments: Array.isArray(b.equipments) ? b.equipments : [],
@@ -92,13 +94,18 @@ export function buildSiteGroups(
   }
 
   for (const task of taskList || []) {
+    // Completed/cancelled tasks belong in History, NEVER creating active site cards
+    if (task.status === 'COMPLETED' || task.status === 'CANCELLED') continue;
+
     const bId = task.buildingId || task.building?.id;
     if (!bId) continue;
 
     if (!map.has(bId)) {
+      // Directly assigned WorkOrder on a building NOT assigned in TechnicianBuildingAssignment:
+      // NEVER expose the building's full equipment list or asset totals.
       map.set(bId, {
         id: bId,
-        name: task.building?.name || task.buildingName || 'Assigned Facility',
+        name: task.building?.name || task.buildingName || 'Assigned Task Site',
         address: task.building?.address || '',
         city: task.building?.city || '',
         state: task.building?.state || '',
@@ -106,9 +113,10 @@ export function buildSiteGroups(
         longitude: task.building?.longitude ?? null,
         clientName: task.contactName || '',
         clientPhone: task.contactPhone || '',
-        totalAssets: Number(task.buildingTotalEquipments ?? 0),
+        isBuildingAssigned: false,
+        totalAssets: 0,
         checkedCount: 0,
-        equipments: Array.isArray(task.taskEquipments) ? task.taskEquipments : [],
+        equipments: [],
         tasks: [],
         activeTasks: [],
         overdueCount: 0,
@@ -118,14 +126,14 @@ export function buildSiteGroups(
         hasNewSessionTask: false,
         buildingRef: {
           id: bId,
-          name: task.building?.name || task.buildingName || 'Assigned Facility',
+          name: task.building?.name || task.buildingName || 'Assigned Task Site',
           address: task.building?.address || '',
           city: task.building?.city || '',
           state: task.building?.state || '',
           latitude: task.building?.latitude ?? null,
           longitude: task.building?.longitude ?? null,
           clientPhone: task.contactPhone || '',
-          equipments: Array.isArray(task.taskEquipments) ? task.taskEquipments : [],
+          equipments: [],
         },
       });
     }
@@ -587,7 +595,7 @@ export function MySitesHomeView({
                     )}
                   </div>
 
-                  {/* Next Due Date + Progress Bar */}
+                  {/* Next Due Date + Progress Bar (Only show unit count/progress for explicitly assigned buildings) */}
                   <div className="space-y-2 pt-2 border-t border-stone-100">
                     <div className="flex items-center justify-between text-xs text-[#44403C] gap-2">
                       <span className="inline-flex items-center gap-1.5 font-semibold tabular-nums">
@@ -596,12 +604,18 @@ export function MySitesHomeView({
                           Next Due: {safeFormatDueDate(site.earliestDueDate, 'Not scheduled')}
                         </span>
                       </span>
-                      <span className="font-bold text-[#9A3412] tabular-nums shrink-0">
-                        {site.totalAssets} Units
-                      </span>
+                      {site.isBuildingAssigned ? (
+                        <span className="font-bold text-[#9A3412] tabular-nums shrink-0">
+                          {site.totalAssets} Units
+                        </span>
+                      ) : (
+                        <span className="font-bold text-[#9A3412] tabular-nums shrink-0">
+                          Assigned Tasks Only
+                        </span>
+                      )}
                     </div>
 
-                    {site.totalAssets > 0 && (
+                    {site.isBuildingAssigned && site.totalAssets > 0 && (
                       <div className="space-y-1">
                         <div className="flex justify-between text-xs text-[#57534E] font-semibold tabular-nums">
                           <span>
@@ -783,73 +797,81 @@ export function UnifiedSiteDetailView({
               </p>
             )}
           </div>
-          <span className="px-3 py-1 rounded-full bg-[#FFF0E6] border border-[#FED7AA] text-xs font-extrabold text-[#9A3412] shrink-0">
-            {site.checkedCount} / {site.totalAssets} Checked
-          </span>
+          {site.isBuildingAssigned ? (
+            <span className="px-3 py-1 rounded-full bg-[#FFF0E6] border border-[#FED7AA] text-xs font-extrabold text-[#9A3412] shrink-0">
+              {site.checkedCount} / {site.totalAssets} Checked
+            </span>
+          ) : (
+            <span className="px-3 py-1 rounded-full bg-[#FFF0E6] border border-[#FED7AA] text-xs font-extrabold text-[#9A3412] shrink-0">
+              {site.activeTasks.length} Assigned {site.activeTasks.length === 1 ? 'Task' : 'Tasks'}
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Unified 2-Tab Switcher: Equipment Service | Site Checklist */}
-      <div
-        role="tablist"
-        aria-label="Site workflow sections"
-        className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-white border border-[#FED7AA] shadow-xs"
-      >
-        <button
-          type="button"
-          role="tab"
-          data-testid="site-tab-service"
-          aria-selected={detailTab === 'SERVICE'}
-          onClick={() => onChangeDetailTab('SERVICE')}
-          className={`min-h-[46px] px-3 py-2.5 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition-colors ${
-            detailTab === 'SERVICE'
-              ? 'bg-[#C2410C] text-white shadow-xs'
-              : 'text-[#44403C] hover:bg-[#FFF8F2]'
-          }`}
+      {/* Unified 2-Tab Switcher: Show Site Checklist ONLY if the agency owner assigned this building */}
+      {site.isBuildingAssigned ? (
+        <div
+          role="tablist"
+          aria-label="Site workflow sections"
+          className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-white border border-[#FED7AA] shadow-xs"
         >
-          <Wrench className="w-4 h-4 shrink-0" />
-          <span>Equipment Service</span>
-          <span
-            className={`px-2 py-0.5 rounded-full text-xs font-extrabold tabular-nums ${
+          <button
+            type="button"
+            role="tab"
+            data-testid="site-tab-service"
+            aria-selected={detailTab === 'SERVICE'}
+            onClick={() => onChangeDetailTab('SERVICE')}
+            className={`min-h-[46px] px-3 py-2.5 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition-colors ${
               detailTab === 'SERVICE'
-                ? 'bg-white/20 text-white'
-                : site.overdueCount > 0
-                ? 'bg-red-100 text-[#DC2626]'
-                : 'bg-[#FFF0E6] text-[#9A3412]'
+                ? 'bg-[#C2410C] text-white shadow-xs'
+                : 'text-[#44403C] hover:bg-[#FFF8F2]'
             }`}
           >
-            {site.activeTasks.length}
-          </span>
-        </button>
+            <Wrench className="w-4 h-4 shrink-0" />
+            <span>Equipment Service</span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-xs font-extrabold tabular-nums ${
+                detailTab === 'SERVICE'
+                  ? 'bg-white/20 text-white'
+                  : site.overdueCount > 0
+                  ? 'bg-red-100 text-[#DC2626]'
+                  : 'bg-[#FFF0E6] text-[#9A3412]'
+              }`}
+            >
+              {site.activeTasks.length}
+            </span>
+          </button>
 
-        <button
-          type="button"
-          role="tab"
-          data-testid="site-tab-checklist"
-          aria-selected={detailTab === 'CHECKLIST'}
-          onClick={() => onChangeDetailTab('CHECKLIST')}
-          className={`min-h-[46px] px-3 py-2.5 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition-colors ${
-            detailTab === 'CHECKLIST'
-              ? 'bg-[#C2410C] text-white shadow-xs'
-              : 'text-[#44403C] hover:bg-[#FFF8F2]'
-          }`}
-        >
-          <FileCheck2 className="w-4 h-4 shrink-0" />
-          <span>Site Checklist</span>
-          <span
-            className={`px-2 py-0.5 rounded-full text-xs font-extrabold tabular-nums ${
+          <button
+            type="button"
+            role="tab"
+            data-testid="site-tab-checklist"
+            aria-selected={detailTab === 'CHECKLIST'}
+            onClick={() => onChangeDetailTab('CHECKLIST')}
+            className={`min-h-[46px] px-3 py-2.5 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition-colors ${
               detailTab === 'CHECKLIST'
-                ? 'bg-white/20 text-white'
-                : 'bg-stone-100 text-[#44403C]'
+                ? 'bg-[#C2410C] text-white shadow-xs'
+                : 'text-[#44403C] hover:bg-[#FFF8F2]'
             }`}
           >
-            {site.equipments.length}
-          </span>
-        </button>
-      </div>
+            <FileCheck2 className="w-4 h-4 shrink-0" />
+            <span>Site Checklist</span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-xs font-extrabold tabular-nums ${
+                detailTab === 'CHECKLIST'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-stone-100 text-[#44403C]'
+              }`}
+            >
+              {site.equipments.length}
+            </span>
+          </button>
+        </div>
+      ) : null}
 
-      {/* TAB A: EQUIPMENT SERVICE (Due tasks & work orders for this building) */}
-      {detailTab === 'SERVICE' && (
+      {/* TAB A: EQUIPMENT SERVICE (Always shown when building is task-only, or when SERVICE tab is active) */}
+      {(detailTab === 'SERVICE' || !site.isBuildingAssigned) && (
         <div data-testid="site-service-panel" className="space-y-3.5">
           {site.tasks.length > 0 && (
             <div className="flex items-center gap-2 overflow-x-auto pb-0.5 scrollbar-none">
@@ -883,15 +905,19 @@ export function UnifiedSiteDetailView({
                 No pending service tasks for this site
               </h3>
               <p className="text-sm text-[#44403C]">
-                Switch to the Site Checklist tab to inspect individual fire assets by floor or zone.
+                {site.isBuildingAssigned
+                  ? 'Switch to the Site Checklist tab to inspect fire assets at this assigned building.'
+                  : 'All tasks assigned to you for this building are complete.'}
               </p>
-              <button
-                type="button"
-                onClick={() => onChangeDetailTab('CHECKLIST')}
-                className="px-4 py-2.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-bold text-sm min-h-[44px]"
-              >
-                Open Site Checklist
-              </button>
+              {site.isBuildingAssigned && (
+                <button
+                  type="button"
+                  onClick={() => onChangeDetailTab('CHECKLIST')}
+                  className="px-4 py-2.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-bold text-sm min-h-[44px]"
+                >
+                  Open Site Checklist
+                </button>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -1049,8 +1075,8 @@ export function UnifiedSiteDetailView({
         </div>
       )}
 
-      {/* TAB B: SITE CHECKLIST (Floor/Zone checklist for this building) */}
-      {detailTab === 'CHECKLIST' && (
+      {/* TAB B: SITE CHECKLIST (ONLY for buildings explicitly assigned by the agency owner) */}
+      {site.isBuildingAssigned && detailTab === 'CHECKLIST' && (
         <div data-testid="site-checklist-panel" className="space-y-4">
           {/* Floor / Zone Filter Pills */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">

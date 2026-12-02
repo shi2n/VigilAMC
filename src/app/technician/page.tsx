@@ -745,10 +745,10 @@ export default function TechnicianPWA() {
   const loadDashboardData = useCallback(async () => {
     setDataLoading(true);
 
-    // Read LOCAL state first in parallel (instant response in basements, offline & reopen)
+    // Read LOCAL state first in parallel (v2 cache keys discard pre-isolation stale caches)
     const [cachedTasks, cachedDashboard, cachedHistory, cachedProfile] = await Promise.all([
-      getLocalCache<any[]>('technician_tasks'),
-      getLocalCache<any>('technician_dashboard'),
+      getLocalCache<any[]>('technician_tasks_v2'),
+      getLocalCache<any>('technician_dashboard_v2'),
       getLocalCache<any[]>('technician_history'),
       getLocalCache<any>('technician_profile'),
     ]);
@@ -834,7 +834,7 @@ export default function TechnicianPWA() {
         setDashboardData(dashJson);
         setUserProfile(dashJson.profile);
         setIsAdminTester(dashJson.profile?.role === 'ORG_ADMIN' || dashJson.profile?.role === 'SUPER_ADMIN');
-        await setLocalCache('technician_dashboard', dashJson);
+        await setLocalCache('technician_dashboard_v2', dashJson);
         await setLocalCache('technician_profile', dashJson.profile);
 
         if (dashJson.pendingDeletionRequest || dashJson.profile?.pendingDeletionRequest) {
@@ -901,7 +901,7 @@ export default function TechnicianPWA() {
         setTaskList(incomingTasks);
         scheduleOfflineDueReminders(incomingTasks);
         fetch('/api/technician/digest', { headers: authHeaders, credentials: 'include' }).catch(() => null);
-        await setLocalCache('technician_tasks', incomingTasks);
+        await setLocalCache('technician_tasks_v2', incomingTasks);
       } else {
         setTasksFetchError('FAILED');
       }
@@ -1456,7 +1456,9 @@ export default function TechnicianPWA() {
       await Promise.all([
         setLocalCache('technician_profile', null),
         setLocalCache('technician_dashboard', null),
-        setLocalCache('technician_tasks', null),
+        setLocalCache('technician_dashboard_v2', null),
+        setLocalCache('technician_tasks_v2', null),
+        setLocalCache('technician_tasks_v2', null),
         setLocalCache('technician_history', null),
       ]).catch(() => {});
       await fetch('/api/technician/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
@@ -2000,7 +2002,7 @@ export default function TechnicianPWA() {
               : item
           );
           setTaskList(nextTasks);
-          await setLocalCache('technician_tasks', nextTasks).catch(() => {});
+          await setLocalCache('technician_tasks_v2', nextTasks).catch(() => {});
           activeTaskPendingSyncIdRef.current = null;
           setShowTaskSubmitModal(false);
           triggerToast(t.offlineSavedToast);
@@ -2042,7 +2044,7 @@ export default function TechnicianPWA() {
               : item
           );
           setTaskList(nextTasks);
-          await setLocalCache('technician_tasks', nextTasks).catch(() => {});
+          await setLocalCache('technician_tasks_v2', nextTasks).catch(() => {});
           setShowTaskSubmitModal(false);
           triggerToast(taskT.taskSubmittedToast);
           await loadDashboardData();
@@ -2067,7 +2069,7 @@ export default function TechnicianPWA() {
         }
         await refreshOutboxCounts();
         setTaskList(prevTasks);
-        await setLocalCache('technician_tasks', prevTasks).catch(() => {});
+        await setLocalCache('technician_tasks_v2', prevTasks).catch(() => {});
         setTaskPhotoUploadError(firstErr || 'Failed to submit task. Tap Retry to try again.');
         triggerToast(firstErr || 'Failed to submit task. Tap Retry to try again.');
         return false;
@@ -3124,11 +3126,7 @@ export default function TechnicianPWA() {
         {activeTab === 'SITES' && activeTaskDetail && (
           <AssignedTaskDetailView
             task={activeTaskDetail}
-            fallbackBuildingEquipments={
-              assignedBuildings.find(
-                (b: any) => b.id === (activeTaskDetail.buildingId || activeTaskDetail.building?.id)
-              )?.equipments || []
-            }
+            fallbackBuildingEquipments={[]}
             currentLang={currentLang}
             t={t}
             onBack={() => setActiveTaskDetailId(null)}

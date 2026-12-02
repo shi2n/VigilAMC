@@ -109,12 +109,8 @@ export async function GET(request: Request) {
           ? { organizationId }
           : {
               organizationId,
-              OR: [
-                { assignedToId: userId },
-                ...(assignedBuildingIds.length > 0
-                  ? [{ assignedToId: null, buildingId: { in: assignedBuildingIds } }]
-                  : []),
-              ],
+              assignedToId: userId,
+              status: { in: ['OPEN', 'ASSIGNED', 'IN_PROGRESS'] },
             },
         include: {
           building: { select: { id: true, name: true, address: true } },

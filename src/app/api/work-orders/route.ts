@@ -58,17 +58,7 @@ export async function GET(request: Request) {
       where.status = status;
     }
     if (isTechnician) {
-      where.OR = [
-        { assignedToId: auth.user.id },
-        {
-          assignedToId: null,
-          building: {
-            technicianAssignments: {
-              some: { technicianId: auth.user.id },
-            },
-          },
-        },
-      ];
+      where.assignedToId = auth.user.id;
     }
 
     const workOrdersRaw = await (db as any).workOrder.findMany({

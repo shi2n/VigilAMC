@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getAuthenticatedActor } from '@/lib/techSession';
-import { addCalendarDays, calendarDayDiff, dueChip, toDbDate } from '@/lib/dates';
+import { calendarDayDiff, dueChip } from '@/lib/dates';
 import { validateTaskCompletionAction } from '@/lib/i18n/taskAction';
 import { logAuditActivity } from '@/lib/auth';
 import {
@@ -51,33 +51,13 @@ export async function GET(request: Request) {
     }
 
     const now = new Date();
-    const fortyEightHoursAgo = new Date(now.getTime() - 48 * 60 * 60 * 1000);
-    const inFortyEightHours = new Date(now.getTime() + 48 * 60 * 60 * 1000);
 
-    // 1. Fetch relevant Work Orders (strictly filtered for technicians)
+    // 1. Fetch ONLY active Work Orders strictly assigned to this technician (no unassigned WOs, no completed WOs)
     const workOrders = await (db as any).workOrder.findMany({
       where: {
         organizationId,
-        AND: [
-          ...(isAdmin
-            ? []
-            : [
-                {
-                  OR: [
-                    { assignedToId: userId },
-                    ...(effectiveBuildingIds.length > 0
-                      ? [{ assignedToId: null, buildingId: { in: effectiveBuildingIds } }]
-                      : []),
-                  ],
-                },
-              ]),
-          {
-            OR: [
-              { status: { in: ['OPEN', 'ASSIGNED', 'IN_PROGRESS'] } },
-              { status: 'COMPLETED', completedAt: { gte: fortyEightHoursAgo } },
-            ],
-          },
-        ],
+        status: { in: ['OPEN', 'ASSIGNED', 'IN_PROGRESS'] },
+        ...(isAdmin ? {} : { assignedToId: userId }),
       },
       include: {
         building: {
@@ -132,109 +112,13 @@ export async function GET(request: Request) {
 
     const signedWorkOrders = await signWorkOrderRecords(workOrders, organizationId);
 
-    // 2. Derive Routine AMC Inspection Tasks ONLY from due/overdue equipment in strictly assigned buildings
-    const buildingsWithDueEquip =
-      effectiveBuildingIds.length > 0
-        ? await (db as any).building.findMany({
-            where: { id: { in: effectiveBuildingIds }, organizationId },
-            include: {
-              client: { select: { phone: true, name: true } },
-              equipments: {
-                where: {
-                  OR: [
-                    { nextDueDate: { lte: inFortyEightHours } },
-                    { status: { in: ['OVERDUE', 'DUE_SOON', 'DEFECTIVE'] } },
-                  ],
-                },
-                select: {
-                  id: true,
-                  qrCode: true,
-                  type: true,
-                  location: true,
-                  floor: true,
-                  status: true,
-                  nextDueDate: true,
-                  inspections: {
-                    where: { technicianId: userId, date: { gte: fortyEightHoursAgo } },
-                    take: 1,
-                    orderBy: { date: 'desc' },
-                  },
-                },
-              },
-            },
-          })
-        : [];
-
-    // Unify tasks
+    // Unify tasks (STRICTLY assigned Work Orders only — NEVER expose unassigned building assets)
     const tasks: any[] = [];
     const istNow = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
     const todayIstStr = `${istNow.getUTCFullYear()}-${String(istNow.getUTCMonth() + 1).padStart(2, '0')}-${String(istNow.getUTCDate()).padStart(2, '0')}`;
+    const assignedBuildingIdSet = new Set<string>(effectiveBuildingIds);
 
-    // Server-side overdue equipment query for work-order buildings:
-    // ONLY fetch overdue fire equipment (due_date < today) + explicitly linked work-order equipment IDs.
-    const woBuildingIds = Array.from(
-      new Set(workOrders.map((wo: any) => wo.buildingId).filter(Boolean))
-    ) as string[];
-    const linkedWoEquipmentIds = Array.from(
-      new Set(workOrders.map((wo: any) => wo.equipmentId).filter(Boolean))
-    ) as string[];
-
-    // Use tomorrow Noon UTC as SQL upper bound, then enforce exact calendar-day due_date < today via dueChip()
-    const overdueSqlUpperBound = toDbDate(addCalendarDays(todayIstStr, 1)) || now;
-
-    const [candidateOverdueEquipments, buildingTotalCounts] =
-      woBuildingIds.length > 0
-        ? await Promise.all([
-            (db as any).equipment.findMany({
-              where: {
-                organizationId,
-                buildingId: { in: woBuildingIds },
-                OR: [
-                  { nextDueDate: { lt: overdueSqlUpperBound } },
-                  ...(linkedWoEquipmentIds.length > 0
-                    ? [{ id: { in: linkedWoEquipmentIds } }]
-                    : []),
-                ],
-              },
-              select: {
-                id: true,
-                buildingId: true,
-                qrCode: true,
-                type: true,
-                category: true,
-                capacity: true,
-                location: true,
-                floor: true,
-                wing: true,
-                status: true,
-                nextDueDate: true,
-                lastServiceDate: true,
-              },
-            }),
-            (db as any).equipment.groupBy({
-              by: ['buildingId'],
-              where: {
-                organizationId,
-                buildingId: { in: woBuildingIds },
-              },
-              _count: { _all: true },
-            }),
-          ])
-        : [[], []];
-
-    const buildingTotalMap = new Map<string, number>();
-    for (const row of buildingTotalCounts as any[]) {
-      buildingTotalMap.set(row.buildingId, row._count?._all ?? 0);
-    }
-
-    const candidatesByBuilding = new Map<string, any[]>();
-    for (const eq of candidateOverdueEquipments as any[]) {
-      const list = candidatesByBuilding.get(eq.buildingId) || [];
-      list.push(eq);
-      candidatesByBuilding.set(eq.buildingId, list);
-    }
-
-    // Map Work Orders
+    // Map Work Orders — each work order ONLY includes its own explicitly linked equipment (if any)
     for (const wo of signedWorkOrders) {
       let floorZone = wo.equipment?.floor || '';
       if (!floorZone && wo.equipment?.location) {
@@ -252,42 +136,10 @@ export async function GET(request: Request) {
         else dueState = 'OK';
       }
 
-      // Build server-filtered task equipment list:
-      // 1) ONLY fire equipment whose due date is strictly OVERDUE (dueChip state === 'EXPIRED', i.e. due_date < today)
-      // 2) Guard: if work-order is linked to a specific equipmentId, always include it with its real status
-      // 3) Sort: most overdue first (most negative diff first)
-      const buildingCandidates = candidatesByBuilding.get(wo.buildingId) || [];
+      // STRICT ASSET ISOLATION: Only include the specific equipment directly linked to THIS assigned work order.
+      // NEVER dump other assets from the building into taskEquipments.
       const taskEquipments: any[] = [];
-      const seenEqIds = new Set<string>();
-
-      for (const eq of buildingCandidates) {
-        const chip = dueChip(eq.nextDueDate, todayIstStr);
-        const isLinked = Boolean(wo.equipmentId && eq.id === wo.equipmentId);
-        if (chip.state !== 'EXPIRED' && !isLinked) continue;
-        if (seenEqIds.has(eq.id)) continue;
-        seenEqIds.add(eq.id);
-
-        taskEquipments.push({
-          id: eq.id,
-          qrCode: eq.qrCode,
-          type: eq.type,
-          category: eq.category || null,
-          capacity: eq.capacity || null,
-          location: eq.location,
-          floor: eq.floor || null,
-          wing: eq.wing || null,
-          status: eq.status,
-          nextDueDate: eq.nextDueDate,
-          lastServiceDate: eq.lastServiceDate,
-          dueState: chip.state,
-          diffDays: chip.diff,
-          daysOverdue: chip.state === 'EXPIRED' ? (chip.days ?? 0) : 0,
-          isLinkedToTask: isLinked,
-        });
-      }
-
-      // Fallback guard: if wo.equipment exists from include and wasn't in buildingCandidates
-      if (wo.equipment && !seenEqIds.has(wo.equipment.id)) {
+      if (wo.equipment) {
         const chip = dueChip(wo.equipment.nextDueDate, todayIstStr);
         taskEquipments.push({
           id: wo.equipment.id,
@@ -308,21 +160,13 @@ export async function GET(request: Request) {
         });
       }
 
-      // Sort most overdue first (lowest/most-negative diffDays first, null dates last)
-      taskEquipments.sort((a, b) => {
-        const dA = typeof a.diffDays === 'number' ? a.diffDays : Number.MAX_SAFE_INTEGER;
-        const dB = typeof b.diffDays === 'number' ? b.diffDays : Number.MAX_SAFE_INTEGER;
-        if (dA !== dB) return dA - dB;
-        return String(a.qrCode || a.id).localeCompare(String(b.qrCode || b.id));
-      });
-
       tasks.push({
         id: wo.id,
         source: 'WORK_ORDER',
         title: wo.title,
         description: wo.description,
         priority: wo.priority || 'MEDIUM',
-        status: wo.status, // OPEN, ASSIGNED, IN_PROGRESS, COMPLETED, CANCELLED
+        status: wo.status, // OPEN, ASSIGNED, IN_PROGRESS
         dueDate: wo.dueDate,
         completedAt: wo.completedAt,
         actionTaken: wo.actionTaken || null,
@@ -332,6 +176,7 @@ export async function GET(request: Request) {
         dueState,
         diffDays,
         buildingId: wo.buildingId,
+        isBuildingAssigned: isAdmin || assignedBuildingIdSet.has(wo.buildingId),
         buildingName: wo.building?.name || 'Assigned Building',
         building: {
           id: wo.building?.id,
@@ -347,80 +192,10 @@ export async function GET(request: Request) {
         contactName: wo.building?.client?.name || '',
         equipmentId: wo.equipmentId,
         equipment: wo.equipment,
-        buildingTotalEquipments: buildingTotalMap.get(wo.buildingId) ?? 0,
+        buildingTotalEquipments: 0,
         overdueEquipmentsCount: taskEquipments.filter((e) => e.dueState === 'EXPIRED').length,
         taskEquipments,
       });
-    }
-
-    // Map Routine AMC Inspections (deduplicated against existing work orders for same equipment)
-    const coveredEquipmentIds = new Set(workOrders.map((w: any) => w.equipmentId).filter(Boolean));
-    for (const b of buildingsWithDueEquip) {
-      for (const eq of b.equipments || []) {
-        if (coveredEquipmentIds.has(eq.id)) continue;
-
-        const isRecentlyCompleted = (eq.inspections || []).length > 0;
-        let diffDays = 0;
-        let dueState: 'EXPIRED' | 'DUE_SOON' | 'OK' = 'OK';
-
-        if (eq.nextDueDate) {
-          diffDays = calendarDayDiff(eq.nextDueDate, todayIstStr);
-          if (diffDays < 0) {
-            dueState = 'EXPIRED';
-          } else if (diffDays <= 30) {
-            dueState = 'DUE_SOON';
-          } else {
-            dueState = 'OK';
-          }
-        } else if (eq.status === 'OVERDUE' || eq.status === 'DEFECTIVE') {
-          dueState = 'EXPIRED';
-        } else if (eq.status === 'DUE_SOON') {
-          dueState = 'DUE_SOON';
-        }
-
-        let floorZone = eq.floor || '';
-        if (!floorZone && eq.location) {
-          const m = eq.location.match(/^(B\d|Basement\s*\d?|Ground(?:\s*Floor)?|GF|Floor\s*\d+|Level\s*\d+|Terrace|Pump\s*Room|Lobby|Gate)/i);
-          floorZone = m ? m[1] : eq.location.split(/[-–•,]/)[0]?.trim() || 'Main Zone';
-        }
-        if (!floorZone) floorZone = 'General';
-
-        tasks.push({
-          id: `AMC-${eq.id}`,
-          source: 'INSPECTION',
-          title: `Routine AMC Check • ${eq.type || 'Fire Extinguisher'}`,
-          description: `Mandatory IS 2190 check for asset ${eq.qrCode || eq.id} at ${b.name}`,
-          priority: dueState === 'EXPIRED' ? 'HIGH' : dueState === 'DUE_SOON' ? 'MEDIUM' : 'LOW',
-          status: isRecentlyCompleted ? 'COMPLETED' : 'OPEN',
-          dueDate: eq.nextDueDate,
-          completedAt: isRecentlyCompleted ? eq.inspections[0].date : null,
-          dueState,
-          diffDays,
-          buildingId: b.id,
-          buildingName: b.name || 'Assigned Building',
-          building: {
-            id: b.id,
-            name: b.name,
-            address: b.address || '',
-            city: b.city || '',
-            state: b.state || '',
-            latitude: b.latitude || null,
-            longitude: b.longitude || null,
-          },
-          floorZone,
-          contactPhone: b.client?.phone || '',
-          contactName: b.client?.name || '',
-          equipmentId: eq.id,
-          equipment: {
-            id: eq.id,
-            qrCode: eq.qrCode,
-            type: eq.type,
-            location: eq.location,
-            floor: eq.floor,
-            status: eq.status,
-          },
-        });
-      }
     }
 
     // Sort: Overdue first, then by dueDate ascending. Completed at bottom.
@@ -550,25 +325,14 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: 'Work order not found' }, { status: 404 });
     }
 
-    // Strict authorization check: technicians may only update work orders assigned to them or their assigned buildings
+    // Strict authorization check: technicians may ONLY update work orders directly assigned to them
     const patchRole = auth.profile?.role;
     const isPatchAdmin = patchRole === 'ORG_ADMIN' || patchRole === 'SUPER_ADMIN';
-    if (!isPatchAdmin) {
-      const isDirectlyAssigned = existing.assignedToId === auth.user.id;
-      let isAssignedBuilding = false;
-      if (!isDirectlyAssigned && existing.assignedToId === null && existing.buildingId) {
-        const assignment = await (db as any).technicianBuildingAssignment.findFirst({
-          where: { technicianId: auth.user.id, buildingId: existing.buildingId },
-          select: { id: true },
-        });
-        isAssignedBuilding = Boolean(assignment);
-      }
-      if (!isDirectlyAssigned && !isAssignedBuilding) {
-        return NextResponse.json(
-          { error: 'Forbidden: You are not assigned to this site or work order' },
-          { status: 403 }
-        );
-      }
+    if (!isPatchAdmin && existing.assignedToId !== auth.user.id) {
+      return NextResponse.json(
+        { error: 'Forbidden: This work order is not assigned to you' },
+        { status: 403 }
+      );
     }
 
     const updateData: any = { status };

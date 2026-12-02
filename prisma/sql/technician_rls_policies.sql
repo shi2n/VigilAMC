@@ -180,25 +180,14 @@ CREATE POLICY workorder_technician_select
   FOR SELECT
   TO authenticated
   USING (
-    EXISTS (
+    "WorkOrder"."assignedToId" = auth.uid()::text
+    AND EXISTS (
       SELECT 1
       FROM public."UserProfile" up
       WHERE up.id = auth.uid()::text
         AND up.status = 'ACTIVE'
         AND up.role = 'TECHNICIAN'
         AND up."organizationId" = "WorkOrder"."organizationId"
-    )
-    AND (
-      "WorkOrder"."assignedToId" = auth.uid()::text
-      OR (
-        "WorkOrder"."assignedToId" IS NULL
-        AND EXISTS (
-          SELECT 1
-          FROM public."TechnicianBuildingAssignment" tba
-          WHERE tba."buildingId" = "WorkOrder"."buildingId"
-            AND tba."technicianId" = auth.uid()::text
-        )
-      )
     )
   );
 
@@ -207,47 +196,25 @@ CREATE POLICY workorder_technician_update
   FOR UPDATE
   TO authenticated
   USING (
-    EXISTS (
+    "WorkOrder"."assignedToId" = auth.uid()::text
+    AND EXISTS (
       SELECT 1
       FROM public."UserProfile" up
       WHERE up.id = auth.uid()::text
         AND up.status = 'ACTIVE'
         AND up.role = 'TECHNICIAN'
         AND up."organizationId" = "WorkOrder"."organizationId"
-    )
-    AND (
-      "WorkOrder"."assignedToId" = auth.uid()::text
-      OR (
-        "WorkOrder"."assignedToId" IS NULL
-        AND EXISTS (
-          SELECT 1
-          FROM public."TechnicianBuildingAssignment" tba
-          WHERE tba."buildingId" = "WorkOrder"."buildingId"
-            AND tba."technicianId" = auth.uid()::text
-        )
-      )
     )
   )
   WITH CHECK (
-    EXISTS (
+    "WorkOrder"."assignedToId" = auth.uid()::text
+    AND EXISTS (
       SELECT 1
       FROM public."UserProfile" up
       WHERE up.id = auth.uid()::text
         AND up.status = 'ACTIVE'
         AND up.role = 'TECHNICIAN'
         AND up."organizationId" = "WorkOrder"."organizationId"
-    )
-    AND (
-      "WorkOrder"."assignedToId" = auth.uid()::text
-      OR (
-        "WorkOrder"."assignedToId" IS NULL
-        AND EXISTS (
-          SELECT 1
-          FROM public."TechnicianBuildingAssignment" tba
-          WHERE tba."buildingId" = "WorkOrder"."buildingId"
-            AND tba."technicianId" = auth.uid()::text
-        )
-      )
     )
   );
 
