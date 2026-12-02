@@ -118,7 +118,7 @@ export default function HomePage() {
       {/* Signature Move: The Ember Line travelling down the page seam on wide desktops */}
       <EmberLine />
 
-      {/* S1: Hero — static composition, no hero video */}
+      {/* S1: Hero — seamless looping background video over warm charcoal scrim */}
       <HeroSection />
 
       {/* S2: The Problem — 5 agency-owner pains + flip to solution */}
