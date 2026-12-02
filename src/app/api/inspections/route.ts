@@ -22,11 +22,24 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const buildingId = searchParams.get('buildingId');
 
+    const isTechnician = auth.profile?.role === 'TECHNICIAN';
     const where: any = {
       organizationId: auth.organization.id,
     };
     if (buildingId && buildingId !== 'ALL') {
       where.buildingId = buildingId;
+    }
+    if (isTechnician) {
+      where.OR = [
+        { technicianId: auth.user.id },
+        {
+          building: {
+            technicianAssignments: {
+              some: { technicianId: auth.user.id },
+            },
+          },
+        },
+      ];
     }
 
     const inspectionsRaw = await (db as any).inspection.findMany({

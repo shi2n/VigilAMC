@@ -48,6 +48,30 @@ export async function GET(request: Request) {
       );
     }
 
+    // Technician Site Assignment Check:
+    if (auth.profile?.role === 'TECHNICIAN') {
+      const hasAssignment = await (db as any).technicianBuildingAssignment.findFirst({
+        where: { technicianId: auth.user.id, buildingId: equipment.buildingId },
+        select: { id: true },
+      });
+      if (!hasAssignment) {
+        const hasAssignedWo = await (db as any).workOrder.findFirst({
+          where: {
+            organizationId: auth.organization.id,
+            assignedToId: auth.user.id,
+            OR: [{ equipmentId: equipment.id }, { buildingId: equipment.buildingId }],
+          },
+          select: { id: true },
+        });
+        if (!hasAssignedWo) {
+          return NextResponse.json(
+            { error: 'Forbidden: You are not assigned to this building.' },
+            { status: 403 }
+          );
+        }
+      }
+    }
+
     // Log asset scanned activity if user is authenticated
     if (auth && equipment.organizationId) {
       await logAuditActivity({
@@ -110,6 +134,30 @@ export async function POST(request: Request) {
         { error: 'Unauthorized: This equipment belongs to another agency.' },
         { status: 403 }
       );
+    }
+
+    // Technician Site Assignment Check:
+    if (auth.profile?.role === 'TECHNICIAN') {
+      const hasAssignment = await (db as any).technicianBuildingAssignment.findFirst({
+        where: { technicianId: auth.user.id, buildingId: eq.buildingId },
+        select: { id: true },
+      });
+      if (!hasAssignment) {
+        const hasAssignedWo = await (db as any).workOrder.findFirst({
+          where: {
+            organizationId: auth.organization.id,
+            assignedToId: auth.user.id,
+            OR: [{ equipmentId: eq.id }, { buildingId: eq.buildingId }],
+          },
+          select: { id: true },
+        });
+        if (!hasAssignedWo) {
+          return NextResponse.json(
+            { error: 'Forbidden: You are not assigned to this building.' },
+            { status: 403 }
+          );
+        }
+      }
     }
 
     // Resolve technician name from authenticated profile or body fallback

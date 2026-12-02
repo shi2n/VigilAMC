@@ -224,11 +224,24 @@ export async function POST(request: Request) {
             technicianName,
           } = data;
 
-          // FK Safety: Verify or resolve Building (scoped to organizationId!)
+          // FK & Assignment Safety: Verify Building belongs to organization AND is assigned to technician
+          const isSyncAdmin =
+            auth.profile?.role === 'ORG_ADMIN' || auth.profile?.role === 'SUPER_ADMIN';
           let validBuildingId = buildingId;
           if (validBuildingId) {
             const bldgExists = await (db as any).building.findFirst({
-              where: { id: validBuildingId, organizationId },
+              where: {
+                id: validBuildingId,
+                organizationId,
+                ...(!isSyncAdmin
+                  ? {
+                      OR: [
+                        { technicianAssignments: { some: { technicianId: userId } } },
+                        { workOrders: { some: { assignedToId: userId } } },
+                      ],
+                    }
+                  : {}),
+              },
               select: { id: true },
             });
             if (!bldgExists) {
@@ -236,15 +249,9 @@ export async function POST(request: Request) {
             }
           }
           if (!validBuildingId) {
-            const fallbackBldg = await (db as any).building.findFirst({
-              where: { organizationId },
-              select: { id: true },
-            });
-            if (fallbackBldg) {
-              validBuildingId = fallbackBldg.id;
-            } else {
-              throw new Error(`Building ID '${buildingId || 'unknown'}' not found in database`);
-            }
+            throw new Error(
+              `Building ID '${buildingId || 'unknown'}' not found or not assigned to your account`
+            );
           }
 
           // FK Safety: Verify Equipment

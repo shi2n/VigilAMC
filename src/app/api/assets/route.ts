@@ -17,9 +17,17 @@ export async function GET(request: Request) {
     const status = searchParams.get('status');
     const search = searchParams.get('search');
 
+    const isTechnician = auth.profile?.role === 'TECHNICIAN';
     const where: any = {
       organizationId: auth.organization.id,
     };
+    if (isTechnician) {
+      where.building = {
+        technicianAssignments: {
+          some: { technicianId: auth.user.id },
+        },
+      };
+    }
     if (buildingId && buildingId !== 'ALL') where.buildingId = buildingId;
     if (status && status !== 'ALL') where.status = status;
     if (search) {

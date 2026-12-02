@@ -63,24 +63,33 @@ export async function GET(request: Request) {
 
     const isAdmin = role === 'ORG_ADMIN' || role === 'SUPER_ADMIN';
 
-    // Fetch assignments, jobs, workOrders, and recentInspections in parallel
-    const [assignments, jobs, workOrders, recentInspections, pendingDeletion] = await Promise.all([
-      isAdmin
-        ? Promise.resolve([])
-        : (db as any).technicianBuildingAssignment.findMany({
-            where: { technicianId: userId },
-            include: {
-              building: {
-                include: {
-                  client: true,
-                  equipments: {
-                    select: equipInclude,
-                    orderBy: { location: 'asc' },
-                  },
+    // Fetch explicit technician building assignments FIRST so all subsequent queries strictly scope to them
+    const assignments = isAdmin
+      ? []
+      : await (db as any).technicianBuildingAssignment.findMany({
+          where: {
+            technicianId: userId,
+            building: { organizationId },
+          },
+          include: {
+            building: {
+              include: {
+                client: true,
+                equipments: {
+                  select: equipInclude,
+                  orderBy: { location: 'asc' },
                 },
               },
             },
-          }),
+          },
+        });
+
+    const assignedBuildingIds: string[] = assignments
+      .map((a: any) => a.buildingId)
+      .filter(Boolean);
+
+    // Fetch jobs, workOrders, recentInspections, and pendingDeletion in parallel
+    const [jobs, workOrders, recentInspections, pendingDeletion] = await Promise.all([
       (db as any).job.findMany({
         where: isAdmin
           ? { organizationId }
@@ -100,14 +109,19 @@ export async function GET(request: Request) {
           ? { organizationId }
           : {
               organizationId,
-              OR: [{ assignedToId: userId }, { assignedToId: null }],
+              OR: [
+                { assignedToId: userId },
+                ...(assignedBuildingIds.length > 0
+                  ? [{ assignedToId: null, buildingId: { in: assignedBuildingIds } }]
+                  : []),
+              ],
             },
         include: {
           building: { select: { id: true, name: true, address: true } },
           equipment: { select: { id: true, qrCode: true, type: true, location: true } },
         },
         orderBy: { createdAt: 'desc' },
-        take: 20,
+        take: 50,
       }),
       (db as any).inspection.findMany({
         where: isAdmin
@@ -116,7 +130,7 @@ export async function GET(request: Request) {
               organizationId,
               OR: [
                 { technicianId: userId },
-                { technicianName: auth.profile?.fullName || auth.user.email },
+                { technicianId: null, technicianName: auth.profile?.fullName || auth.user.email },
               ],
             },
         include: {
@@ -137,10 +151,13 @@ export async function GET(request: Request) {
       }).catch(() => null),
     ]);
 
-    let assignedBuildings = assignments.map((a: any) => a.building);
+    let assignedBuildings = assignments
+      .map((a: any) => a.building)
+      .filter(Boolean);
 
-    // If ORG_ADMIN or no explicit building assignments, show all agency buildings
-    if (assignedBuildings.length === 0) {
+    // STRICT SECURITY: Only ORG_ADMIN / SUPER_ADMIN testers can view all agency buildings.
+    // Technicians ONLY see buildings explicitly assigned to them in TechnicianBuildingAssignment.
+    if (isAdmin) {
       assignedBuildings = await (db as any).building.findMany({
         where: { organizationId },
         include: {

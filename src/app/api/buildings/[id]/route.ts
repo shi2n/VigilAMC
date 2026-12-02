@@ -14,10 +14,18 @@ export async function GET(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    const isTechnician = auth.profile?.role === 'TECHNICIAN';
     const building = await (db as any).building.findFirst({
       where: {
         id: params.id,
         organizationId: auth.organization.id,
+        ...(isTechnician
+          ? {
+              technicianAssignments: {
+                some: { technicianId: auth.user.id },
+              },
+            }
+          : {}),
       },
       include: {
         client: true,

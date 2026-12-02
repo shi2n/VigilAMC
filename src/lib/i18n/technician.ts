@@ -1955,9 +1955,15 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationDictionary> = {
 /**
  * Format date in locale-aware style
  */
-export function formatLocalizedDate(date: Date | string | number, lang: SupportedLanguage): string {
+export function formatLocalizedDate(
+  date: Date | string | number | null | undefined,
+  lang: SupportedLanguage,
+  fallback = 'No due date'
+): string {
+  if (date === null || date === undefined || date === '') return fallback;
   try {
     const d = new Date(date);
+    if (isNaN(d.getTime())) return fallback;
     const meta = SUPPORTED_LANGUAGES.find((l) => l.code === lang) || SUPPORTED_LANGUAGES[0];
     return new Intl.DateTimeFormat(meta.bcp47, {
       weekday: 'short',
@@ -1966,16 +1972,22 @@ export function formatLocalizedDate(date: Date | string | number, lang: Supporte
       year: 'numeric',
     }).format(d);
   } catch {
-    return new Date(date).toLocaleDateString();
+    return fallback;
   }
 }
 
 /**
  * Format time in locale-aware style
  */
-export function formatLocalizedTime(date: Date | string | number, lang: SupportedLanguage): string {
+export function formatLocalizedTime(
+  date: Date | string | number | null | undefined,
+  lang: SupportedLanguage,
+  fallback = 'Not scheduled'
+): string {
+  if (date === null || date === undefined || date === '') return fallback;
   try {
     const d = new Date(date);
+    if (isNaN(d.getTime())) return fallback;
     const meta = SUPPORTED_LANGUAGES.find((l) => l.code === lang) || SUPPORTED_LANGUAGES[0];
     return new Intl.DateTimeFormat(meta.bcp47, {
       hour: '2-digit',
@@ -1983,16 +1995,22 @@ export function formatLocalizedTime(date: Date | string | number, lang: Supporte
       hour12: true,
     }).format(d);
   } catch {
-    return new Date(date).toLocaleTimeString();
+    return fallback;
   }
 }
 
 /**
  * Format full datetime string for stamped photo metadata
  */
-export function formatLocalizedDateTime(date: Date | string | number, lang: SupportedLanguage): string {
+export function formatLocalizedDateTime(
+  date: Date | string | number | null | undefined,
+  lang: SupportedLanguage,
+  fallback = 'Not scheduled'
+): string {
+  if (date === null || date === undefined || date === '') return fallback;
   try {
     const d = new Date(date);
+    if (isNaN(d.getTime())) return fallback;
     const meta = SUPPORTED_LANGUAGES.find((l) => l.code === lang) || SUPPORTED_LANGUAGES[0];
     return new Intl.DateTimeFormat(meta.bcp47, {
       weekday: 'short',
@@ -2005,6 +2023,6 @@ export function formatLocalizedDateTime(date: Date | string | number, lang: Supp
       hour12: false,
     }).format(d);
   } catch {
-    return new Date(date).toISOString();
+    return fallback;
   }
 }

@@ -74,11 +74,23 @@ export function daysInMonth(year: number, month: number): number {
 }
 
 /**
+ * Checks whether a year/month/day triple is a real calendar date within a sane range.
+ */
+function isValidCalendarTriple(year: number, month: number, day: number): boolean {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false;
+  if (year < 1970 || year > 2100) return false;
+  if (month < 1 || month > 12) return false;
+  if (day < 1 || day > daysInMonth(year, month)) return false;
+  return true;
+}
+
+/**
  * Parse any date input into a pure CalendarDate ({ year, month, day }).
- * NEVER uses `new Date(string)` UTC parsing for calendar date strings.
+ * NEVER uses `new Date(string)` UTC parsing for calendar date strings, and rejects
+ * malformed / non-date tokens (such as "run", "NaN", "Invalid Date", "0", etc.).
  */
 export function parseCalendarDate(input: CalendarDateInput): CalendarDate | null {
-  if (!input) return null;
+  if (input === null || input === undefined) return null;
 
   // Already a CalendarDate object
   if (typeof input === 'object' && !(input instanceof Date)) {
@@ -86,14 +98,12 @@ export function parseCalendarDate(input: CalendarDateInput): CalendarDate | null
       typeof input.year === 'number' &&
       typeof input.month === 'number' &&
       typeof input.day === 'number' &&
-      !isNaN(input.year) &&
-      !isNaN(input.month) &&
-      !isNaN(input.day)
+      isValidCalendarTriple(input.year, input.month, input.day)
     ) {
       return {
         year: input.year,
-        month: Math.max(1, Math.min(12, input.month)),
-        day: Math.max(1, Math.min(31, input.day)),
+        month: input.month,
+        day: input.day,
       };
     }
     return null;
@@ -102,11 +112,11 @@ export function parseCalendarDate(input: CalendarDateInput): CalendarDate | null
   // Date object: extract local year, month, day
   if (input instanceof Date) {
     if (isNaN(input.getTime())) return null;
-    return {
-      year: input.getFullYear(),
-      month: input.getMonth() + 1,
-      day: input.getDate(),
-    };
+    const year = input.getFullYear();
+    const month = input.getMonth() + 1;
+    const day = input.getDate();
+    if (!isValidCalendarTriple(year, month, day)) return null;
+    return { year, month, day };
   }
 
   if (typeof input !== 'string') return null;
@@ -114,39 +124,105 @@ export function parseCalendarDate(input: CalendarDateInput): CalendarDate | null
   const trimmed = input.trim();
   if (!trimmed) return null;
 
+  // Guard against sentinel / garbage strings
+  const lower = trimmed.toLowerCase();
+  if (
+    lower === 'null' ||
+    lower === 'undefined' ||
+    lower === 'nan' ||
+    lower === 'invalid date' ||
+    lower === 'run' ||
+    lower === 'none' ||
+    lower === 'n/a' ||
+    lower === '-' ||
+    lower === '—'
+  ) {
+    return null;
+  }
+
   // Pattern 1: YYYY-MM-DD or YYYY-MM-DDTHH:mm:ss.sssZ
-  const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const isoMatch = trimmed.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|T|\s)/);
   if (isoMatch) {
     const year = parseInt(isoMatch[1], 10);
     const month = parseInt(isoMatch[2], 10);
     const day = parseInt(isoMatch[3], 10);
-    if (month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month)) {
+    if (isValidCalendarTriple(year, month, day)) {
       return { year, month, day };
     }
+    return null;
   }
 
   // Pattern 2: DD/MM/YYYY or DD-MM-YYYY (common in Indian / UK data imports)
-  const dmyMatch = trimmed.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
+  const dmyMatch = trimmed.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?:$|\s)/);
   if (dmyMatch) {
     const day = parseInt(dmyMatch[1], 10);
     const month = parseInt(dmyMatch[2], 10);
     const year = parseInt(dmyMatch[3], 10);
-    if (month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month)) {
+    if (isValidCalendarTriple(year, month, day)) {
+      return { year, month, day };
+    }
+    return null;
+  }
+
+  // Pattern 3: Fallback for JS Date strings (RFC 2822, "10 Nov 2026", "Nov 10, 2026", etc.)
+  // Require a 4-digit year to prevent V8 from coercing arbitrary strings like "run 1" or "0" into bogus dates.
+  if (!/\b(19\d{2}|20\d{2}|2100)\b/.test(trimmed)) {
+    return null;
+  }
+
+  const parsed = new Date(trimmed);
+  if (!isNaN(parsed.getTime())) {
+    const year = parsed.getFullYear();
+    const month = parsed.getMonth() + 1;
+    const day = parsed.getDate();
+    if (isValidCalendarTriple(year, month, day)) {
       return { year, month, day };
     }
   }
 
-  // Fallback for JS Date string if valid
-  const parsed = new Date(trimmed);
-  if (!isNaN(parsed.getTime())) {
-    return {
-      year: parsed.getFullYear(),
-      month: parsed.getMonth() + 1,
-      day: parsed.getDate(),
-    };
-  }
-
   return null;
+}
+
+/**
+ * Safely parse any unknown value into a valid JS Date or null.
+ * Validates with `!isNaN(d.getTime())` and rejects malformed text like "run" or "NaN".
+ */
+export function safeParseDate(input: unknown): Date | null {
+  if (input === null || input === undefined || input === '') return null;
+  if (input instanceof Date) {
+    return isNaN(input.getTime()) ? null : input;
+  }
+  if (typeof input === 'number') {
+    if (!Number.isFinite(input) || input <= 0) return null;
+    const d = new Date(input);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  if (typeof input === 'string') {
+    const cd = parseCalendarDate(input);
+    if (!cd) return null;
+    const d = new Date(input);
+    if (!isNaN(d.getTime())) return d;
+    return new Date(Date.UTC(cd.year, cd.month - 1, cd.day, 12, 0, 0));
+  }
+  return null;
+}
+
+/**
+ * Safely format a due date for UI display.
+ * Validates the date before formatting and falls back to "No due date" (or custom fallback)
+ * whenever the input is null, undefined, or malformed.
+ */
+export function safeFormatDueDate(
+  dateInput: unknown,
+  fallback = 'No due date'
+): string {
+  const cd = parseCalendarDate(dateInput as CalendarDateInput);
+  if (!cd) return fallback;
+  const d = new Date(Date.UTC(cd.year, cd.month - 1, cd.day, 12, 0, 0));
+  if (isNaN(d.getTime())) return fallback;
+  const monthName = MONTH_NAMES_SHORT[cd.month - 1];
+  if (!monthName) return fallback;
+  return `${cd.day} ${monthName} ${cd.year}`;
 }
 
 /**

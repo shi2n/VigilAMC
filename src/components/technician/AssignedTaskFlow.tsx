@@ -24,7 +24,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import { dueChip, formatDisplay } from '@/lib/dates';
+import { dueChip, safeFormatDueDate } from '@/lib/dates';
 import {
   getActionTakenLabel,
   getTaskActionDictionary,
@@ -176,18 +176,18 @@ export function AssignedTaskDetailView({
           <ArrowLeft className="w-4 h-4 text-[#C2410C]" />
           <span>{taskT.taskBackToTasks}</span>
         </button>
-        <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#9A3412] bg-[#FEE6E0] border border-[#EA580C]/30 px-2.5 py-1 rounded-full">
+        <span className="text-xs font-extrabold uppercase tracking-wider text-[#9A3412] bg-[#FEE6E0] border border-[#EA580C]/30 px-2.5 py-1 rounded-full">
           {taskT.taskDetailHeading}
         </span>
       </div>
 
       {/* Task Summary Card */}
-      <div className="bg-white border border-[#FED7AA] rounded-2xl p-4 space-y-3 shadow-xs">
+      <div className="bg-white border border-[#FED7AA] rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 space-y-1">
-            <h2 className="text-base font-black text-[#1C1917] leading-snug">{task?.title}</h2>
-            <div className="flex items-center gap-1.5 text-xs text-[#44403C] font-semibold">
-              <Building2 className="w-3.5 h-3.5 text-[#C2410C] shrink-0" />
+            <h2 className="text-base sm:text-lg font-black text-[#1C1917] leading-snug">{task?.title}</h2>
+            <div className="flex items-center gap-1.5 text-sm text-[#44403C] font-semibold">
+              <Building2 className="w-4 h-4 text-[#C2410C] shrink-0" />
               <span className="truncate">{task?.building?.name || task?.buildingName || 'Facility'}</span>
             </div>
             {task?.building?.address && (
@@ -199,7 +199,7 @@ export function AssignedTaskDetailView({
           </div>
 
           <span
-            className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold font-mono uppercase shrink-0 border ${
+            className={`px-2.5 py-1 rounded-lg text-xs font-extrabold font-mono uppercase shrink-0 border ${
               task?.status === 'COMPLETED'
                 ? 'bg-white text-[#047857] border-[#059669]'
                 : task?.status === 'IN_PROGRESS'
@@ -212,21 +212,21 @@ export function AssignedTaskDetailView({
         </div>
 
         {task?.description && (
-          <p className="text-xs text-[#44403C] leading-relaxed bg-[#FFF8F2] border border-[#FED7AA]/70 rounded-xl p-3">
+          <p className="text-sm text-[#44403C] leading-relaxed bg-[#FFF8F2] border border-[#FED7AA]/70 rounded-xl p-3">
             {task.description}
           </p>
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-100 text-xs">
           <div className="flex items-center gap-1.5 text-[#44403C] font-semibold tabular-nums">
-            <Calendar className="w-3.5 h-3.5 text-[#57534E]" />
+            <Calendar className="w-4 h-4 text-[#57534E]" />
             <span>
-              {taskT.taskDueDateLabel}: {task?.dueDate ? formatDisplay(task.dueDate) : '—'}
+              {taskT.taskDueDateLabel}: {safeFormatDueDate(task?.dueDate, 'No due date')}
             </span>
           </div>
           {task?.dueDate && taskChip.state !== 'NONE' && (
             <span
-              className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border tabular-nums ${
+              className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold border tabular-nums ${
                 taskChip.state === 'EXPIRED'
                   ? 'bg-white text-[#DC2626] border-[#DC2626]'
                   : taskChip.state === 'DUE_SOON'
@@ -370,14 +370,14 @@ export function AssignedTaskDetailView({
               <AlertTriangle className="w-4 h-4 text-[#DC2626] shrink-0" />
               <span>{taskT.taskOverdueEquipmentHeading}</span>
             </h3>
-            <p className="text-[11px] text-[#44403C] font-medium mt-0.5">
+            <p className="text-xs text-[#44403C] font-medium mt-0.5">
               {taskT.taskFilterOverdueOnly}
             </p>
           </div>
           {overdueCount > 0 && (
             <span
               data-testid="assigned-task-overdue-count"
-              className="px-2.5 py-1 rounded-full bg-white border border-[#DC2626] text-[#DC2626] text-[11px] font-extrabold tabular-nums shrink-0"
+              className="px-2.5 py-1 rounded-full bg-white border border-[#DC2626] text-[#DC2626] text-xs font-extrabold tabular-nums shrink-0"
             >
               {taskT.taskOverdueCountChip.replace('{n}', String(overdueCount))}
             </span>
@@ -426,12 +426,12 @@ export function AssignedTaskDetailView({
                           {eq.qrCode || eq.id}
                         </span>
                         {eq.isLinkedToTask && (
-                          <span className="px-2 py-0.5 rounded-full bg-[#FEE6E0] text-[#9A3412] border border-[#EA580C]/30 text-[10px] font-extrabold">
+                          <span className="px-2 py-0.5 rounded-full bg-[#FEE6E0] text-[#9A3412] border border-[#EA580C]/30 text-xs font-extrabold">
                             {taskT.taskLinkedAssetTag}
                           </span>
                         )}
                       </div>
-                      <p data-testid="task-equip-type" className="text-xs font-bold text-[#44403C] mt-0.5">
+                      <p data-testid="task-equip-type" className="text-sm font-bold text-[#44403C] mt-0.5">
                         {typeLabel}
                       </p>
                     </div>
@@ -440,16 +440,16 @@ export function AssignedTaskDetailView({
                     {isExpired ? (
                       <span
                         data-testid="task-equip-overdue-badge"
-                        className="px-2.5 py-1 rounded-full bg-white border border-[#DC2626] text-[#DC2626] text-[11px] font-extrabold tabular-nums shrink-0"
+                        className="px-2.5 py-1 rounded-full bg-white border border-[#DC2626] text-[#DC2626] text-xs font-extrabold tabular-nums shrink-0"
                       >
                         {taskT.taskDaysOverdue.replace('{n}', String(chip.days ?? 0))}
                       </span>
                     ) : isDueSoon ? (
-                      <span className="px-2.5 py-1 rounded-full bg-[#FFFBEB] border border-[#D97706] text-[#92400E] text-[11px] font-extrabold tabular-nums shrink-0">
+                      <span className="px-2.5 py-1 rounded-full bg-[#FFFBEB] border border-[#D97706] text-[#92400E] text-xs font-extrabold tabular-nums shrink-0">
                         {chip.label}
                       </span>
                     ) : (
-                      <span className="px-2.5 py-1 rounded-full bg-[#ECFDF5] border border-[#059669] text-[#047857] text-[11px] font-extrabold tabular-nums shrink-0">
+                      <span className="px-2.5 py-1 rounded-full bg-[#ECFDF5] border border-[#059669] text-[#047857] text-xs font-extrabold tabular-nums shrink-0">
                         {chip.label}
                       </span>
                     )}
@@ -466,10 +466,10 @@ export function AssignedTaskDetailView({
                     </div>
                     <div className="flex items-center gap-1.5 tabular-nums">
                       <Calendar className="w-3.5 h-3.5 text-[#57534E] shrink-0" />
-                      <span data-testid="task-equip-duedate" className="font-medium">
+                      <span data-testid="task-equip-duedate" className="font-medium text-xs">
                         <span className="text-[#57534E] font-semibold">{taskT.taskDueDateLabel}: </span>
                         <span className={isExpired ? 'text-[#DC2626] font-extrabold' : 'text-[#1C1917] font-semibold'}>
-                          {eq.nextDueDate ? formatDisplay(eq.nextDueDate) : 'No due date set'}
+                          {safeFormatDueDate(eq.nextDueDate, 'No due date')}
                         </span>
                       </span>
                     </div>

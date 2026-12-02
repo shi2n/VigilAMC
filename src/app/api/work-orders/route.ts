@@ -50,11 +50,25 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status');
 
+    const isTechnician = auth.profile?.role === 'TECHNICIAN';
     const where: any = {
       organizationId: auth.organization.id,
     };
     if (status && status !== 'ALL') {
       where.status = status;
+    }
+    if (isTechnician) {
+      where.OR = [
+        { assignedToId: auth.user.id },
+        {
+          assignedToId: null,
+          building: {
+            technicianAssignments: {
+              some: { technicianId: auth.user.id },
+            },
+          },
+        },
+      ];
     }
 
     const workOrdersRaw = await (db as any).workOrder.findMany({

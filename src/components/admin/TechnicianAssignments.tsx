@@ -201,8 +201,8 @@ export function TechnicianAssignments({ showToast }: TechnicianAssignmentsProps)
                         </span>
                       ))
                     ) : (
-                      <span className="text-xs text-slate-400 italic">
-                        Unrestricted (Accessible by all technicians)
+                      <span className="text-xs text-slate-500 italic">
+                        No technicians assigned (hidden from field staff until assigned)
                       </span>
                     )}
                   </div>

@@ -13,9 +13,17 @@ export async function GET() {
       return NextResponse.json({ buildings: [] });
     }
 
+    const isTechnician = auth.profile?.role === 'TECHNICIAN';
     const buildings = await (db as any).building.findMany({
       where: {
         organizationId: auth.organization.id,
+        ...(isTechnician
+          ? {
+              technicianAssignments: {
+                some: { technicianId: auth.user.id },
+              },
+            }
+          : {}),
       },
       include: {
         client: true,

@@ -14,6 +14,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import type { AdminDictionary } from '@/lib/i18n/admin';
+import { safeFormatDueDate } from '@/lib/dates';
 import {
   EvidencePhotoItem,
   EvidencePhotoLightbox,
@@ -358,11 +359,7 @@ export function ApprovalsQueueView({
                         <div className="flex items-center gap-1.5 font-semibold text-[#1C1917]">
                           <Calendar className="w-3.5 h-3.5 text-[#C2410C]" />
                           <span>
-                            {new Date(ins.date || ins.createdAt).toLocaleDateString('en-IN', {
-                              day: 'numeric',
-                              month: 'short',
-                              year: 'numeric',
-                            })}
+                            {safeFormatDueDate(ins.date || ins.createdAt, 'Not scheduled')}
                           </span>
                         </div>
                       </td>

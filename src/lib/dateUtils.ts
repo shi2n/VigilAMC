@@ -10,6 +10,9 @@ import {
   addCalendarMonths,
   formatDisplay,
   dueState,
+  parseCalendarDate,
+  safeFormatDueDate,
+  safeParseDate,
 } from './dates';
 
 export {
@@ -18,6 +21,8 @@ export {
   addCalendarMonths,
   formatDisplay,
   dueState,
+  safeFormatDueDate,
+  safeParseDate,
 };
 
 export interface CalendarDateParts {
@@ -28,38 +33,10 @@ export interface CalendarDateParts {
 
 /**
  * Extracts { year, month, day } from a date string (YYYY-MM-DD or ISO) or Date object.
- * Pure string parsing is preferred for YYYY-MM-DD inputs to avoid UTC offset shifts.
+ * Delegates to parseCalendarDate so invalid/malformed inputs (e.g. "run", "NaN") return null.
  */
 export function extractCalendarDateParts(input: string | Date | null | undefined): CalendarDateParts | null {
-  if (!input) return null;
-  if (typeof input === 'string') {
-    const trimmed = input.trim();
-    if (!trimmed) return null;
-    const match = trimmed.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-    if (match) {
-      return {
-        year: parseInt(match[1], 10),
-        month: parseInt(match[2], 10),
-        day: parseInt(match[3], 10),
-      };
-    }
-    const d = new Date(trimmed);
-    if (isNaN(d.getTime())) return null;
-    return {
-      year: d.getUTCFullYear(),
-      month: d.getUTCMonth() + 1,
-      day: d.getUTCDate(),
-    };
-  }
-  if (input instanceof Date) {
-    if (isNaN(input.getTime())) return null;
-    return {
-      year: input.getFullYear(),
-      month: input.getMonth() + 1,
-      day: input.getDate(),
-    };
-  }
-  return null;
+  return parseCalendarDate(input);
 }
 
 /**
@@ -98,13 +75,18 @@ export function toCalendarDateInput(input: string | Date | null | undefined, fal
 export function formatCalendarDate(
   input: string | Date | null | undefined,
   options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' },
-  fallback = '—'
+  fallback = 'No due date'
 ): string {
   const parts = extractCalendarDateParts(input);
   if (!parts) return fallback;
   // Construct Date at local noon (12:00:00) so daylight savings or timezone boundaries cannot shift the day
   const d = new Date(parts.year, parts.month - 1, parts.day, 12, 0, 0);
-  return d.toLocaleDateString('en-IN', options);
+  if (isNaN(d.getTime())) return fallback;
+  try {
+    return d.toLocaleDateString('en-IN', options);
+  } catch {
+    return fallback;
+  }
 }
 
 /**

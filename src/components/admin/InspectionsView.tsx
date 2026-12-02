@@ -16,6 +16,7 @@ import Link from 'next/link';
 import { uploadCompressedPhoto } from '@/lib/compressImage';
 import { AdminDictionary } from '@/lib/i18n/admin';
 import { formatBuildingPickerLabel } from '@/lib/buildingUtils';
+import { safeFormatDueDate } from '@/lib/dates';
 import {
   EvidencePhotoItem,
   EvidencePhotoLightbox,
@@ -361,11 +362,7 @@ export function InspectionsView({
                   return (
                     <tr key={ins.id} className="hover:bg-[#FFF0E6]/80 transition-colors">
                       <td className="py-3.5 px-4 text-slate-500 tabular-nums">
-                        {new Date(ins.date || ins.createdAt).toLocaleDateString('en-IN', {
-                          month: 'short',
-                          day: 'numeric',
-                          year: 'numeric',
-                        })}
+                        {safeFormatDueDate(ins.date || ins.createdAt, 'Not scheduled')}
                       </td>
                       <td className="py-3.5 px-4 font-bold text-slate-900">
                         {ins.building?.name || 'Facility'}

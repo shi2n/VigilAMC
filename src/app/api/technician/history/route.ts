@@ -41,7 +41,7 @@ export async function GET(request: Request) {
       organizationId,
       OR: [
         { technicianId: userId },
-        { technicianName: auth.profile?.fullName || auth.user.email },
+        { technicianId: null, technicianName: auth.profile?.fullName || auth.user.email },
       ],
     };
     if (startDate) {

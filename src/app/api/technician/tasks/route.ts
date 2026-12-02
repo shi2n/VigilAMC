@@ -21,20 +21,28 @@ export async function GET(request: Request) {
     }
     const userId = auth.user.id;
     const organizationId = auth.organization?.id;
+    const role = auth.profile?.role;
+    const isAdmin = role === 'ORG_ADMIN' || role === 'SUPER_ADMIN';
     if (!organizationId) {
       return NextResponse.json({ error: 'No associated organization found' }, { status: 403 });
     }
 
-    // Get assigned building IDs for this technician
-    const assignments = await (db as any).technicianBuildingAssignment.findMany({
-      where: { technicianId: userId },
-      select: { buildingId: true },
-    });
-    const assignedBuildingIds = assignments.map((a: any) => a.buildingId);
+    // Get strictly assigned building IDs for this technician (scoped to organization)
+    const assignments = isAdmin
+      ? []
+      : await (db as any).technicianBuildingAssignment.findMany({
+          where: {
+            technicianId: userId,
+            building: { organizationId },
+          },
+          select: { buildingId: true },
+        });
+    const assignedBuildingIds: string[] = assignments.map((a: any) => a.buildingId).filter(Boolean);
 
-    // If none assigned explicitly, get all buildings in organization (standard agency behavior)
-    let effectiveBuildingIds = assignedBuildingIds;
-    if (effectiveBuildingIds.length === 0) {
+    // STRICT SECURITY: Only ORG_ADMIN / SUPER_ADMIN testers can view all organization buildings.
+    // Technicians ONLY receive tasks/equipment for explicitly assigned buildings or directly assigned work orders.
+    let effectiveBuildingIds: string[] = assignedBuildingIds;
+    if (isAdmin) {
       const allB = await (db as any).building.findMany({
         where: { organizationId },
         select: { id: true },
@@ -46,17 +54,23 @@ export async function GET(request: Request) {
     const fortyEightHoursAgo = new Date(now.getTime() - 48 * 60 * 60 * 1000);
     const inFortyEightHours = new Date(now.getTime() + 48 * 60 * 60 * 1000);
 
-    // 1. Fetch relevant Work Orders
+    // 1. Fetch relevant Work Orders (strictly filtered for technicians)
     const workOrders = await (db as any).workOrder.findMany({
       where: {
         organizationId,
         AND: [
-          {
-            OR: [
-              { assignedToId: userId },
-              { assignedToId: null, buildingId: { in: effectiveBuildingIds } },
-            ],
-          },
+          ...(isAdmin
+            ? []
+            : [
+                {
+                  OR: [
+                    { assignedToId: userId },
+                    ...(effectiveBuildingIds.length > 0
+                      ? [{ assignedToId: null, buildingId: { in: effectiveBuildingIds } }]
+                      : []),
+                  ],
+                },
+              ]),
           {
             OR: [
               { status: { in: ['OPEN', 'ASSIGNED', 'IN_PROGRESS'] } },
@@ -118,35 +132,38 @@ export async function GET(request: Request) {
 
     const signedWorkOrders = await signWorkOrderRecords(workOrders, organizationId);
 
-    // 2. Derive Routine AMC Inspection Tasks from due/overdue equipment in assigned buildings
-    const buildingsWithDueEquip = await (db as any).building.findMany({
-      where: { id: { in: effectiveBuildingIds } },
-      include: {
-        client: { select: { phone: true, name: true } },
-        equipments: {
-          where: {
-            OR: [
-              { nextDueDate: { lte: inFortyEightHours } },
-              { status: { in: ['OVERDUE', 'DUE_SOON', 'DEFECTIVE'] } },
-            ],
-          },
-          select: {
-            id: true,
-            qrCode: true,
-            type: true,
-            location: true,
-            floor: true,
-            status: true,
-            nextDueDate: true,
-            inspections: {
-              where: { technicianId: userId, date: { gte: fortyEightHoursAgo } },
-              take: 1,
-              orderBy: { date: 'desc' },
+    // 2. Derive Routine AMC Inspection Tasks ONLY from due/overdue equipment in strictly assigned buildings
+    const buildingsWithDueEquip =
+      effectiveBuildingIds.length > 0
+        ? await (db as any).building.findMany({
+            where: { id: { in: effectiveBuildingIds }, organizationId },
+            include: {
+              client: { select: { phone: true, name: true } },
+              equipments: {
+                where: {
+                  OR: [
+                    { nextDueDate: { lte: inFortyEightHours } },
+                    { status: { in: ['OVERDUE', 'DUE_SOON', 'DEFECTIVE'] } },
+                  ],
+                },
+                select: {
+                  id: true,
+                  qrCode: true,
+                  type: true,
+                  location: true,
+                  floor: true,
+                  status: true,
+                  nextDueDate: true,
+                  inspections: {
+                    where: { technicianId: userId, date: { gte: fortyEightHoursAgo } },
+                    take: 1,
+                    orderBy: { date: 'desc' },
+                  },
+                },
+              },
             },
-          },
-        },
-      },
-    });
+          })
+        : [];
 
     // Unify tasks
     const tasks: any[] = [];
@@ -527,10 +544,31 @@ export async function PATCH(request: Request) {
 
     const existing = await (db as any).workOrder.findFirst({
       where: { id: taskId, organizationId },
-      select: { id: true, title: true, buildingId: true, equipmentId: true, notes: true },
+      select: { id: true, title: true, buildingId: true, equipmentId: true, notes: true, assignedToId: true },
     });
     if (!existing) {
       return NextResponse.json({ error: 'Work order not found' }, { status: 404 });
+    }
+
+    // Strict authorization check: technicians may only update work orders assigned to them or their assigned buildings
+    const patchRole = auth.profile?.role;
+    const isPatchAdmin = patchRole === 'ORG_ADMIN' || patchRole === 'SUPER_ADMIN';
+    if (!isPatchAdmin) {
+      const isDirectlyAssigned = existing.assignedToId === auth.user.id;
+      let isAssignedBuilding = false;
+      if (!isDirectlyAssigned && existing.assignedToId === null && existing.buildingId) {
+        const assignment = await (db as any).technicianBuildingAssignment.findFirst({
+          where: { technicianId: auth.user.id, buildingId: existing.buildingId },
+          select: { id: true },
+        });
+        isAssignedBuilding = Boolean(assignment);
+      }
+      if (!isDirectlyAssigned && !isAssignedBuilding) {
+        return NextResponse.json(
+          { error: 'Forbidden: You are not assigned to this site or work order' },
+          { status: 403 }
+        );
+      }
     }
 
     const updateData: any = { status };
