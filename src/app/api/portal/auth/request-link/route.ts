@@ -63,19 +63,25 @@ export async function POST(request: Request) {
       });
 
       if (!emailRes.success) {
-        return NextResponse.json({
-          success: true,
-          emailSent: false,
-          directLink: magicLink,
-          message:
-            'SMTP email service is not configured in this environment. You can sign in directly using the access link below.',
-        });
+        // Never leak a live magic link in an unauthenticated HTTP response.
+        // Invalidate the freshly issued token and report a transient service failure.
+        await (db as any).portalUser
+          .update({
+            where: { id: portalUser.id },
+            data: { magicTokenHash: null, magicTokenExpiresAt: null },
+          })
+          .catch(() => {});
+        console.error('[Portal Request Link] Failed to dispatch magic link email:', emailRes.errorCode);
+        return NextResponse.json(
+          { error: 'Email service is temporarily unavailable. Please try again later or contact your servicing agency.' },
+          { status: 503 }
+        );
       }
 
       return NextResponse.json({
         success: true,
         emailSent: true,
-        message: 'A sign-in link has been sent to your email inbox.',
+        message: 'If your email is registered with an agency, a sign-in link has been sent to your inbox.',
       });
     }
 

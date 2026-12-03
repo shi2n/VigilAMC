@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { db } from '@/lib/db';
 import { isFounderOwner } from '@/lib/founderAuth';
+import { getBaseUrl } from '@/lib/siteConfig';
 
 const GOOGLE_OAUTH_STATE_COOKIE = 'vigil_google_oauth_state';
 
@@ -15,17 +16,39 @@ interface OAuthStateCookie {
   rawNonce: string;
   next: string;
   redirectUri: string;
+  exp: number;
+}
+
+function getOAuthStateSecret(): string {
+  const base =
+    process.env.GOOGLE_CLIENT_SECRET ||
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.NEXTAUTH_SECRET;
+  if (base) {
+    return crypto.createHmac('sha256', 'vigilamc:google-oauth-state:v1').update(base).digest('hex');
+  }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('CRITICAL: Missing OAuth state signing secret in production.');
+  }
+  return 'vigilamc-dev-only-oauth-state-secret';
+}
+
+function sanitizeNextPath(rawNext: string | null | undefined): string {
+  if (!rawNext || !rawNext.startsWith('/') || rawNext.startsWith('//') || rawNext.includes('\\')) {
+    return '/dashboard';
+  }
+  try {
+    const resolved = new URL(rawNext, 'https://vigilamc.com');
+    if (resolved.origin !== 'https://vigilamc.com') return '/dashboard';
+    return `${resolved.pathname}${resolved.search}${resolved.hash}`;
+  } catch {
+    return '/dashboard';
+  }
 }
 
 function getCallbackOrigin(request: Request): string {
-  const url = new URL(request.url);
-  const forwardedHost = request.headers.get('x-forwarded-host') || request.headers.get('host');
-  const forwardedProto = request.headers.get('x-forwarded-proto') || (url.protocol === 'http:' ? 'http' : 'https');
-
-  if (forwardedHost) {
-    return `${forwardedProto}://${forwardedHost}`;
-  }
-  return url.origin;
+  return getBaseUrl(request);
 }
 
 function redirectWithClearedCookie(destination: string, isHttps: boolean): NextResponse {
@@ -69,8 +92,22 @@ export async function GET(request: Request) {
 
   let parsedCookie: OAuthStateCookie | null = null;
   try {
-    const decoded = Buffer.from(rawCookie, 'base64url').toString('utf8');
-    parsedCookie = JSON.parse(decoded) as OAuthStateCookie;
+    const [payloadB64, sig] = rawCookie.split('.');
+    if (payloadB64 && sig) {
+      const expectedSig = crypto
+        .createHmac('sha256', getOAuthStateSecret())
+        .update(payloadB64)
+        .digest('base64url');
+      const sigBuf = Buffer.from(sig);
+      const expBuf = Buffer.from(expectedSig);
+      if (sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf)) {
+        const decoded = Buffer.from(payloadB64, 'base64url').toString('utf8');
+        const candidate = JSON.parse(decoded) as OAuthStateCookie;
+        if (typeof candidate.exp === 'number' && candidate.exp > Date.now()) {
+          parsedCookie = candidate;
+        }
+      }
+    }
   } catch {
     parsedCookie = null;
   }
@@ -88,11 +125,8 @@ export async function GET(request: Request) {
     return redirectWithClearedCookie(`${origin}/login?error=google_state_mismatch`, isHttps);
   }
 
-  const redirectUri = parsedCookie.redirectUri || `${origin}/api/auth/google/callback`;
-  const nextPath =
-    parsedCookie.next && parsedCookie.next.startsWith('/') && !parsedCookie.next.startsWith('//')
-      ? parsedCookie.next
-      : '/dashboard';
+  const redirectUri = `${origin}/api/auth/google/callback`;
+  const nextPath = sanitizeNextPath(parsedCookie.next);
 
   // 1. Exchange authorization code directly with Google for id_token
   let idToken = '';
@@ -158,7 +192,13 @@ export async function GET(request: Request) {
         });
       }
 
+      if (profile?.status === 'INACTIVE' || profile?.status === 'SUSPENDED') {
+        await supabase.auth.signOut().catch(() => {});
+        return redirectWithClearedCookie(`${origin}/login?error=account_deactivated`, isHttps);
+      }
+
       if (profile?.role === 'TECHNICIAN') {
+        await supabase.auth.signOut().catch(() => {});
         return redirectWithClearedCookie(`${origin}/login?error=technician_app_required`, isHttps);
       }
 

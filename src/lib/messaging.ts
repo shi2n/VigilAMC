@@ -429,15 +429,15 @@ export async function verifyUploadedChatImage(
       };
     }
 
-    if (mimeType && !ALLOWED_IMAGE_MIME_TO_EXT[mimeType]) {
+    if (!mimeType || !ALLOWED_IMAGE_MIME_TO_EXT[mimeType]) {
       await supabase.storage.from(CHAT_MEDIA_BUCKET).remove([storagePath]).catch(() => null);
       return {
         ok: false,
-        error: `Unsupported image type "${mimeType}". Only JPEG, PNG, and WebP images are allowed.`,
+        error: `Unsupported or missing image type "${mimeType || 'unknown'}". Only JPEG, PNG, and WebP images are allowed.`,
       };
     }
 
-    return { ok: true, sizeBytes, mimeType: mimeType || 'image/jpeg' };
+    return { ok: true, sizeBytes, mimeType };
   } catch (err: any) {
     return { ok: false, error: err?.message || 'Storage verification failed' };
   }
@@ -556,11 +556,34 @@ export async function emitRealtimeMessageBroadcast(params: {
       )
     );
 
+    // SECURITY: Never broadcast plaintext chat bodies, sender names, or attachment URLs
+    // over public Supabase Realtime channels. Emit minimal sync-trigger metadata only;
+    // clients fetch authoritative message payloads via authenticated GET /api/messages.
+    const sanitizedBroadcastPayload: Record<string, any> =
+      params.event === 'message_insert'
+        ? {
+            sync_only: true,
+            id: params.payload?.id,
+            organization_id: params.organizationId,
+            technician_id: params.technicianId,
+            dm_key: params.payload?.dm_key || null,
+            sender_role: params.payload?.sender_role || null,
+            created_at: params.payload?.created_at || new Date().toISOString(),
+          }
+        : {
+            sync_only: true,
+            organization_id: params.organizationId,
+            technician_id: params.technicianId,
+            sender_role: params.payload?.sender_role || null,
+            read_at: params.payload?.read_at || new Date().toISOString(),
+            ids: Array.isArray(params.payload?.ids) ? params.payload.ids : [],
+          };
+
     const messages: Array<{ topic: string; event: string; payload: Record<string, any> }> = techTopics.map(
       (tid) => ({
         topic: `messages:tech:${tid}`,
         event: params.event,
-        payload: params.payload,
+        payload: sanitizedBroadcastPayload,
       })
     );
 
@@ -568,7 +591,7 @@ export async function emitRealtimeMessageBroadcast(params: {
       messages.push({
         topic: `messages:agency:${params.organizationId}`,
         event: params.event,
-        payload: params.payload,
+        payload: sanitizedBroadcastPayload,
       });
     }
 

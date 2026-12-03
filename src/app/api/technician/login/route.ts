@@ -5,6 +5,31 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
+// Sliding-window brute-force rate limiter (per IP & per identifier)
+const loginAttemptBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function checkTechLoginRateLimit(key: string, maxAttempts: number, windowMs: number): boolean {
+  const now = Date.now();
+  const entry = loginAttemptBuckets.get(key);
+  if (!entry || now > entry.resetAt) {
+    loginAttemptBuckets.set(key, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+  if (entry.count >= maxAttempts) {
+    return false;
+  }
+  entry.count += 1;
+  return true;
+}
+
+function getClientIp(request: Request): string {
+  const vercelIp = request.headers.get('x-vercel-forwarded-for');
+  if (vercelIp) return vercelIp.split(',')[0].trim();
+  const forwarded = request.headers.get('x-forwarded-for');
+  if (forwarded) return forwarded.split(',')[0].trim();
+  return request.headers.get('x-real-ip') || 'unknown';
+}
+
 function cleanDigits(raw: string): string {
   const digits = (raw || '').replace(/\D/g, '');
   if (digits.length === 12 && digits.startsWith('91')) {
@@ -26,6 +51,19 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: 'Please enter both your login identifier and PIN/password.' },
         { status: 400 }
+      );
+    }
+
+    const clientIp = getClientIp(request);
+    const idKey = `id:${rawIdentifier.toLowerCase()}`;
+    const ipKey = `ip:${clientIp}`;
+    if (
+      !checkTechLoginRateLimit(idKey, 8, 15 * 60 * 1000) ||
+      !checkTechLoginRateLimit(ipKey, 25, 15 * 60 * 1000)
+    ) {
+      return NextResponse.json(
+        { error: 'Too many login attempts. Please wait 15 minutes and try again.' },
+        { status: 429 }
       );
     }
 
@@ -90,33 +128,26 @@ export async function POST(request: Request) {
 
     let matchedUser: any = null;
 
-    // 4. Test candidates against PIN / Password
+    // 4. Test candidates against PIN / Password (strictly scoped to TECHNICIAN accounts)
     for (const candidate of candidateUsers) {
       if (candidate.status === 'INACTIVE' || candidate.status === 'SUSPENDED') {
         continue;
       }
 
+      // SECURITY: Technician PIN login endpoint only authenticates TECHNICIAN accounts.
+      // Agency admins and super admins must sign in via Supabase Auth on /login.
+      if (candidate.role !== 'TECHNICIAN') {
+        continue;
+      }
+
       let isVerified = false;
 
-      // Verify PIN hash
-      if (candidate.passwordHash) {
+      // Verify provisioned scrypt PIN hash (NO hardcoded default PIN fallback)
+      if (candidate.passwordHash && candidate.passwordHash.trim() !== '') {
         isVerified = verifyPin(rawPassword, candidate.passwordHash);
       }
 
-      // Default PIN 123456 fallback if no passwordHash set yet
-      if (!isVerified && (!candidate.passwordHash || candidate.passwordHash.trim() === '')) {
-        if (rawPassword === '123456') {
-          isVerified = true;
-          await (db as any).userProfile
-            .update({
-              where: { id: candidate.id },
-              data: { passwordHash: hashPin('123456') },
-            })
-            .catch(() => {});
-        }
-      }
-
-      // If still not verified, and candidate has email, try Supabase auth
+      // If not verified via local PIN hash and candidate has email, try Supabase Auth
       if (!isVerified && candidate.email) {
         try {
           const supabase = createServerSupabaseClient();
@@ -144,7 +175,8 @@ export async function POST(request: Request) {
       }
     }
 
-    // 5. If still no matchedUser, but rawIdentifier looks like an email, try Supabase directly
+    // 5. If still no matchedUser, and rawIdentifier looks like an email, try Supabase directly
+    //    (strictly rejecting non-TECHNICIAN or INACTIVE/SUSPENDED accounts)
     if (!matchedUser && rawIdentifier.includes('@')) {
       const supabase = createServerSupabaseClient();
       const { data: supaData, error: supaErr } = await supabase.auth.signInWithPassword({
@@ -153,53 +185,39 @@ export async function POST(request: Request) {
       });
 
       if (!supaErr && supaData.user) {
-        let profile = await (db as any).userProfile.findUnique({
+        const profile = await (db as any).userProfile.findUnique({
           where: { id: supaData.user.id },
           include: { organization: true },
         });
 
-        if (!profile) {
-          const org = await (db as any).organization.create({
-            data: {
-              name: `${supaData.user.email?.split('@')[0] || 'Agency'} Fire Safety`,
-              email: supaData.user.email,
-            },
-          });
-
-          profile = await (db as any).userProfile.create({
-            data: {
-              id: supaData.user.id,
-              email: supaData.user.email,
-              fullName: (supaData.user.user_metadata?.full_name as string) || 'Agency Admin',
-              role: 'ORG_ADMIN',
-              status: 'ACTIVE',
-              organizationId: org.id,
-              passwordHash: hashPin(rawPassword),
-            },
-            include: { organization: true },
-          });
-        } else {
-          await (db as any).userProfile
-            .update({
-              where: { id: profile.id },
-              data: { passwordHash: hashPin(rawPassword) },
-            })
-            .catch(() => {});
+        if (
+          !profile ||
+          profile.role !== 'TECHNICIAN' ||
+          profile.status === 'INACTIVE' ||
+          profile.status === 'SUSPENDED'
+        ) {
+          await supabase.auth.signOut().catch(() => {});
+          return NextResponse.json(
+            { error: 'Invalid credentials or account not authorized for Technician App login.' },
+            { status: 401 }
+          );
         }
+
+        await (db as any).userProfile
+          .update({
+            where: { id: profile.id },
+            data: { passwordHash: hashPin(rawPassword) },
+          })
+          .catch(() => {});
 
         matchedUser = profile;
       }
     }
 
     if (!matchedUser) {
-      if (candidateUsers.length === 0) {
-        return NextResponse.json(
-          { error: 'No account found matching this Mobile Number, Staff ID, or Email.' },
-          { status: 404 }
-        );
-      }
+      // Uniform 401 response prevents account/phone/staff-ID enumeration
       return NextResponse.json(
-        { error: 'Invalid PIN or Password. Please check your credentials.' },
+        { error: 'Invalid credentials. Please check your login identifier and PIN/password.' },
         { status: 401 }
       );
     }
@@ -250,7 +268,7 @@ export async function POST(request: Request) {
   } catch (error: any) {
     console.error('Error in POST /api/technician/login:', error);
     return NextResponse.json(
-      { error: error.message || 'Authentication failed. Please try again.' },
+      { error: 'Authentication failed. Please try again.' },
       { status: 500 }
     );
   }

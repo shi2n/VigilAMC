@@ -217,16 +217,33 @@ public class MainActivity extends BridgeActivity {
         String deepLink = intent.getStringExtra(VigilMessagingService.EXTRA_DEEP_LINK);
         if (deepLink == null || deepLink.trim().isEmpty()) return;
 
+        // SECURITY: Strictly allowlist internal /technician paths and reject protocol-relative URLs,
+        // backslashes, quotes, and script-injection characters before evaluating in WebView.
+        String trimmed = deepLink.trim();
+        String normalized = trimmed.startsWith("/") ? trimmed : ("/" + trimmed);
+        if (
+            normalized.startsWith("//") ||
+            normalized.contains("\\") ||
+            normalized.contains("'") ||
+            normalized.contains("\"") ||
+            normalized.contains("\n") ||
+            normalized.contains("\r") ||
+            !normalized.matches("^/technician(?:/[a-zA-Z0-9_\\-]+)*(?:\\?[a-zA-Z0-9_=&%\\-]+)?$")
+        ) {
+            Log.w(TAG, "Rejected invalid deep-link extra");
+            return;
+        }
+
         // Clear pending message badge/notifications once user opens chat
-        if (deepLink.startsWith(VigilMessagingService.DEEP_LINK_MESSAGES_PATH)) {
+        if (normalized.startsWith(VigilMessagingService.DEEP_LINK_MESSAGES_PATH)) {
             VigilMessagingService.clearPendingMessageNotifications(this);
         }
 
-        final String safePath = (deepLink.startsWith("/") ? deepLink : ("/" + deepLink)).replace("'", "");
+        final String quotedPath = org.json.JSONObject.quote(normalized);
         mainHandler.postDelayed(() -> {
             try {
                 if (this.bridge != null && this.bridge.getWebView() != null) {
-                    String js = "if ((window.location.pathname + window.location.search) !== '" + safePath + "') { window.location.href = '" + safePath + "'; }";
+                    String js = "var _p = " + quotedPath + "; if ((window.location.pathname + window.location.search) !== _p) { window.location.href = _p; }";
                     this.bridge.getWebView().evaluateJavascript(js, null);
                 }
             } catch (Throwable t) {

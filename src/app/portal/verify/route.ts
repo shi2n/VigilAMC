@@ -41,15 +41,24 @@ export async function GET(request: Request) {
       return NextResponse.redirect(new URL('/portal/login?error=portal_disabled', request.url));
     }
 
-    // Single-use token: immediately invalidate token and record lastLoginAt
-    await (db as any).portalUser.update({
-      where: { id: portalUser.id },
+    // Single-use token: atomically consume the token so concurrent requests cannot mint duplicate sessions
+    const consumed = await (db as any).portalUser.updateMany({
+      where: {
+        id: portalUser.id,
+        magicTokenHash: tokenHash,
+        magicTokenExpiresAt: { gt: now },
+        revokedAt: null,
+      },
       data: {
         magicTokenHash: null,
         magicTokenExpiresAt: null,
         lastLoginAt: now,
       },
     });
+
+    if (!consumed || consumed.count !== 1) {
+      return NextResponse.redirect(new URL('/portal/login?error=invalid_or_expired', request.url));
+    }
 
     // Sign session token
     const sessionToken = signPortalSession({

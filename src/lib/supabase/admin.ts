@@ -5,12 +5,13 @@ export function getSupabaseAdmin() {
   const secretKey =
     process.env.SUPABASE_SECRET_KEY ||
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.SUPABASE_PUBLISHABLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
     '';
 
   if (!supabaseUrl) {
     throw new Error('SUPABASE_URL environment variable is missing.');
+  }
+  if (!secretKey) {
+    throw new Error('SUPABASE_SECRET_KEY / SUPABASE_SERVICE_ROLE_KEY environment variable is missing.');
   }
 
   return createClient(supabaseUrl, secretKey, {

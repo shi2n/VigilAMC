@@ -15,22 +15,29 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { confusingText, missingFeatures, fairPrice, rating } = body;
 
+    const cleanStr = (v: unknown, maxLen = 2000) =>
+      typeof v === 'string' && v.trim() ? v.trim().slice(0, maxLen) : null;
+    const cleanRating =
+      typeof rating === 'number' && Number.isFinite(rating) && rating >= 1 && rating <= 5
+        ? Math.round(rating)
+        : null;
+
     const feedback = await (db as any).feedback.create({
       data: {
         organizationId: auth?.organization?.id || null,
         userId: auth?.user?.id || null,
         userEmail: auth?.user?.email || null,
-        confusingText: confusingText?.trim() || null,
-        missingFeatures: missingFeatures?.trim() || null,
-        fairPrice: fairPrice?.trim() || null,
-        rating: typeof rating === 'number' ? rating : null,
+        confusingText: cleanStr(confusingText),
+        missingFeatures: cleanStr(missingFeatures),
+        fairPrice: cleanStr(fairPrice, 200),
+        rating: cleanRating,
       },
     });
 
     return NextResponse.json({ success: true, feedback });
   } catch (error: any) {
     console.error('Error saving feedback:', error);
-    return NextResponse.json({ error: error.message || 'Failed to submit feedback' }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to submit feedback' }, { status: 500 });
   }
 }
 

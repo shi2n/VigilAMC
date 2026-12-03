@@ -26,7 +26,7 @@ export async function GET() {
     return NextResponse.json(
       {
         status: 'error',
-        error: error?.message || 'Database check failed',
+        error: 'Service unavailable',
         timestamp: new Date().toISOString(),
       },
       {

@@ -34,8 +34,9 @@ const DEFAULT_ALLOWED_ORIGINS = new Set([
   'https://www.vigilamc.com',
   'https://vigilamc.com',
   'https://vigilamc.vercel.app',
-  'http://localhost:3000',
-  'http://127.0.0.1:3000',
+  ...(typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production'
+    ? ['http://localhost:3000', 'http://127.0.0.1:3000']
+    : []),
 ]);
 
 function buildCorsHeaders(request: Request, env: PrepareCheckoutEnv): Headers {
@@ -323,42 +324,25 @@ export async function handlePrepareCheckout(
     );
   }
 
-  if (!coupon) {
-    return jsonResponse(
+  const invalidCouponResponse = () =>
+    jsonResponse(
       {
         valid: false,
-        message: `Coupon code "${normalizedCouponCode}" is not valid.`,
+        message: 'Coupon code is invalid or unavailable.',
       },
       200,
       request,
       env
     );
-  }
 
-  if (!coupon.is_active) {
-    return jsonResponse(
-      {
-        valid: false,
-        message: `Coupon code "${coupon.code}" is no longer active.`,
-      },
-      200,
-      request,
-      env
-    );
+  if (!coupon || !coupon.is_active) {
+    return invalidCouponResponse();
   }
 
   if (coupon.expires_at) {
     const expiresAtMs = new Date(coupon.expires_at).getTime();
     if (!Number.isFinite(expiresAtMs) || expiresAtMs <= Date.now()) {
-      return jsonResponse(
-        {
-          valid: false,
-          message: `Coupon code "${coupon.code}" has expired.`,
-        },
-        200,
-        request,
-        env
-      );
+      return invalidCouponResponse();
     }
   }
 
@@ -368,15 +352,7 @@ export async function handlePrepareCheckout(
     coupon.max_uses !== undefined &&
     timesUsed >= Number(coupon.max_uses)
   ) {
-    return jsonResponse(
-      {
-        valid: false,
-        message: `Coupon code "${coupon.code}" has reached its maximum usage limit.`,
-      },
-      200,
-      request,
-      env
-    );
+    return invalidCouponResponse();
   }
 
   const discountType = coupon.discount_type as CouponDiscountType;

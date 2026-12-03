@@ -1,16 +1,18 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { getAuthenticatedActor } from '@/lib/techSession';
-import { logAuditActivity } from '@/lib/auth';
+import { requireAdmin, logAuditActivity } from '@/lib/auth';
 import { ensureR2PhotoUrl } from '@/lib/r2';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   try {
-    const auth = await getAuthenticatedActor(request);
-    if (!auth || !auth.organization) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
     }
 
     const { searchParams } = new URL(request.url);
@@ -58,9 +60,12 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const auth = await getAuthenticatedActor(request);
-    if (!auth || !auth.organization) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
     }
 
     const body = await request.json();
@@ -82,12 +87,21 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Floor plan not found' }, { status: 404 });
       }
 
+      // SECURITY: Verify equipment belongs to caller's organization and this floor plan's building
+      const verifiedEquipment = await (db as any).equipment.findFirst({
+        where: { id: String(equipmentId), organizationId: orgId, buildingId: plan.buildingId },
+        select: { id: true },
+      });
+      if (!verifiedEquipment) {
+        return NextResponse.json({ error: 'Equipment not found in this building' }, { status: 404 });
+      }
+
       const clamp = (n: number) => Math.max(0, Math.min(100, Number(n.toFixed(2))));
       const createdPin = await (db as any).floorPlanPin.create({
         data: {
           floorPlanId: plan.id,
           buildingId: plan.buildingId,
-          equipmentId: String(equipmentId),
+          equipmentId: verifiedEquipment.id,
           xPct: clamp(Number(xPct)),
           yPct: clamp(Number(yPct)),
         },
@@ -195,9 +209,12 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const auth = await getAuthenticatedActor(request);
-    if (!auth || !auth.organization) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
     }
 
     const body = await request.json();
@@ -260,9 +277,12 @@ export async function PATCH(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    const auth = await getAuthenticatedActor(request);
-    if (!auth || !auth.organization) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
     }
 
     const { searchParams } = new URL(request.url);

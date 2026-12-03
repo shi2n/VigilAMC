@@ -14,18 +14,28 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => ({}));
     const { reportRef, buildingId } = body;
 
-    if (!reportRef || !buildingId) {
+    if (
+      !reportRef ||
+      typeof reportRef !== 'string' ||
+      reportRef.trim().length === 0 ||
+      reportRef.trim().length > 120 ||
+      !buildingId ||
+      typeof buildingId !== 'string'
+    ) {
       return NextResponse.json(
-        { error: 'reportRef and buildingId are required' },
+        { error: 'Valid reportRef and buildingId are required' },
         { status: 400 }
       );
     }
 
-    // STRICT CROSS-CLIENT CHECK: Building MUST belong to this client
+    const cleanReportRef = reportRef.trim();
+
+    // STRICT CROSS-CLIENT + ORG CHECK: Building MUST belong to this client AND servicing organization
     const building = await (db as any).building.findFirst({
       where: {
         id: buildingId,
         clientId: actor.portalUser.clientOrgId,
+        organizationId: actor.organization.id,
       },
     });
 
@@ -40,13 +50,13 @@ export async function POST(request: Request) {
     const ack = await (db as any).reportAck.upsert({
       where: {
         reportRef_portalUserId: {
-          reportRef,
+          reportRef: cleanReportRef,
           portalUserId: actor.portalUser.id,
         },
       },
       create: {
-        reportRef,
-        buildingId,
+        reportRef: cleanReportRef,
+        buildingId: building.id,
         portalUserId: actor.portalUser.id,
         acknowledgedAt: new Date(),
       },

@@ -9,11 +9,19 @@ export async function POST(request: Request) {
     let auth = await getAuthenticatedActor(request);
     const body = await request.json().catch(() => ({}));
 
-    // Fallback: Verify techToken passed in body if cookies/Bearer weren't captured
+    // Fallback: Verify techToken passed in body ONLY after checking active status in DB
     if ((!auth || !auth.user) && body.techToken) {
       const payload = verifyTechSessionToken(body.techToken);
       if (payload?.userId) {
-        auth = { user: { id: payload.userId, email: payload.email || '' } } as any;
+        const profile = await (db as any).userProfile
+          .findUnique({
+            where: { id: payload.userId },
+            select: { id: true, email: true, role: true, status: true },
+          })
+          .catch(() => null);
+        if (profile && profile.role === 'TECHNICIAN' && profile.status !== 'INACTIVE' && profile.status !== 'SUSPENDED') {
+          auth = { user: { id: profile.id, email: profile.email || '' } } as any;
+        }
       }
     }
 

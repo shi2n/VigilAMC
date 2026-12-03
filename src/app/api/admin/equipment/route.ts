@@ -22,6 +22,9 @@ export async function GET(request: Request) {
     if (!auth || !auth.organization) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    if (auth.profile?.role !== 'ORG_ADMIN' && auth.profile?.role !== 'SUPER_ADMIN') {
+      return NextResponse.json({ error: 'Forbidden: Agency administrator access required' }, { status: 403 });
+    }
 
     const { searchParams } = new URL(request.url);
     const buildingId = searchParams.get('buildingId');
@@ -119,6 +122,9 @@ export async function POST(request: Request) {
     if (!auth || !auth.organization) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    if (auth.profile?.role !== 'ORG_ADMIN' && auth.profile?.role !== 'SUPER_ADMIN') {
+      return NextResponse.json({ error: 'Forbidden: Agency administrator access required' }, { status: 403 });
+    }
 
     const body = await request.json();
     const {
@@ -150,10 +156,12 @@ export async function POST(request: Request) {
     }
 
     const intervalMos = Number(serviceIntervalMonths) || 12;
-    const serviceDateObj = lastServiceDate ? parseCalendarDateToUtc(lastServiceDate)! : parseCalendarDateToUtc(new Date())!;
-    const nextDueObj = nextDueDate
-      ? parseCalendarDateToUtc(nextDueDate)!
-      : parseCalendarDateToUtc(addCalendarMonths(serviceDateObj, intervalMos))!;
+    const serviceDateObj =
+      (lastServiceDate ? parseCalendarDateToUtc(lastServiceDate) : null) ||
+      parseCalendarDateToUtc(new Date())!;
+    const nextDueObj =
+      (nextDueDate ? parseCalendarDateToUtc(nextDueDate) : null) ||
+      parseCalendarDateToUtc(addCalendarMonths(serviceDateObj, intervalMos))!;
     const derivedStatus = deriveEquipmentDbStatus(nextDueObj);
 
     // Single Equipment Creation
@@ -222,8 +230,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, count: 1, equipment: eq });
     }
 
-    // Bulk Equipment Creation
-    const qty = Number(count) || 5;
+    // Bulk Equipment Creation (capped at 100 per request to prevent DoS)
+    const qty = Math.min(100, Math.max(1, Math.floor(Number(count) || 5)));
 
     // Enforce Asset Limit for Bulk Addition
     const limitCheck = await checkPlanLimit(auth.organization.id, 'assets', qty);

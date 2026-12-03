@@ -11,6 +11,9 @@ export async function GET(request: Request) {
     if (!auth || !auth.organization) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    if (auth.profile?.role !== 'ORG_ADMIN' && auth.profile?.role !== 'SUPER_ADMIN') {
+      return NextResponse.json({ error: 'Forbidden: Agency administrator access required' }, { status: 403 });
+    }
 
     const contracts = (db as any).amcContract ? await (db as any).amcContract.findMany({
       where: {
@@ -62,6 +65,9 @@ export async function POST(request: Request) {
     const auth = await getCurrentUser(request);
     if (!auth || !auth.organization) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    if (auth.profile?.role !== 'ORG_ADMIN' && auth.profile?.role !== 'SUPER_ADMIN') {
+      return NextResponse.json({ error: 'Forbidden: Agency administrator access required' }, { status: 403 });
     }
 
     const body = await request.json();

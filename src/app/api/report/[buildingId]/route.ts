@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { getCurrentUser } from '@/lib/auth';
+import { getCurrentUser, requireAdmin } from '@/lib/auth';
+import { getPortalActor } from '@/lib/portalSession';
 import { isFounderOwner } from '@/lib/founderAuth';
 import {
   REPORT_TYPES,
@@ -109,19 +110,52 @@ export async function GET(
       return NextResponse.json({ error: 'Building not found' }, { status: 404 });
     }
 
-    // Tenant Isolation Check (Step 13 & Test 12):
-    // If an authenticated user belongs to another agency, or if an explicit agencyOrgId
-    // header/param does not match the building's organizationId, deny access with 403.
+    // Strict Authentication & Tenant/Portal Isolation Check:
+    // Require either an authenticated agency actor (owning the building's org, or founder)
+    // OR an authenticated Client Portal user whose clientOrgId owns this building.
     const auth = await getCurrentUser(request, { skipSubscription: true }).catch(() => null);
-    if (auth?.organization?.id && building.organizationId) {
-      const isFounder = isFounderOwner(auth.user?.email);
-      if (!isFounder && auth.organization.id !== building.organizationId) {
+    const portalActor = !auth ? await getPortalActor(request).catch(() => null) : null;
+
+    if (!auth && !portalActor) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const isFounder = Boolean(auth && isFounderOwner(auth.user?.email));
+    let isAgencyActor = false;
+
+    if (auth) {
+      if (!isFounder && (!auth.organization?.id || auth.organization.id !== building.organizationId)) {
         return NextResponse.json(
           { error: 'Access is denied. You do not have permission to access another agency’s building report.' },
           { status: 403 }
         );
       }
+      if (!isFounder && auth.profile?.role === 'TECHNICIAN') {
+        const assigned = await (db as any).technicianBuildingAssignment
+          .findFirst({ where: { technicianId: auth.user.id, buildingId: building.id } })
+          .catch(() => null);
+        if (!assigned) {
+          return NextResponse.json(
+            { error: 'Access is denied. You are not assigned to this building.' },
+            { status: 403 }
+          );
+        }
+      }
+      isAgencyActor = true;
+    } else if (portalActor) {
+      if (
+        !portalActor.organization?.id ||
+        building.organizationId !== portalActor.organization.id ||
+        !building.clientId ||
+        building.clientId !== portalActor.portalUser?.clientOrgId
+      ) {
+        return NextResponse.json(
+          { error: 'Access is denied. You do not have permission to access this building report.' },
+          { status: 403 }
+        );
+      }
     }
+
     const headerOrgId = request.headers.get('x-agency-org-id') || requestedAgencyOrgId;
     if (headerOrgId && building.organizationId && headerOrgId !== building.organizationId) {
       return NextResponse.json(
@@ -337,6 +371,9 @@ export async function GET(
       .findMany({
         where: {
           jurisdictionCode: { in: [activeJurisdictionCode, 'GENERAL'] },
+          OR: building.organizationId
+            ? [{ organizationId: building.organizationId }, { organizationId: null }]
+            : [{ organizationId: null }],
         },
         orderBy: { updatedAt: 'desc' },
       })
@@ -515,87 +552,98 @@ export async function GET(
       inspectionStatus: complianceResult.reportStatus,
     });
 
-    // Save/upsert ComplianceReport & InspectionReport records
-    const report =
-      (await (db as any).complianceReport
-        .upsert({
-          where: { reportNumber },
-          create: {
-            buildingId: building.id,
-            organizationId: building.organizationId || null,
-            reportNumber,
-            cyclePeriod,
-            totalEquipment: complianceResult.counts.totalRegistered,
-            compliantCount: complianceResult.counts.operationalCount,
-            dueCount: complianceResult.counts.maintenanceDueCount,
-            overdueCount: complianceResult.counts.overdueCount + complianceResult.counts.nonOperationalCount,
-            status: complianceResult.reportStatus,
-          },
-          update: {
-            totalEquipment: complianceResult.counts.totalRegistered,
-            compliantCount: complianceResult.counts.operationalCount,
-            dueCount: complianceResult.counts.maintenanceDueCount,
-            overdueCount: complianceResult.counts.overdueCount + complianceResult.counts.nonOperationalCount,
-            status: complianceResult.reportStatus,
-          },
-        })
-        .catch(() => null)) || {
-        reportNumber,
-        cyclePeriod,
-        generatedAt: now.toISOString(),
-        totalEquipment: complianceResult.counts.totalRegistered,
-        compliantCount: complianceResult.counts.operationalCount,
-        dueCount: complianceResult.counts.maintenanceDueCount,
-        overdueCount: complianceResult.counts.overdueCount + complianceResult.counts.nonOperationalCount,
-        status: complianceResult.reportStatus,
-      };
+    // Only persist/upsert ComplianceReport & InspectionReport records for agency admins/owners
+    const canPersistReport = isAgencyActor && (isFounder || auth?.profile?.role === 'ORG_ADMIN' || auth?.profile?.role === 'SUPER_ADMIN');
+    const fallbackReportSummary = {
+      reportNumber,
+      cyclePeriod,
+      generatedAt: now.toISOString(),
+      totalEquipment: complianceResult.counts.totalRegistered,
+      compliantCount: complianceResult.counts.operationalCount,
+      dueCount: complianceResult.counts.maintenanceDueCount,
+      overdueCount: complianceResult.counts.overdueCount + complianceResult.counts.nonOperationalCount,
+      status: complianceResult.reportStatus,
+    };
 
-    const inspectionReportRecord = await (db as any).inspectionReport
-      .upsert({
-        where: { reportReferenceId: reportNumber },
-        create: {
-          organizationId: building.organizationId || null,
-          buildingId: building.id,
-          reportReferenceId: reportNumber,
-          reportType: reportTypeObj.code,
-          reportTitle: reportTypeObj.title,
-          reportSubtitle: reportTypeObj.subtitle,
-          jurisdictionCode: activeJurisdictionCode,
-          templateVersion: '2.0.0',
-          reportingPeriod: cyclePeriod,
-          inspectionStatus: complianceResult.reportStatus,
-          compliancePercentage: complianceResult.compliancePercentage,
-          totalRegistered: complianceResult.counts.totalRegistered,
-          inspectedCount: complianceResult.counts.inspectedCount,
-          operationalCount: complianceResult.counts.operationalCount,
-          nonOperationalCount: complianceResult.counts.nonOperationalCount,
-          maintenanceDueCount: complianceResult.counts.maintenanceDueCount,
-          overdueCount: complianceResult.counts.overdueCount,
-          notInspectedCount: complianceResult.counts.notInspectedCount,
-          openDefectsCount: complianceResult.counts.openDefectsCount,
-          resolvedDefectsCount: complianceResult.counts.resolvedDefectsCount,
-          integrityHash,
-        },
-        update: {
-          reportType: reportTypeObj.code,
-          reportTitle: reportTypeObj.title,
-          reportSubtitle: reportTypeObj.subtitle,
-          jurisdictionCode: activeJurisdictionCode,
-          inspectionStatus: complianceResult.reportStatus,
-          compliancePercentage: complianceResult.compliancePercentage,
-          totalRegistered: complianceResult.counts.totalRegistered,
-          inspectedCount: complianceResult.counts.inspectedCount,
-          operationalCount: complianceResult.counts.operationalCount,
-          nonOperationalCount: complianceResult.counts.nonOperationalCount,
-          maintenanceDueCount: complianceResult.counts.maintenanceDueCount,
-          overdueCount: complianceResult.counts.overdueCount,
-          notInspectedCount: complianceResult.counts.notInspectedCount,
-          openDefectsCount: complianceResult.counts.openDefectsCount,
-          resolvedDefectsCount: complianceResult.counts.resolvedDefectsCount,
-          integrityHash,
-        },
-      })
-      .catch(() => null);
+    const report = canPersistReport
+      ? (await (db as any).complianceReport
+          .upsert({
+            where: { reportNumber },
+            create: {
+              buildingId: building.id,
+              organizationId: building.organizationId || null,
+              reportNumber,
+              cyclePeriod,
+              totalEquipment: complianceResult.counts.totalRegistered,
+              compliantCount: complianceResult.counts.operationalCount,
+              dueCount: complianceResult.counts.maintenanceDueCount,
+              overdueCount: complianceResult.counts.overdueCount + complianceResult.counts.nonOperationalCount,
+              status: complianceResult.reportStatus,
+            },
+            update: {
+              totalEquipment: complianceResult.counts.totalRegistered,
+              compliantCount: complianceResult.counts.operationalCount,
+              dueCount: complianceResult.counts.maintenanceDueCount,
+              overdueCount: complianceResult.counts.overdueCount + complianceResult.counts.nonOperationalCount,
+              status: complianceResult.reportStatus,
+            },
+          })
+          .catch(() => null)) || fallbackReportSummary
+      : fallbackReportSummary;
+
+    const inspectionReportRecord = canPersistReport
+      ? await (db as any).inspectionReport
+          .upsert({
+            where: { reportReferenceId: reportNumber },
+            create: {
+              organizationId: building.organizationId || null,
+              buildingId: building.id,
+              reportReferenceId: reportNumber,
+              reportType: reportTypeObj.code,
+              reportTitle: reportTypeObj.title,
+              reportSubtitle: reportTypeObj.subtitle,
+              jurisdictionCode: activeJurisdictionCode,
+              templateVersion: '2.0.0',
+              reportingPeriod: cyclePeriod,
+              inspectionStatus: complianceResult.reportStatus,
+              compliancePercentage: complianceResult.compliancePercentage,
+              totalRegistered: complianceResult.counts.totalRegistered,
+              inspectedCount: complianceResult.counts.inspectedCount,
+              operationalCount: complianceResult.counts.operationalCount,
+              nonOperationalCount: complianceResult.counts.nonOperationalCount,
+              maintenanceDueCount: complianceResult.counts.maintenanceDueCount,
+              overdueCount: complianceResult.counts.overdueCount,
+              notInspectedCount: complianceResult.counts.notInspectedCount,
+              openDefectsCount: complianceResult.counts.openDefectsCount,
+              resolvedDefectsCount: complianceResult.counts.resolvedDefectsCount,
+              integrityHash,
+            },
+            update: {
+              reportType: reportTypeObj.code,
+              reportTitle: reportTypeObj.title,
+              reportSubtitle: reportTypeObj.subtitle,
+              jurisdictionCode: activeJurisdictionCode,
+              inspectionStatus: complianceResult.reportStatus,
+              compliancePercentage: complianceResult.compliancePercentage,
+              totalRegistered: complianceResult.counts.totalRegistered,
+              inspectedCount: complianceResult.counts.inspectedCount,
+              operationalCount: complianceResult.counts.operationalCount,
+              nonOperationalCount: complianceResult.counts.nonOperationalCount,
+              maintenanceDueCount: complianceResult.counts.maintenanceDueCount,
+              overdueCount: complianceResult.counts.overdueCount,
+              notInspectedCount: complianceResult.counts.notInspectedCount,
+              openDefectsCount: complianceResult.counts.openDefectsCount,
+              resolvedDefectsCount: complianceResult.counts.resolvedDefectsCount,
+              integrityHash,
+            },
+          })
+          .catch(() => null)
+      : await (db as any).inspectionReport
+          .findFirst({
+            where: { buildingId: building.id, organizationId: building.organizationId },
+            orderBy: { updatedAt: 'desc' },
+          })
+          .catch(() => null);
 
     return NextResponse.json({
       company,
@@ -686,9 +734,12 @@ export async function POST(
   { params }: { params: { buildingId: string } }
 ) {
   try {
-    const auth = await getCurrentUser(request, { skipSubscription: true });
-    if (!auth) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Admin privileges required' }, { status });
     }
 
     const building = await (db as any).building.findUnique({
@@ -699,16 +750,18 @@ export async function POST(
       return NextResponse.json({ error: 'Building not found' }, { status: 404 });
     }
 
-    if (
-      auth.organization?.id &&
-      building.organizationId &&
-      auth.organization.id !== building.organizationId &&
-      !isFounderOwner(auth.user?.email)
-    ) {
+    const isFounder = isFounderOwner(auth.user?.email);
+    if (!isFounder && (!auth.organization?.id || building.organizationId !== auth.organization.id)) {
       return NextResponse.json({ error: 'Access is denied' }, { status: 403 });
     }
 
     const body = await request.json().catch(() => ({}));
+
+    const parseOptionalDate = (val: unknown): Date | null => {
+      if (!val || typeof val !== 'string' || !val.trim()) return null;
+      const d = new Date(val);
+      return isNaN(d.getTime()) ? null : d;
+    };
 
     if (body.action === 'UPDATE_BUILDING_COMPLIANCE_FIELDS') {
       const updated = await (db as any).building.update({
@@ -719,16 +772,16 @@ export async function POST(
           buildingHeight: body.buildingHeight ? String(body.buildingHeight).trim() : null,
           localAuthority: body.localAuthority ? String(body.localAuthority).trim() : null,
           fscNumber: body.fscNumber ? String(body.fscNumber).trim() : null,
-          fscValidityDate: body.fscValidityDate ? new Date(body.fscValidityDate) : null,
+          fscValidityDate: parseOptionalDate(body.fscValidityDate),
           fireNocNumber: body.fireNocNumber ? String(body.fireNocNumber).trim() : null,
-          fireNocIssueDate: body.fireNocIssueDate ? new Date(body.fireNocIssueDate) : null,
-          fireNocExpiryDate: body.fireNocExpiryDate ? new Date(body.fireNocExpiryDate) : null,
+          fireNocIssueDate: parseOptionalDate(body.fireNocIssueDate),
+          fireNocExpiryDate: parseOptionalDate(body.fireNocExpiryDate),
         },
       });
       return NextResponse.json({ success: true, building: updated });
     }
 
-    // Create immutable snapshot version
+    // Create immutable snapshot version (strictly scoped to this building + organization)
     const reportRef =
       body.reportReferenceId ||
       `VAMC-RPT/${building.jurisdictionCode || 'GENERAL'}/${new Date().getFullYear()}/${building.id.slice(-5).toUpperCase()}`;
@@ -737,10 +790,17 @@ export async function POST(
       where: { reportReferenceId: reportRef },
     });
 
+    if (
+      inspReport &&
+      (inspReport.buildingId !== building.id || inspReport.organizationId !== building.organizationId)
+    ) {
+      return NextResponse.json({ error: 'Report reference does not belong to this building' }, { status: 403 });
+    }
+
     if (!inspReport) {
       inspReport = await (db as any).inspectionReport.create({
         data: {
-          organizationId: building.organizationId || auth.organization?.id || null,
+          organizationId: building.organizationId,
           buildingId: building.id,
           reportReferenceId: reportRef,
           reportType: body.reportType || 'FIRE_SAFETY_INSPECTION_REPORT',
@@ -775,6 +835,7 @@ export async function POST(
       templateVersion: version.templateVersion,
     });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to save report version' }, { status: 500 });
+    console.error('[POST /api/report] Error:', error);
+    return NextResponse.json({ error: 'Failed to save report version' }, { status: 500 });
   }
 }

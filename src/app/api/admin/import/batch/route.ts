@@ -1,23 +1,25 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { getCurrentUser, logAuditActivity } from '@/lib/auth';
+import { requireAdmin, logAuditActivity } from '@/lib/auth';
 import { ImportType, DuplicateStrategy } from '@/lib/excelImport';
 import { logEquipmentHistory } from '@/lib/equipmentHistory';
 import { addCalendarMonths, toDbDate, fromDbDate, todayCalendarDateString } from '@/lib/dates';
 
 export const dynamic = 'force-dynamic';
 
+const MAX_BATCH_ROWS = 500;
+
 export async function POST(request: Request) {
   try {
-    const auth = await getCurrentUser();
-    if (!auth || !auth.user || auth.profile?.role === 'TECHNICIAN') {
-      return NextResponse.json({ error: 'Unauthorized: Admin access required' }, { status: 403 });
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: 'Unauthorized: Admin access required' }, { status });
     }
 
-    const organizationId = auth.organization?.id;
-    if (!organizationId) {
-      return NextResponse.json({ error: 'No organization attached to this account' }, { status: 400 });
-    }
+    const organizationId = auth.organization.id;
 
     const body = await request.json();
     const {
@@ -52,6 +54,13 @@ export async function POST(request: Request) {
 
     if (!type || !Array.isArray(rows)) {
       return NextResponse.json({ error: 'Invalid batch payload' }, { status: 400 });
+    }
+
+    if (rows.length > MAX_BATCH_ROWS) {
+      return NextResponse.json(
+        { error: `Batch size exceeds maximum limit of ${MAX_BATCH_ROWS} rows per request.` },
+        { status: 400 }
+      );
     }
 
     let importedCount = 0;
@@ -326,7 +335,7 @@ export async function POST(request: Request) {
               serviceIntervalMonths: intervalMonths,
               lastServiceDate: lastServ,
               nextDueDate: nextDue,
-              currentStatus: 'COMPLIANT',
+              status: 'VERIFIED',
             },
           });
 
@@ -354,6 +363,10 @@ export async function POST(request: Request) {
           });
 
           if (existing) {
+            // SECURITY: Never allow updating or reassigning a UserProfile belonging to another organization or non-technician role
+            if (existing.organizationId !== organizationId || existing.role !== 'TECHNICIAN') {
+              throw new Error('Email is already registered to another account');
+            }
             if (duplicateStrategy === 'SKIP') {
               skippedCount++;
               continue;
@@ -365,7 +378,6 @@ export async function POST(request: Request) {
                   phone: parsedData.phone || existing.phone,
                   employeeId: parsedData.employeeId || existing.employeeId,
                   assignedRegion: parsedData.assignedRegion || existing.assignedRegion,
-                  organizationId,
                 },
               });
               updatedCount++;
@@ -419,7 +431,7 @@ export async function POST(request: Request) {
                 location: 'Inspection Location',
                 lastServiceDate: parsedData.date ? toDbDate(fromDbDate(parsedData.date)) : toDbDate(todayCalendarDateString()),
                 nextDueDate: toDbDate(addCalendarMonths(todayCalendarDateString(), 12)),
-                currentStatus: parsedData.status === 'PASSED' ? 'COMPLIANT' : 'OVERDUE',
+                status: parsedData.status === 'PASSED' ? 'VERIFIED' : 'OVERDUE',
               },
             });
             equipmentId = newEq.id;

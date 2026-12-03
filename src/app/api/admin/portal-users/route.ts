@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { getCurrentUser } from '@/lib/auth';
+import { requireAdmin } from '@/lib/auth';
 import { generateMagicToken } from '@/lib/portalSession';
 import { isSmtpConfigured, sendMagicLinkEmail } from '@/lib/email';
 import { SITE_CONFIG, getBaseUrl } from '@/lib/siteConfig';
@@ -8,18 +8,37 @@ import { SITE_CONFIG, getBaseUrl } from '@/lib/siteConfig';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+function sanitizePortalUser<T extends Record<string, any> | null | undefined>(u: T): T {
+  if (!u || typeof u !== 'object') return u;
+  const { magicTokenHash: _removed, ...safe } = u;
+  return safe as T;
+}
+
 export async function GET(request: Request) {
   try {
-    const auth = await getCurrentUser(request);
-    if (!auth?.organization?.id) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
     }
 
     const portalUsers = await (db as any).portalUser.findMany({
       where: {
         organizationId: auth.organization.id,
       },
-      include: {
+      select: {
+        id: true,
+        organizationId: true,
+        clientOrgId: true,
+        email: true,
+        name: true,
+        invitedByUserId: true,
+        lastLoginAt: true,
+        revokedAt: true,
+        createdAt: true,
+        updatedAt: true,
         client: {
           select: {
             id: true,
@@ -42,9 +61,12 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const auth = await getCurrentUser(request);
-    if (!auth?.organization?.id) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
     }
 
     const body = await request.json().catch(() => ({}));
@@ -130,18 +152,18 @@ export async function POST(request: Request) {
           success: true,
           mode: 'EMAIL',
           message: `Invitation email sent successfully to ${email}.`,
-          portalUser,
+          portalUser: sanitizePortalUser(portalUser),
         });
       }
     }
 
-    // FALLBACK B2: Return copyable invite link
+    // FALLBACK B2: Return copyable invite link (authenticated ORG_ADMIN only)
     return NextResponse.json({
       success: true,
       mode: 'LINK',
       inviteLink: magicLink,
       message: 'SMTP is not configured in this environment. Copy the magic invite link below to share with your client.',
-      portalUser,
+      portalUser: sanitizePortalUser(portalUser),
     });
   } catch (error: any) {
     console.error('[Admin Portal Users POST Error]:', error);
@@ -151,9 +173,12 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const auth = await getCurrentUser(request);
-    if (!auth?.organization?.id) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
     }
 
     const body = await request.json().catch(() => ({}));
@@ -193,7 +218,7 @@ export async function PATCH(request: Request) {
       },
     });
 
-    return NextResponse.json({ success: true, portalUser: updated });
+    return NextResponse.json({ success: true, portalUser: sanitizePortalUser(updated) });
   } catch (error: any) {
     console.error('[Admin Portal Users PATCH Error]:', error);
     return NextResponse.json({ error: 'Failed to update portal user' }, { status: 500 });

@@ -11,9 +11,13 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
   try {
-    const auth = await getCurrentUser(request, { skipSubscription: true });
-    if (!auth) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const { requireAdmin } = await import('@/lib/auth');
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
     }
 
     const body = await request.json().catch(() => ({}));
@@ -23,14 +27,34 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'buildingId is required' }, { status: 400 });
     }
 
-    if (!to || typeof to !== 'string' || !to.includes('@')) {
-      return NextResponse.json({ error: 'A valid recipient email (to) is required' }, { status: 400 });
+    const EMAIL_REGEX = /^[^\s@,;\r\n<>]+@[^\s@,;\r\n<>]+\.[^\s@,;\r\n<>]+$/;
+    const cleanTo = typeof to === 'string' ? to.trim() : '';
+    if (!cleanTo || !EMAIL_REGEX.test(cleanTo) || cleanTo.length > 254) {
+      return NextResponse.json({ error: 'A single valid recipient email (to) is required' }, { status: 400 });
+    }
+    if (cc && typeof cc === 'string' && cc.trim()) {
+      const ccList = cc.split(',').map((s: string) => s.trim()).filter(Boolean);
+      if (ccList.length > 3 || ccList.some((addr: string) => !EMAIL_REGEX.test(addr) || addr.length > 254)) {
+        return NextResponse.json({ error: 'CC must contain at most 3 valid email addresses' }, { status: 400 });
+      }
     }
 
-    const orgId = auth.organization?.id || null;
+    const orgId = auth.organization.id;
 
-    const building = await (db as any).building.findUnique({
-      where: { id: buildingId },
+    // Persistent per-organization rate limit (max 40 outbound emails per hour)
+    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+    const recentSentCount = await (db as any).emailLog
+      .count({ where: { organizationId: orgId, createdAt: { gte: oneHourAgo } } })
+      .catch(() => 0);
+    if (recentSentCount >= 40) {
+      return NextResponse.json(
+        { error: 'Hourly email limit reached for your organization. Please try again later.' },
+        { status: 429 }
+      );
+    }
+
+    const building = await (db as any).building.findFirst({
+      where: { id: buildingId, organizationId: orgId },
       include: {
         client: true,
         defects: {
@@ -60,10 +84,6 @@ export async function POST(request: Request) {
 
     if (!building) {
       return NextResponse.json({ error: 'Building not found' }, { status: 404 });
-    }
-
-    if (orgId && building.organizationId && building.organizationId !== orgId) {
-      return NextResponse.json({ error: 'Access is denied' }, { status: 403 });
     }
 
     const org = auth.organization || {};

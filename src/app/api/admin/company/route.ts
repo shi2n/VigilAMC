@@ -1,28 +1,35 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { getAuthenticatedActor } from '@/lib/techSession';
+import { requireAdmin } from '@/lib/auth';
+import { sanitizeProfile } from '@/lib/techSession';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   try {
-    const auth = await getAuthenticatedActor(request);
-    if (!auth || !auth.organization) {
-      return NextResponse.json({ error: 'Unauthorized: Valid authentication required' }, { status: 401 });
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: status === 401 ? 'Unauthorized: Valid authentication required' : 'Forbidden' }, { status });
     }
 
-    return NextResponse.json({ company: auth.organization, profile: auth.profile });
+    return NextResponse.json({ company: auth.organization, profile: sanitizeProfile(auth.profile) });
   } catch (error: any) {
     console.error('Error fetching company:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
 
 export async function PUT(request: Request) {
   try {
-    const auth = await getAuthenticatedActor(request);
-    if (!auth || !auth.organization) {
-      return NextResponse.json({ error: 'Unauthorized: Valid authentication required' }, { status: 401 });
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: status === 401 ? 'Unauthorized: Valid authentication required' : 'Forbidden' }, { status });
     }
 
     const body = await request.json();
@@ -85,10 +92,10 @@ export async function PUT(request: Request) {
       });
     }
 
-    return NextResponse.json({ success: true, company, profile: updatedProfile });
+    return NextResponse.json({ success: true, company, profile: sanitizeProfile(updatedProfile) });
   } catch (error: any) {
     console.error('Error updating company:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to update company' }, { status: 500 });
   }
 }
 

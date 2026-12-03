@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { checkVerifyRateLimit } from '@/lib/portalSession';
@@ -22,11 +23,13 @@ export async function GET(
       return NextResponse.json({ error: 'Record not available' }, { status: 404 });
     }
 
-    // Rate-limiting: max 30 lookups per minute per IP
+    // Rate-limiting: max 30 lookups per minute per IP (prefer Vercel trusted IP header)
     const ip =
+      request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() ||
       request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
       request.headers.get('x-real-ip') ||
       'anonymous';
+    const hashedIp = crypto.createHash('sha256').update(`vigilamc:verify:${ip}`).digest('hex').slice(0, 16);
     const rateCheck = checkVerifyRateLimit(ip);
     if (!rateCheck.allowed) {
       return NextResponse.json(
@@ -157,14 +160,14 @@ export async function GET(
         return NextResponse.json({ error: 'Record not available' }, { status: 404 });
       }
 
-      // Log verification attempt
+      // Log verification attempt (hashed IP only)
       await (db as any).reportVerificationLog
         .create({
           data: {
             inspectionReportId: inspReport?.id || null,
             queriedRef: queryRef,
             verificationResult: 'VERIFIED_AUTHENTIC',
-            ipHash: ip.slice(0, 16),
+            ipHash: hashedIp,
             userAgent: request.headers.get('user-agent')?.slice(0, 120) || null,
           },
         })
@@ -235,15 +238,6 @@ export async function GET(
     });
 
     if (!equipment || !equipment.building) {
-      await (db as any).reportVerificationLog
-        .create({
-          data: {
-            queriedRef: queryRef,
-            verificationResult: 'NOT_FOUND',
-            ipHash: ip.slice(0, 16),
-          },
-        })
-        .catch(() => null);
       return NextResponse.json({ error: 'Record not available' }, { status: 404 });
     }
 
@@ -284,7 +278,7 @@ export async function GET(
         data: {
           queriedRef: queryRef,
           verificationResult: 'ASSET_VERIFIED',
-          ipHash: ip.slice(0, 16),
+          ipHash: hashedIp,
         },
       })
       .catch(() => null);

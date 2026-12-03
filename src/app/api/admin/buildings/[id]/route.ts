@@ -11,9 +11,13 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
-    const auth = await getCurrentUser();
-    if (!auth || !auth.organization) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const { requireAdmin } = await import('@/lib/auth');
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
     }
 
     const building = await (db as any).building.findFirst({
@@ -85,6 +89,31 @@ export async function PUT(
     const repCycle = reportingCycle !== undefined ? reportingCycle : existing.reportingCycle;
     const computedInterval = cycleIntervalMos !== undefined ? Number(cycleIntervalMos) : (repCycle ? intervalMap[repCycle] : existing.cycleIntervalMos);
 
+    // SECURITY: Validate clientId belongs to caller's organization before attaching
+    let resolvedClientId = existing.clientId;
+    if (clientId !== undefined) {
+      if (clientId === null || String(clientId).trim() === '') {
+        resolvedClientId = null;
+      } else {
+        const verifiedClient = await (db as any).client.findFirst({
+          where: { id: String(clientId).trim(), organizationId: auth.organization.id },
+          select: { id: true },
+        });
+        if (!verifiedClient) {
+          return NextResponse.json({ error: 'Client not found in your organization' }, { status: 404 });
+        }
+        resolvedClientId = verifiedClient.id;
+      }
+    }
+
+    const parsedNextFilingDate = nextFilingDueDate
+      ? (() => {
+          const p = extractCalendarDateParts(nextFilingDueDate);
+          const d = p ? new Date(Date.UTC(p.year, p.month - 1, p.day)) : new Date(nextFilingDueDate);
+          return isNaN(d.getTime()) ? existing.nextFilingDueDate : d;
+        })()
+      : existing.nextFilingDueDate;
+
     const updated = await (db as any).building.update({
       where: { id: params.id },
       data: {
@@ -95,8 +124,8 @@ export async function PUT(
         complianceRuleName: complianceRuleName !== undefined ? (complianceRuleName ? complianceRuleName.trim() : null) : existing.complianceRuleName,
         complianceCycle: complianceCycle !== undefined ? complianceCycle : (repCycle || existing.complianceCycle),
         cycleIntervalMos: computedInterval || 6,
-        nextFilingDueDate: nextFilingDueDate ? (() => { const p = extractCalendarDateParts(nextFilingDueDate); return p ? new Date(Date.UTC(p.year, p.month - 1, p.day)) : new Date(nextFilingDueDate); })() : existing.nextFilingDueDate,
-        clientId: clientId !== undefined ? clientId : existing.clientId,
+        nextFilingDueDate: parsedNextFilingDate,
+        clientId: resolvedClientId,
       },
       include: { client: true },
     });

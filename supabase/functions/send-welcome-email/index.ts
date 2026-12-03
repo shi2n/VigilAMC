@@ -21,11 +21,44 @@ const JSON_HEADERS = {
   "Content-Type": "application/json",
 };
 
+function timingSafeEqual(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const aBytes = enc.encode(a);
+  const bBytes = enc.encode(b);
+  if (aBytes.length !== bBytes.length) return false;
+  let diff = 0;
+  for (let i = 0; i < aBytes.length; i++) {
+    diff |= aBytes[i] ^ bBytes[i];
+  }
+  return diff === 0;
+}
+
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method !== "POST") {
     return new Response(
       JSON.stringify({ error: "Method not allowed. Expected POST." }),
       { status: 405, headers: JSON_HEADERS },
+    );
+  }
+
+  // SECURITY: Authenticate internal Supabase Database Webhook requests via shared secret
+  const expectedSecret = Deno.env.get("WELCOME_EMAIL_WEBHOOK_SECRET")?.trim();
+  if (!expectedSecret) {
+    console.error("[send-welcome-email] WELCOME_EMAIL_WEBHOOK_SECRET is not configured.");
+    return new Response(
+      JSON.stringify({ error: "Webhook authentication is not configured." }),
+      { status: 500, headers: JSON_HEADERS },
+    );
+  }
+  const providedSecret =
+    req.headers.get("x-webhook-secret")?.trim() ||
+    (req.headers.get("authorization")?.startsWith("Bearer ")
+      ? req.headers.get("authorization")!.slice(7).trim()
+      : "");
+  if (!providedSecret || !timingSafeEqual(providedSecret, expectedSecret)) {
+    return new Response(
+      JSON.stringify({ error: "Unauthorized" }),
+      { status: 401, headers: JSON_HEADERS },
     );
   }
 
@@ -36,6 +69,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return new Response(
       JSON.stringify({ error: "Invalid JSON payload." }),
       { status: 400, headers: JSON_HEADERS },
+    );
+  }
+
+  if (payload.schema !== "auth" || payload.table !== "users") {
+    return new Response(
+      JSON.stringify({ skipped: true, reason: "Unexpected webhook table." }),
+      { status: 200, headers: JSON_HEADERS },
     );
   }
 
@@ -115,11 +155,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
       });
       return new Response(
         JSON.stringify({
-          error: "Failed to send welcome email via Resend.",
-          status: resendResponse.status,
-          details: responseData,
+          error: "Failed to send welcome email.",
         }),
-        { status: resendResponse.status, headers: JSON_HEADERS },
+        { status: 502, headers: JSON_HEADERS },
       );
     }
 

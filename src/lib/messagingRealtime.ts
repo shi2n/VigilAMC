@@ -214,10 +214,15 @@ function attachManagedChannel(params: {
         }
       )
       .on('broadcast', { event: 'message_insert' }, (msg: any) => {
-        const row = msg?.payload as RealtimeMessageRow | undefined;
-        if (row) {
-          dispatchInsert(row);
+        const row = msg?.payload as (RealtimeMessageRow & { sync_only?: boolean }) | undefined;
+        if (!row) return;
+        // SECURITY: Treat broadcast events as untrusted sync hints; fetch authoritative content
+        // over authenticated HTTP API instead of rendering unverified broadcast bodies directly.
+        if (row.sync_only || (!row.body && !row.attachment_url)) {
+          Promise.resolve(params.onPollFallback()).catch(() => null);
+          return;
         }
+        Promise.resolve(params.onPollFallback()).catch(() => null);
       })
       .on('broadcast', { event: 'message_read' }, (msg: any) => {
         const info = msg?.payload as

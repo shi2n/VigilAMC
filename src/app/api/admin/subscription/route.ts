@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { requireAdmin, logAuditActivity } from '@/lib/auth';
+import { requireAdmin, isPlatformOwner, logAuditActivity } from '@/lib/auth';
 import { getAgencySubscriptionAndUsage, PLAN_CONFIGS, getPlanConfig } from '@/lib/plans';
 
 export const dynamic = 'force-dynamic';
@@ -49,6 +49,21 @@ export async function POST(request: Request) {
       (currentSub.plan === 'ENTERPRISE' && (normalizedPlan === 'PRO' || normalizedPlan === 'BASIC')) ||
       (currentSub.plan === 'PRO' && normalizedPlan === 'BASIC');
 
+    const calculatedAmount =
+      billingCycle === 'ANNUAL' ? targetConfig.priceAnnualMonthly : targetConfig.priceMonthly;
+
+    // SECURITY: Direct client-initiated upgrades to paid plans require verified payment confirmation
+    // (only downgrades, zero-cost plans, or platform owner overrides may mutate subscription directly here).
+    if (!isDowngrade && calculatedAmount > 0 && !isPlatformOwner(auth)) {
+      return NextResponse.json(
+        {
+          error: 'Paid plan upgrades require verified checkout payment confirmation.',
+          code: 'PAYMENT_REQUIRED',
+        },
+        { status: 402 }
+      );
+    }
+
     let warningMessage: string | null = null;
 
     if (isDowngrade) {
@@ -76,9 +91,6 @@ export async function POST(request: Request) {
           `Your subscription was changed to ${targetConfig.name}. Note: ${warnings.join('; ')}. All existing records and accounts have been preserved, but you will not be able to create new items until usage is brought within the new plan limits.`;
       }
     }
-
-    const calculatedAmount =
-      billingCycle === 'ANNUAL' ? targetConfig.priceAnnualMonthly : targetConfig.priceMonthly;
 
     const now = new Date();
     const renewalDays = billingCycle === 'ANNUAL' ? 365 : 30;

@@ -7,7 +7,7 @@ const config: CapacitorConfig = {
   backgroundColor: '#FFF8F2',
   server: {
     url: 'https://www.vigilamc.com/technician',
-    allowNavigation: ['www.vigilamc.com', 'vigilamc.com', '*.vigilamc.com'],
+    allowNavigation: ['www.vigilamc.com', 'vigilamc.com'],
     cleartext: false,
     androidScheme: 'https',
   },

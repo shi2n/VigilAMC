@@ -6,10 +6,16 @@ import { isFounderOwner } from '@/lib/founderAuth';
 export const dynamic = 'force-dynamic';
 
 function sanitizeNextPath(rawNext: string | null): string {
-  if (rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//')) {
-    return rawNext;
+  if (!rawNext || !rawNext.startsWith('/') || rawNext.startsWith('//') || rawNext.includes('\\')) {
+    return '/dashboard';
   }
-  return '/dashboard';
+  try {
+    const resolved = new URL(rawNext, 'https://vigilamc.com');
+    if (resolved.origin !== 'https://vigilamc.com') return '/dashboard';
+    return `${resolved.pathname}${resolved.search}${resolved.hash}`;
+  } catch {
+    return '/dashboard';
+  }
 }
 
 export async function GET(request: Request) {
@@ -49,7 +55,13 @@ export async function GET(request: Request) {
               });
             }
 
+            if (profile?.status === 'INACTIVE' || profile?.status === 'SUSPENDED') {
+              await supabase.auth.signOut().catch(() => {});
+              return NextResponse.redirect(`${origin}/login?error=account_deactivated`);
+            }
+
             if (profile?.role === 'TECHNICIAN') {
+              await supabase.auth.signOut().catch(() => {});
               return NextResponse.redirect(`${origin}/login?error=technician_app_required`);
             }
 

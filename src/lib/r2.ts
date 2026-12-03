@@ -319,10 +319,13 @@ export async function uploadToR2({
   };
 }
 
-export async function deleteFromR2(keyOrUrl: string): Promise<void> {
+export async function deleteFromR2(keyOrUrl: string, organizationId?: string): Promise<void> {
   const { bucketName, publicUrl, accountId, accessKeyId, secretAccessKey, isConfigured } = getR2Config();
 
-  if (!isConfigured || !keyOrUrl) return;
+  if (!isConfigured || !keyOrUrl || !organizationId) return;
+
+  const safeOrgId = String(organizationId).replace(/[^a-zA-Z0-9_-]/g, '');
+  if (!safeOrgId) return;
 
   let cleanKey = keyOrUrl.trim();
   if (cleanKey.startsWith(publicUrl)) {
@@ -330,13 +333,26 @@ export async function deleteFromR2(keyOrUrl: string): Promise<void> {
   } else if (cleanKey.startsWith('http://') || cleanKey.startsWith('https://')) {
     try {
       const parsed = new URL(cleanKey);
+      const allowedPublicHost = publicUrl ? new URL(publicUrl).host.toLowerCase() : '';
+      const privateR2Host = `${accountId}.r2.cloudflarestorage.com`.toLowerCase();
+      const targetHost = parsed.host.toLowerCase();
+      if (targetHost !== allowedPublicHost && targetHost !== privateR2Host) {
+        return; // Refuse to parse/delete keys from untrusted external hosts
+      }
       cleanKey = parsed.pathname;
     } catch {
       return;
     }
   }
   cleanKey = cleanKey.replace(/^\/+/, '');
-  if (!cleanKey) return;
+  if (!cleanKey || cleanKey.includes('..')) return;
+
+  // SECURITY: Enforce strict tenant prefix ownership before issuing DELETE
+  const allowedOrgPrefix = `orgs/${safeOrgId}/`;
+  const allowedPrivatePrefix = `private-evidence/orgs/${safeOrgId}/`;
+  if (!cleanKey.startsWith(allowedOrgPrefix) && !cleanKey.startsWith(allowedPrivatePrefix)) {
+    return;
+  }
 
   const encodedKey = encodeR2Path(cleanKey);
   const host = `${accountId}.r2.cloudflarestorage.com`;
@@ -469,14 +485,36 @@ export async function ensureR2PhotoUrl(params: {
       throw new Error('Image exceeds maximum allowed size of 4 MB.');
     }
 
+    // SECURITY: Verify real image magic bytes (JPEG/PNG/WebP) to prevent HTML/SVG/polyglot uploads
+    const isJpeg = buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+    const isPng =
+      buffer.length >= 8 &&
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47 &&
+      buffer[4] === 0x0d &&
+      buffer[5] === 0x0a &&
+      buffer[6] === 0x1a &&
+      buffer[7] === 0x0a;
+    const isWebp =
+      buffer.length >= 12 &&
+      buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buffer.subarray(8, 12).toString('ascii') === 'WEBP';
+    const verifiedMime = isJpeg ? 'image/jpeg' : isPng ? 'image/png' : isWebp ? 'image/webp' : null;
+    if (!verifiedMime) {
+      throw new Error('Invalid image file contents. Only authentic JPEG, PNG, and WebP images are permitted.');
+    }
+    const verifiedExt = ALLOWED_MIME_EXT[verifiedMime];
+
     const safeOrgId = (organizationId || 'common').replace(/[^a-zA-Z0-9_-]/g, '');
     const safeFolder = ['inspections', 'equipment', 'defects'].includes(folder) ? folder : 'equipment';
-    const key = `orgs/${safeOrgId}/${safeFolder}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+    const key = `orgs/${safeOrgId}/${safeFolder}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${verifiedExt}`;
 
     const uploaded = await uploadToR2({
       key,
       body: buffer,
-      contentType: mimeType === 'image/jpg' ? 'image/jpeg' : mimeType,
+      contentType: verifiedMime,
     });
     return uploaded.url;
   }

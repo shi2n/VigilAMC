@@ -3,6 +3,20 @@ import { db } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
+const resolveRateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function checkResolveRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const entry = resolveRateBuckets.get(ip);
+  if (!entry || now > entry.resetAt) {
+    resolveRateBuckets.set(ip, { count: 1, resetAt: now + 15 * 60 * 1000 });
+    return true;
+  }
+  if (entry.count >= 20) return false;
+  entry.count += 1;
+  return true;
+}
+
 function cleanDigits(raw: string): string {
   const digits = (raw || '').replace(/\D/g, '');
   if (digits.length === 12 && digits.startsWith('91')) {
@@ -16,6 +30,18 @@ function cleanDigits(raw: string): string {
 
 export async function POST(request: Request) {
   try {
+    const clientIp =
+      request.headers.get('x-vercel-forwarded-for')?.split(',')[0].trim() ||
+      request.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
+      request.headers.get('x-real-ip') ||
+      'unknown';
+    if (!checkResolveRateLimit(clientIp)) {
+      return NextResponse.json(
+        { error: 'Too many lookup requests. Please wait and try again.' },
+        { status: 429 }
+      );
+    }
+
     const body = await request.json().catch(() => ({}));
     const rawIdentifier = String(body?.identifier || '').trim();
 
@@ -77,32 +103,38 @@ export async function POST(request: Request) {
       const first5 = last10.slice(0, 5);
       const second5 = last10.slice(5);
 
-      // Search user profiles whose phone ends with the 10-digit number or whose internal email starts with it
+      // Search ONLY exact 10-digit phone or exact generated technician email (never 5-digit prefix or candidates[0])
       const candidates = await (db as any).userProfile
         .findMany({
           where: {
             OR: [
               { phone: { contains: last10 } },
               { phone: { contains: `${first5} ${second5}` } },
-              { phone: { contains: first5 } },
+              { phone: { contains: `${first5}-${second5}` } },
               { email: `${last10}@tech.vigilamc.app` },
               { email: `${digits}@tech.vigilamc.app` },
             ],
           },
           select: { email: true, phone: true, status: true, role: true },
           orderBy: { createdAt: 'desc' },
+          take: 10,
         })
         .catch(() => []);
+
+      const isExactPhoneMatch = (c: any) =>
+        cleanDigits(c.phone || '').slice(-10) === last10 ||
+        c.email === `${last10}@tech.vigilamc.app` ||
+        c.email === `${digits}@tech.vigilamc.app`;
 
       const matched =
         candidates.find(
           (c: any) =>
-            cleanDigits(c.phone || '').slice(-10) === last10 &&
+            isExactPhoneMatch(c) &&
             c.status === 'ACTIVE' &&
             (c.role === 'TECHNICIAN' || c.role === 'ORG_ADMIN')
         ) ||
-        candidates.find((c: any) => cleanDigits(c.phone || '').slice(-10) === last10) ||
-        candidates[0];
+        candidates.find((c: any) => isExactPhoneMatch(c)) ||
+        null;
 
       if (matched) {
         if (matched.status === 'INACTIVE' || matched.status === 'SUSPENDED') {

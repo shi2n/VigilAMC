@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { getAuthenticatedActor } from '@/lib/techSession';
-import { logAuditActivity } from '@/lib/auth';
+import { requireAdmin, logAuditActivity } from '@/lib/auth';
 import { runAutoSchedulerForOrg } from '@/lib/autoScheduler';
 
 export const dynamic = 'force-dynamic';
@@ -10,15 +9,18 @@ const CYCLE_MONTHS: Record<string, number> = {
   MONTHLY: 1,
   QUARTERLY: 3,
   HALF_YEARLY: 6,
-   'HALF-YEARLY': 6,
+  'HALF-YEARLY': 6,
   YEARLY: 12,
 };
 
 export async function GET(request: Request) {
   try {
-    const auth = await getAuthenticatedActor(request);
-    if (!auth || !auth.organization) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
     }
 
     const orgId = auth.organization.id;
@@ -58,9 +60,12 @@ export async function GET(request: Request) {
 
 export async function PUT(request: Request) {
   try {
-    const auth = await getAuthenticatedActor(request);
-    if (!auth || !auth.organization) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
     }
 
     const orgId = auth.organization.id;
@@ -195,9 +200,12 @@ export async function PUT(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const auth = await getAuthenticatedActor(request);
-    if (!auth || !auth.organization) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
     }
 
     const body = await request.json().catch(() => ({}));

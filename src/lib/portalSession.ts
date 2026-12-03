@@ -3,11 +3,26 @@ import { cookies } from 'next/headers';
 import { db } from '@/lib/db';
 
 export const PORTAL_COOKIE_NAME = 'vigil_portal_session';
-const SESSION_SECRET =
-  process.env.SUPABASE_SECRET_KEY ||
-  process.env.SUPABASE_SERVICE_ROLE_KEY ||
-  process.env.NEXTAUTH_SECRET ||
-  'vigilamc-secure-portal-session-secret-key-2026';
+
+function getPortalSessionSecret(): string {
+  const dedicated =
+    process.env.PORTAL_SESSION_SECRET ||
+    process.env.NEXTAUTH_SECRET;
+  if (dedicated) return dedicated;
+
+  // Domain-separated HMAC key derivation from server secret if dedicated key is not yet set
+  const serverBase =
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (serverBase) {
+    return crypto.createHmac('sha256', 'vigilamc:portal-session:v1').update(serverBase).digest('hex');
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('CRITICAL: PORTAL_SESSION_SECRET or server secret is not configured in production.');
+  }
+  return 'vigilamc-dev-only-portal-secret';
+}
 
 // In-memory sliding window rate-limiter: max 5 requests per hour per email
 interface RateLimitEntry {
@@ -81,7 +96,7 @@ export function signPortalSession(data: Omit<PortalSessionData, 'issuedAt'>): st
   };
   const jsonStr = JSON.stringify(payload);
   const b64 = Buffer.from(jsonStr).toString('base64url');
-  const signature = crypto.createHmac('sha256', SESSION_SECRET).update(b64).digest('base64url');
+  const signature = crypto.createHmac('sha256', getPortalSessionSecret()).update(b64).digest('base64url');
   return `${b64}.${signature}`;
 }
 
@@ -90,7 +105,7 @@ export function verifyPortalSessionToken(rawToken: string): PortalSessionData | 
   const [b64, signature] = rawToken.split('.');
   if (!b64 || !signature) return null;
 
-  const expectedSig = crypto.createHmac('sha256', SESSION_SECRET).update(b64).digest('base64url');
+  const expectedSig = crypto.createHmac('sha256', getPortalSessionSecret()).update(b64).digest('base64url');
   const sigBuf = Buffer.from(signature);
   const expBuf = Buffer.from(expectedSig);
   if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {

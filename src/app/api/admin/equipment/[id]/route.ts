@@ -22,9 +22,13 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
-    const auth = await getCurrentUser();
-    if (!auth || !auth.organization) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const { requireAdmin } = await import('@/lib/auth');
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
     }
 
     const equipment = await (db as any).equipment.findFirst({
@@ -111,6 +115,19 @@ export async function PUT(
         : null;
     const derivedStatus = deriveEquipmentDbStatus(finalNextDueDate);
 
+    // SECURITY: Verify target buildingId belongs to caller's organization
+    let resolvedBuildingId = existing.buildingId;
+    if (buildingId !== undefined && buildingId !== existing.buildingId) {
+      const verifiedBldg = await (db as any).building.findFirst({
+        where: { id: String(buildingId).trim(), organizationId: auth.organization.id },
+        select: { id: true },
+      });
+      if (!verifiedBldg) {
+        return NextResponse.json({ error: 'Target building not found in your organization' }, { status: 404 });
+      }
+      resolvedBuildingId = verifiedBldg.id;
+    }
+
     const updated = await (db as any).equipment.update({
       where: { id: params.id },
       data: {
@@ -124,7 +141,7 @@ export async function PUT(
         serviceIntervalMonths:
           serviceIntervalMonths !== undefined ? Number(serviceIntervalMonths) : existing.serviceIntervalMonths,
         status: nextDueDate ? derivedStatus : status !== undefined ? status : derivedStatus,
-        buildingId: buildingId !== undefined ? buildingId : existing.buildingId,
+        buildingId: resolvedBuildingId,
         photoUrl:
           photoUrl !== undefined
             ? await ensureR2PhotoUrl({ photoUrl, organizationId: auth.organization.id, folder: 'equipment' })
@@ -224,7 +241,7 @@ export async function DELETE(
     }
 
     if (existing.photoUrl && existing.photoUrl.includes('.r2.dev/')) {
-      deleteFromR2(existing.photoUrl).catch(() => {});
+      deleteFromR2(existing.photoUrl, auth.organization.id).catch(() => {});
     }
     await (db as any).equipment.delete({ where: { id: params.id } });
 

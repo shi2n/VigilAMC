@@ -560,12 +560,13 @@ export async function sendEmail(options: SendEmailOptions): Promise<EmailResult>
     };
   }
 
-  // 3. In production without credentials -> typed CONFIG_MISSING
+  // 3. In production without credentials -> typed CONFIG_MISSING (do not expose env var names)
   const missingVars = getMissingSmtpEnvVars();
+  console.error('[Email] SMTP credentials missing in environment:', missingVars.join(', '));
   return {
     success: false,
     errorCode: 'CONFIG_MISSING',
-    message: `Email not configured: ${missingVars.length > 0 ? missingVars.join(', ') : 'ZOHO_SMTP_*'} missing in environment`,
+    message: 'Email delivery service is not configured on this server.',
   };
 }
 
@@ -886,13 +887,13 @@ export async function sendMagicLinkEmail(data: MagicLinkEmailData): Promise<Emai
   You have been invited to access the VigilAMC Client Portal for <strong>${escapeHtml(agency)}</strong>. Click the button below to inspect your building compliance records, view verified inspection reports, and download Form-B certificates:
 </p>
 <div style="text-align: center; margin: 28px 0;">
-  <a href="${data.magicLink}" style="display: inline-block; background-color: #EA580C; color: #FFFFFF; text-decoration: none; font-weight: 700; font-size: 15px; padding: 12px 28px; border-radius: 8px; box-shadow: 0 2px 8px rgba(234, 88, 12, 0.35);">
+  <a href="${escapeHtml(data.magicLink)}" style="display: inline-block; background-color: #EA580C; color: #FFFFFF; text-decoration: none; font-weight: 700; font-size: 15px; padding: 12px 28px; border-radius: 8px; box-shadow: 0 2px 8px rgba(234, 88, 12, 0.35);">
     Sign In to Client Portal &rarr;
   </a>
 </div>
 <p style="font-size: 12px; line-height: 1.5; color: #78716C; margin-top: 24px;">
   Or copy and paste this link into your browser:<br>
-  <a href="${data.magicLink}" style="color: #EA580C; word-break: break-all;">${data.magicLink}</a>
+  <a href="${escapeHtml(data.magicLink)}" style="color: #EA580C; word-break: break-all;">${escapeHtml(data.magicLink)}</a>
 </p>
 <p style="font-size: 11.5px; color: #78716C; margin-top: 16px;">
   ⏱️ This link is single-use and expires in <strong>${minutes} minutes</strong>. If you did not request access, please disregard this email.

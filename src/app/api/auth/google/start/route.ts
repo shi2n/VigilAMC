@@ -1,27 +1,42 @@
 import crypto from 'crypto';
 import { NextResponse } from 'next/server';
+import { getBaseUrl } from '@/lib/siteConfig';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const GOOGLE_OAUTH_STATE_COOKIE = 'vigil_google_oauth_state';
 
-function sanitizeNextPath(rawNext: string | null): string {
-  if (rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//')) {
-    return rawNext;
+function getOAuthStateSecret(): string {
+  const base =
+    process.env.GOOGLE_CLIENT_SECRET ||
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.NEXTAUTH_SECRET;
+  if (base) {
+    return crypto.createHmac('sha256', 'vigilamc:google-oauth-state:v1').update(base).digest('hex');
   }
-  return '/dashboard';
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('CRITICAL: Missing OAuth state signing secret in production.');
+  }
+  return 'vigilamc-dev-only-oauth-state-secret';
+}
+
+function sanitizeNextPath(rawNext: string | null): string {
+  if (!rawNext || !rawNext.startsWith('/') || rawNext.startsWith('//') || rawNext.includes('\\')) {
+    return '/dashboard';
+  }
+  try {
+    const resolved = new URL(rawNext, 'https://vigilamc.com');
+    if (resolved.origin !== 'https://vigilamc.com') return '/dashboard';
+    return `${resolved.pathname}${resolved.search}${resolved.hash}`;
+  } catch {
+    return '/dashboard';
+  }
 }
 
 function getCallbackOrigin(request: Request): string {
-  const url = new URL(request.url);
-  const forwardedHost = request.headers.get('x-forwarded-host') || request.headers.get('host');
-  const forwardedProto = request.headers.get('x-forwarded-proto') || (url.protocol === 'http:' ? 'http' : 'https');
-
-  if (forwardedHost) {
-    return `${forwardedProto}://${forwardedHost}`;
-  }
-  return url.origin;
+  return getBaseUrl(request);
 }
 
 export async function GET(request: Request) {
@@ -59,10 +74,21 @@ export async function GET(request: Request) {
   googleAuthUrl.searchParams.set('state', state);
   googleAuthUrl.searchParams.set('nonce', hashedNonce);
 
-  const cookiePayload = Buffer.from(
-    JSON.stringify({ state, rawNonce, next, redirectUri }),
+  const payloadB64 = Buffer.from(
+    JSON.stringify({
+      state,
+      rawNonce,
+      next,
+      redirectUri,
+      exp: Date.now() + 10 * 60 * 1000,
+    }),
     'utf8'
   ).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getOAuthStateSecret())
+    .update(payloadB64)
+    .digest('base64url');
+  const cookiePayload = `${payloadB64}.${sig}`;
 
   const response = NextResponse.redirect(googleAuthUrl.toString(), 302);
   response.cookies.set(GOOGLE_OAUTH_STATE_COOKIE, cookiePayload, {

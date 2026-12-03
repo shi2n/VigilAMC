@@ -6,11 +6,11 @@ import { calendarDayDiff, fromDbDate, todayCalendarDateString } from '@/lib/date
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const auth = await getCurrentUser();
+    const auth = await getCurrentUser(request);
     if (!auth || !auth.organization) {
-      return NextResponse.json({ buildings: [] });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const isTechnician = auth.profile?.role === 'TECHNICIAN';
@@ -99,9 +99,12 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const auth = await getCurrentUser();
+    const auth = await getCurrentUser(request);
     if (!auth || !auth.organization) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    if (auth.profile?.role !== 'ORG_ADMIN' && auth.profile?.role !== 'SUPER_ADMIN') {
+      return NextResponse.json({ error: 'Forbidden: Agency administrator access required' }, { status: 403 });
     }
 
     const body = await request.json();

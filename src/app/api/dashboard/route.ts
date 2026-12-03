@@ -10,21 +10,10 @@ export async function GET(request: Request) {
   try {
     const auth = await getCurrentUser(request);
     if (!auth || !auth.organization) {
-      return NextResponse.json({
-        authenticated: false,
-        kpis: {
-          totalBuildings: 0,
-          totalEquipments: 0,
-          compliantCount: 0,
-          dueCount: 0,
-          overdueCount: 0,
-          complianceRate: 100,
-          openDefects: 0,
-          inspectionsCompleted: 0,
-        },
-        buildings: [],
-        equipments: [],
-      });
+      return NextResponse.json({ error: 'Unauthorized', authenticated: false }, { status: 401 });
+    }
+    if (auth.profile?.role !== 'ORG_ADMIN' && auth.profile?.role !== 'SUPER_ADMIN') {
+      return NextResponse.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
     }
 
     const organizationId = auth.organization.id;

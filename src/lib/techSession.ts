@@ -9,12 +9,31 @@ export const TECH_SESSION_COOKIE = 'vigil_tech_session';
 const TOKEN_EXPIRY_SECONDS = 30 * 24 * 60 * 60; // 30 days
 
 function getSecretKey(): string {
-  const secret =
+  const dedicated =
+    process.env.TECH_SESSION_SECRET ||
     process.env.NEXTAUTH_SECRET ||
-    process.env.SUPABASE_JWT_SECRET ||
-    process.env.DATABASE_URL ||
-    'vigilamc-secure-default-key-production-safety';
-  return secret;
+    process.env.SUPABASE_JWT_SECRET;
+  if (dedicated) return dedicated;
+
+  // Domain-separated HMAC key derivation if dedicated secret is not yet configured
+  const serverBase =
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.DATABASE_URL;
+  if (serverBase) {
+    return crypto.createHmac('sha256', 'vigilamc:tech-session:v1').update(serverBase).digest('hex');
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('CRITICAL: TECH_SESSION_SECRET or server secret is not configured in production.');
+  }
+  return 'vigilamc-dev-only-tech-secret';
+}
+
+export function sanitizeProfile<T extends Record<string, any> | null | undefined>(profile: T): T {
+  if (!profile || typeof profile !== 'object') return profile;
+  const { passwordHash: _removed, ...safe } = profile;
+  return safe as T;
 }
 
 /**
@@ -106,8 +125,8 @@ export function verifyTechSessionToken(token: string): TechSessionPayload | null
     const jsonStr = Buffer.from(payloadB64, 'base64url').toString('utf8');
     const parsed = JSON.parse(jsonStr) as TechSessionPayload;
 
-    if (!parsed || !parsed.userId) return null;
-    if (parsed.exp && parsed.exp < Math.floor(Date.now() / 1000)) {
+    if (!parsed || !parsed.userId || typeof parsed.exp !== 'number') return null;
+    if (parsed.exp < Math.floor(Date.now() / 1000)) {
       return null; // Expired
     }
 
@@ -319,7 +338,12 @@ export async function getAuthenticatedActor(req?: Request): Promise<Authenticate
                 assignedBuildings: { include: { building: true } },
               },
             });
-            if (profile && profile.status !== 'INACTIVE' && profile.status !== 'SUSPENDED') {
+            if (
+              profile &&
+              profile.role === 'TECHNICIAN' &&
+              profile.status !== 'INACTIVE' &&
+              profile.status !== 'SUSPENDED'
+            ) {
               console.log('[Auth] Accepted path: VTECH_SESSION (Bearer)');
               let subscription = profile.organization?.subscription || null;
               if (!subscription && profile.organizationId) {
@@ -327,7 +351,7 @@ export async function getAuthenticatedActor(req?: Request): Promise<Authenticate
               }
               return {
                 user: { id: profile.id, email: profile.email },
-                profile,
+                profile: sanitizeProfile(profile),
                 organization: profile.organization || null,
                 subscription,
               };
@@ -370,7 +394,12 @@ export async function getAuthenticatedActor(req?: Request): Promise<Authenticate
             assignedBuildings: { include: { building: true } },
           },
         });
-        if (profile && profile.status !== 'INACTIVE' && profile.status !== 'SUSPENDED') {
+        if (
+          profile &&
+          profile.role === 'TECHNICIAN' &&
+          profile.status !== 'INACTIVE' &&
+          profile.status !== 'SUSPENDED'
+        ) {
           console.log('[Auth] Accepted path: VTECH_SESSION (Cookie)');
           let subscription = profile.organization?.subscription || null;
           if (!subscription && profile.organizationId) {
@@ -378,7 +407,7 @@ export async function getAuthenticatedActor(req?: Request): Promise<Authenticate
           }
           return {
             user: { id: profile.id, email: profile.email },
-            profile,
+            profile: sanitizeProfile(profile),
             organization: profile.organization || null,
             subscription,
           };
@@ -408,8 +437,14 @@ export async function getAuthenticatedActor(req?: Request): Promise<Authenticate
       },
     });
 
-    // If profile not found by id, check by email (handles cases where Supabase auth ID differs from Prisma ID)
-    if (!profile && authUser.email) {
+    const isEmailConfirmed = Boolean(
+      (authUser as any).email_confirmed_at ||
+        (authUser as any).confirmed_at ||
+        authUser.app_metadata?.provider === 'google'
+    );
+
+    // If profile not found by id, check by email ONLY when email is verified
+    if (!profile && authUser.email && isEmailConfirmed) {
       const normalizedEmail = authUser.email.trim().toLowerCase();
       profile = await (db as any).userProfile.findUnique({
         where: { email: normalizedEmail },
@@ -429,9 +464,19 @@ export async function getAuthenticatedActor(req?: Request): Promise<Authenticate
     }
 
     if (!profile) {
-      const explicitRole = authUser.user_metadata?.role === 'TECHNICIAN' ? 'TECHNICIAN' : 'ORG_ADMIN';
-      const explicitOrgId = authUser.user_metadata?.organizationId;
-      let orgId = explicitOrgId;
+      if (!isEmailConfirmed) {
+        return null;
+      }
+
+      // SECURITY: Never trust user-mutable user_metadata.organizationId or user_metadata.role.
+      // Only server-controlled app_metadata may specify pre-assigned org/role; self-registered users
+      // always receive a brand-new isolated Organization as ORG_ADMIN.
+      const serverRole = authUser.app_metadata?.role === 'TECHNICIAN' ? 'TECHNICIAN' : 'ORG_ADMIN';
+      const serverOrgId =
+        typeof authUser.app_metadata?.organizationId === 'string' && authUser.app_metadata.organizationId.trim()
+          ? authUser.app_metadata.organizationId.trim()
+          : null;
+      let orgId = serverOrgId;
 
       const rawMetaName = (authUser.user_metadata?.full_name as string)?.trim();
       const safeFullName =
@@ -439,7 +484,7 @@ export async function getAuthenticatedActor(req?: Request): Promise<Authenticate
           ? rawMetaName
           : authUser.email?.split('@')[0] || 'User';
 
-      if (!orgId && explicitRole === 'ORG_ADMIN') {
+      if (!orgId && serverRole === 'ORG_ADMIN') {
         const agencyName =
           (authUser.user_metadata?.agency_name as string) || `${safeFullName} Fire Agency`;
 
@@ -458,10 +503,10 @@ export async function getAuthenticatedActor(req?: Request): Promise<Authenticate
           id: authUser.id,
           email: authUser.email || '',
           fullName: safeFullName,
-          role: explicitRole,
+          role: serverRole,
           status: 'ACTIVE',
           phone: authUser.user_metadata?.phone || '',
-          employeeId: authUser.user_metadata?.employeeId || null,
+          employeeId: null,
           organizationId: orgId || null,
           lastLoginAt: new Date(),
         },
@@ -494,7 +539,7 @@ export async function getAuthenticatedActor(req?: Request): Promise<Authenticate
         id: profile.id,
         email: profile.email || authUser.email || '',
       },
-      profile,
+      profile: sanitizeProfile(profile),
       organization: profile.organization || null,
       subscription,
     };

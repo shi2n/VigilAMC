@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { sanitizeAgencyCredentials } from '@/lib/compliance-engine';
+import { getCurrentUser, isPlatformOwner } from '@/lib/auth';
+import { getPortalActor } from '@/lib/portalSession';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,6 +11,13 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
+    const auth = await getCurrentUser(request, { skipSubscription: true }).catch(() => null);
+    const portalActor = !auth ? await getPortalActor(request).catch(() => null) : null;
+
+    if (!auth && !portalActor) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const report = await (db as any).complianceReport.findUnique({
       where: { id: params.id },
       include: {
@@ -24,6 +33,29 @@ export async function GET(
 
     if (!report) {
       return NextResponse.json({ error: 'Report not found' }, { status: 404 });
+    }
+
+    // Strict tenant / portal client isolation
+    if (auth) {
+      const isFounder = isPlatformOwner(auth);
+      if (!isFounder && (!auth.organization?.id || report.organizationId !== auth.organization.id)) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+      if (!isFounder && auth.profile?.role === 'TECHNICIAN') {
+        const assigned = await (db as any).technicianBuildingAssignment
+          .findFirst({ where: { technicianId: auth.user.id, buildingId: report.buildingId } })
+          .catch(() => null);
+        if (!assigned) {
+          return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+        }
+      }
+    } else if (portalActor) {
+      if (
+        report.organizationId !== portalActor.organization?.id ||
+        report.building?.clientId !== portalActor.portalUser?.clientOrgId
+      ) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
     }
 
     const agencyCred = report.organizationId
@@ -59,6 +91,6 @@ export async function GET(
     return NextResponse.json({ certificate });
   } catch (error: any) {
     console.error('Error fetching report details:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

@@ -71,7 +71,7 @@ export async function POST(request: Request) {
     } = body;
     const isProfileCompletion = Boolean(completeProfile);
 
-    const normalizedEmail = (authUser.email || body.email || '').trim().toLowerCase();
+    const normalizedEmail = (authUser.email || '').trim().toLowerCase();
     if (!normalizedEmail) {
       return NextResponse.json({ error: 'Email address is required' }, { status: 400 });
     }
@@ -108,12 +108,14 @@ export async function POST(request: Request) {
     }
 
     if (profile) {
-      if (profile.status === 'INACTIVE') {
+      if (profile.status === 'INACTIVE' || profile.status === 'SUSPENDED') {
         return NextResponse.json(
           { error: 'Your account has been deactivated. Please contact your agency administrator.' },
           { status: 403 }
         );
       }
+
+      const isAdminRole = profile.role === 'ORG_ADMIN' || profile.role === 'SUPER_ADMIN';
 
       const updateData: Record<string, any> = {};
       if (isProfileCompletion && fullName && String(fullName).trim()) {
@@ -132,7 +134,8 @@ export async function POST(request: Request) {
       const cleanLicense = typeof licenseNumber === 'string' ? licenseNumber.trim() : '';
 
       let organization = profile.organization;
-      if (!profile.organizationId && cleanOrgName) {
+      // SECURITY: Only ORG_ADMIN / SUPER_ADMIN may create or mutate Organization details
+      if (isAdminRole && !profile.organizationId && cleanOrgName) {
         organization = await (db as any).organization.create({
           data: {
             name: cleanOrgName,
@@ -144,7 +147,7 @@ export async function POST(request: Request) {
           },
         });
         updateData.organizationId = organization.id;
-      } else if (profile.organizationId && isProfileCompletion) {
+      } else if (isAdminRole && profile.organizationId && isProfileCompletion) {
         const orgUpdate: Record<string, any> = {};
         if (cleanOrgName) orgUpdate.name = cleanOrgName;
         if (cleanPhone) orgUpdate.phone = cleanPhone;
@@ -169,10 +172,11 @@ export async function POST(request: Request) {
         organization = profile.organization;
       }
 
+      const { passwordHash: _ph, ...safeProfile } = profile;
       return NextResponse.json({
         success: true,
         alreadyExists: true,
-        profile,
+        profile: safeProfile,
         organization,
         userId: profile.id,
       });
@@ -219,15 +223,16 @@ export async function POST(request: Request) {
       },
     });
 
+    const { passwordHash: _newPh, ...safeNewProfile } = profile;
     return NextResponse.json({
       success: true,
       alreadyExists: false,
-      profile,
+      profile: safeNewProfile,
       organization: org,
       userId: resolvedUserId,
     });
   } catch (error: any) {
     console.error('Error in user registration synchronization:', error);
-    return NextResponse.json({ error: error.message || 'Registration failed' }, { status: 500 });
+    return NextResponse.json({ error: 'Registration failed' }, { status: 500 });
   }
 }

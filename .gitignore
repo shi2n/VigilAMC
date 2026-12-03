@@ -39,7 +39,6 @@ next-env.d.ts
 
 # SQLite database
 *.db
-!prisma/dev.db
 *.db-journal
 .env*
 !.env.example

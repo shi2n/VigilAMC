@@ -219,38 +219,26 @@ export async function POST(request: Request) {
       email: normalizedEmail,
       password: String(password),
       email_confirm: true,
+      app_metadata: {
+        role: 'TECHNICIAN',
+        organizationId: organizationId,
+      },
       user_metadata: {
         full_name: trimmedName,
-        role: 'TECHNICIAN',
         phone: formattedPhone || '',
         employeeId: resolvedEmployeeId,
-        organizationId: organizationId,
         agency_name: auth.organization.name,
       },
     });
 
     if (createError) {
       if (createError.message?.toLowerCase().includes('already registered')) {
-        const { data: usersData } = await supabaseAdmin.auth.admin.listUsers();
-        const existing = usersData?.users?.find((u) => u.email?.toLowerCase() === normalizedEmail);
-        if (existing) {
-          authUserId = existing.id;
-          await supabaseAdmin.auth.admin.updateUserById(existing.id, {
-            password: String(password),
-            user_metadata: {
-              full_name: trimmedName,
-              role: 'TECHNICIAN',
-              phone: formattedPhone || '',
-              employeeId: resolvedEmployeeId,
-              organizationId,
-            },
-          });
-        } else {
-          return NextResponse.json({ error: createError.message }, { status: 400 });
-        }
-      } else {
-        return NextResponse.json({ error: createError.message }, { status: 400 });
+        return NextResponse.json(
+          { error: 'An account with this email or mobile identifier is already registered.' },
+          { status: 409 }
+        );
       }
+      return NextResponse.json({ error: 'Unable to provision technician authentication account.' }, { status: 400 });
     } else {
       authUserId = createData.user.id;
     }

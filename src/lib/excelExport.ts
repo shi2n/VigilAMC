@@ -195,9 +195,11 @@ export function exportToExcel({
     throw new Error('Please select at least one column to export.');
   }
 
-  // 4. Build Rows
-  const headers = activeCols.map((c) => c.label);
-  const rows = filtered.map((item) => activeCols.map((c) => c.getValue(item)));
+  // 4. Build Rows (sanitized against spreadsheet formula injection)
+  const sanitizeCell = (value: unknown): any =>
+    typeof value === 'string' && /^[\s]*[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  const headers = activeCols.map((c) => sanitizeCell(c.label));
+  const rows = filtered.map((item) => activeCols.map((c) => sanitizeCell(c.getValue(item))));
 
   // 5. Build SheetJS Worksheet
   const aoa = [headers, ...rows];

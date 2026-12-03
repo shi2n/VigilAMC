@@ -56,15 +56,25 @@ DROP POLICY IF EXISTS messages_agency_select ON public.messages;
 DROP POLICY IF EXISTS messages_agency_insert ON public.messages;
 DROP POLICY IF EXISTS messages_agency_update ON public.messages;
 
--- Technician: own office thread + tech<->tech DMs where participant
+-- Technician: own office thread + tech<->tech DMs where participant (ACTIVE technician in same org only)
 CREATE POLICY messages_technician_select
   ON public.messages
   FOR SELECT
   TO authenticated
   USING (
-    technician_id = auth.uid()::text
-    OR sender_id = auth.uid()::text
-    OR recipient_id = auth.uid()::text
+    (
+      technician_id = auth.uid()::text
+      OR sender_id = auth.uid()::text
+      OR recipient_id = auth.uid()::text
+    )
+    AND EXISTS (
+      SELECT 1
+      FROM public."UserProfile" up
+      WHERE up.id = auth.uid()::text
+        AND up.status = 'ACTIVE'
+        AND up.role = 'TECHNICIAN'
+        AND up."organizationId" = messages.organization_id
+    )
   );
 
 CREATE POLICY messages_technician_insert
@@ -74,21 +84,62 @@ CREATE POLICY messages_technician_insert
   WITH CHECK (
     sender_role = 'TECHNICIAN'
     AND sender_id = auth.uid()::text
+    AND EXISTS (
+      SELECT 1
+      FROM public."UserProfile" up
+      WHERE up.id = auth.uid()::text
+        AND up.status = 'ACTIVE'
+        AND up.role = 'TECHNICIAN'
+        AND up."organizationId" = messages.organization_id
+    )
+    AND (
+      messages.technician_id = auth.uid()::text
+      OR EXISTS (
+        SELECT 1
+        FROM public."UserProfile" target
+        WHERE target.id = messages.technician_id
+          AND target."organizationId" = messages.organization_id
+      )
+    )
   );
+
+-- Restrict UPDATE strictly to read_at column so message bodies/metadata are immutable
+REVOKE UPDATE ON public.messages FROM authenticated;
+GRANT UPDATE (read_at) ON public.messages TO authenticated;
 
 CREATE POLICY messages_technician_update
   ON public.messages
   FOR UPDATE
   TO authenticated
   USING (
-    technician_id = auth.uid()::text
-    OR sender_id = auth.uid()::text
-    OR recipient_id = auth.uid()::text
+    (
+      technician_id = auth.uid()::text
+      OR sender_id = auth.uid()::text
+      OR recipient_id = auth.uid()::text
+    )
+    AND EXISTS (
+      SELECT 1
+      FROM public."UserProfile" up
+      WHERE up.id = auth.uid()::text
+        AND up.status = 'ACTIVE'
+        AND up.role = 'TECHNICIAN'
+        AND up."organizationId" = messages.organization_id
+    )
   )
   WITH CHECK (
-    technician_id = auth.uid()::text
-    OR sender_id = auth.uid()::text
-    OR recipient_id = auth.uid()::text
+    (
+      technician_id = auth.uid()::text
+      OR sender_id = auth.uid()::text
+      OR recipient_id = auth.uid()::text
+    )
+    AND EXISTS (
+      SELECT 1
+      FROM public."UserProfile" up
+      WHERE up.id = auth.uid()::text
+        AND up.status = 'ACTIVE'
+        AND up.role = 'TECHNICIAN'
+        AND up."organizationId" = messages.organization_id
+    )
   );
 
 -- Agency dashboard users: ONLY office<->technician threads in their organization (NEVER private tech<->tech DMs)

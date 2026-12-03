@@ -26,6 +26,10 @@ export async function GET(request: Request) {
       }, { status: 401 });
     }
 
+    if (auth.profile?.role !== 'ORG_ADMIN' && auth.profile?.role !== 'SUPER_ADMIN') {
+      return NextResponse.json({ error: 'Forbidden: Agency administrator access required' }, { status: 403 });
+    }
+
     const organization = auth.organization;
     const buildings = await (db as any).building.findMany({
       where: {
@@ -170,6 +174,9 @@ export async function POST(request: Request) {
     const auth = await getCurrentUser(request);
     if (!auth || !auth.organization) {
       return NextResponse.json({ error: 'Unauthorized: Please log in to add facilities.' }, { status: 401 });
+    }
+    if (auth.profile?.role !== 'ORG_ADMIN' && auth.profile?.role !== 'SUPER_ADMIN') {
+      return NextResponse.json({ error: 'Forbidden: Agency administrator access required' }, { status: 403 });
     }
 
     const body = await request.json();

@@ -15,31 +15,51 @@ export const BLOG_URL =
     ? process.env.NEXT_PUBLIC_BLOG_URL
     : 'https://blog.vigilamc.com';
 
+const TRUSTED_PROD_HOSTS = new Set([
+  'vigilamc.com',
+  'www.vigilamc.com',
+  'vigilamc.vercel.app',
+]);
+
+const TRUSTED_DEV_HOSTS = new Set([
+  'localhost:3000',
+  '127.0.0.1:3000',
+  'localhost',
+  '127.0.0.1',
+]);
+
 /**
- * Resolves base URL for generated links & magic links.
+ * Resolves base URL for generated links & magic links against a strict host allowlist.
  * Defaults to canonical SITE_URL (https://vigilamc.com).
- * If a request is provided, inspects origin / host headers:
- * if the request originates from an active staging / alternate host
- * (such as vigilamc.vercel.app during migration or localhost during testing),
- * it preserves that host so direct links and testing workflows remain intact.
+ * Never trusts arbitrary *.vercel.app subdomains or raw Host/Origin headers.
  */
 export function getBaseUrl(request?: Request): string {
+  const isDev = process.env.NODE_ENV !== 'production';
   if (request) {
     const originHeader = request.headers.get('origin');
     if (originHeader) {
       try {
         const u = new URL(originHeader);
-        if (u.hostname === 'localhost' || u.hostname.endsWith('.vercel.app')) {
-          return originHeader;
+        const host = u.host.toLowerCase();
+        if (u.protocol === 'https:' && TRUSTED_PROD_HOSTS.has(host)) {
+          return `https://${host}`;
+        }
+        if (isDev && (u.protocol === 'http:' || u.protocol === 'https:') && TRUSTED_DEV_HOSTS.has(host)) {
+          return `${u.protocol}//${host}`;
         }
       } catch {}
     }
-    const hostHeader =
+    const rawHost =
       request.headers.get('x-forwarded-host') || request.headers.get('host');
-    if (hostHeader) {
-      const proto = request.headers.get('x-forwarded-proto') || 'https';
-      if (hostHeader.includes('localhost') || hostHeader.includes('.vercel.app')) {
-        return `${proto}://${hostHeader}`;
+    if (rawHost) {
+      const host = rawHost.split(',')[0].trim().toLowerCase();
+      if (TRUSTED_PROD_HOSTS.has(host)) {
+        return `https://${host}`;
+      }
+      if (isDev && TRUSTED_DEV_HOSTS.has(host)) {
+        const rawProto = (request.headers.get('x-forwarded-proto') || 'http').split(',')[0].trim().toLowerCase();
+        const proto = rawProto === 'https' ? 'https' : 'http';
+        return `${proto}://${host}`;
       }
     }
   }

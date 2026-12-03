@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { runAutoSchedulerForOrg } from '@/lib/autoScheduler';
@@ -6,9 +7,15 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const cronSecret = process.env.CRON_SECRET;
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    const cronSecret = process.env.CRON_SECRET?.trim();
+    if (!cronSecret) {
+      console.error('[Cron] CRON_SECRET is not configured');
+      return NextResponse.json({ error: 'Service not configured' }, { status: 500 });
+    }
+    const authHeader = request.headers.get('authorization') || '';
+    const expected = Buffer.from(`Bearer ${cronSecret}`);
+    const actual = Buffer.from(authHeader);
+    if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -36,6 +43,6 @@ export async function GET(request: Request) {
     });
   } catch (error: any) {
     console.error('Error in compliance-cycles cron:', error);
-    return NextResponse.json({ error: error.message || 'Server error' }, { status: 500 });
+    return NextResponse.json({ error: 'Server error' }, { status: 500 });
   }
 }

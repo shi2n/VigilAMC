@@ -40,8 +40,16 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Equipment not found for this Asset Tag' }, { status: 404 });
     }
 
-    if (equipment.organizationId && equipment.organizationId !== auth.organization.id) {
+    if (!equipment.organizationId || equipment.organizationId !== auth.organization.id) {
       return NextResponse.json({ error: 'Forbidden: Asset belongs to another agency' }, { status: 403 });
+    }
+    if (auth.profile?.role === 'TECHNICIAN') {
+      const assigned = await (db as any).technicianBuildingAssignment
+        .findFirst({ where: { technicianId: auth.user.id, buildingId: equipment.buildingId } })
+        .catch(() => null);
+      if (!assigned) {
+        return NextResponse.json({ error: 'Forbidden: Building not assigned to your account' }, { status: 403 });
+      }
     }
 
     const org = equipment.building?.organization;
@@ -115,8 +123,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Equipment not found' }, { status: 404 });
     }
 
-    if (equipment.organizationId && equipment.organizationId !== auth.organization.id) {
+    if (!equipment.organizationId || equipment.organizationId !== auth.organization.id) {
       return NextResponse.json({ error: 'Forbidden: Asset belongs to another agency' }, { status: 403 });
+    }
+    if (auth.profile?.role === 'TECHNICIAN') {
+      const assigned = await (db as any).technicianBuildingAssignment
+        .findFirst({ where: { technicianId: auth.user.id, buildingId: equipment.buildingId } })
+        .catch(() => null);
+      if (!assigned) {
+        return NextResponse.json({ error: 'Forbidden: Building not assigned to your account' }, { status: 403 });
+      }
     }
 
     const ALLOWED_STATUSES = ['COMPLIANT', 'DUE_SOON', 'OVERDUE', 'DEFECTIVE', 'VERIFIED', 'SERVICE_REQUIRED', 'REPLACEMENT_REQUIRED'];

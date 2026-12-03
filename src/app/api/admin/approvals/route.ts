@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { getAuthenticatedActor } from '@/lib/techSession';
-import { logAuditActivity } from '@/lib/auth';
+import { requireAdmin, logAuditActivity } from '@/lib/auth';
 import { notifyOnAssignment } from '@/lib/notify';
 import { EVIDENCE_NO_STORE_HEADERS, signInspectionRecords } from '@/lib/evidencePhotos';
 
@@ -9,9 +8,15 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   try {
-    const auth = await getAuthenticatedActor(request);
-    if (!auth || !auth.organization) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: EVIDENCE_NO_STORE_HEADERS });
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json(
+        { error: status === 401 ? 'Unauthorized' : 'Forbidden' },
+        { status, headers: EVIDENCE_NO_STORE_HEADERS }
+      );
     }
 
     const { searchParams } = new URL(request.url);
@@ -51,9 +56,12 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const auth = await getAuthenticatedActor(request);
-    if (!auth || !auth.organization) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
     }
 
     const body = await request.json();

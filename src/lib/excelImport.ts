@@ -1050,13 +1050,14 @@ export function generateErrorReportWorkbook(
   const reportRows = failedRows.map((item) => {
     const rowObj: Record<string, any> = {
       'Excel Row #': item.rowNumber,
-      'Error Reason': item.errorReason,
-      'Suggested Correction': item.suggestedCorrection,
+      'Error Reason': typeof item.errorReason === 'string' && /^[\s]*[=+\-@\t\r]/.test(item.errorReason) ? "'" + item.errorReason : item.errorReason,
+      'Suggested Correction': typeof item.suggestedCorrection === 'string' && /^[\s]*[=+\-@\t\r]/.test(item.suggestedCorrection) ? "'" + item.suggestedCorrection : item.suggestedCorrection,
     };
 
     // Append original input data
     config.fields.forEach((f) => {
-      rowObj[f.label] = item.originalData[f.key] ?? item.originalData[f.label] ?? '';
+      const _rawCell = item.originalData[f.key] ?? item.originalData[f.label] ?? '';
+      rowObj[f.label] = typeof _rawCell === 'string' && /^[\s]*[=+\-@\t\r]/.test(_rawCell) ? "'" + _rawCell : _rawCell;
     });
 
     return rowObj;

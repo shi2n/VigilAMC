@@ -1,21 +1,23 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { getCurrentUser } from '@/lib/auth';
+import { requireAdmin } from '@/lib/auth';
 import { IMPORT_CONFIGS, ImportType, validateRow } from '@/lib/excelImport';
 
 export const dynamic = 'force-dynamic';
 
+const MAX_VALIDATE_ROWS = 5000;
+
 export async function POST(request: Request) {
   try {
-    const auth = await getCurrentUser();
-    if (!auth || !auth.user || auth.profile?.role === 'TECHNICIAN') {
-      return NextResponse.json({ error: 'Unauthorized: Admin access required' }, { status: 403 });
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: 'Unauthorized: Admin access required' }, { status });
     }
 
-    const organizationId = auth.organization?.id;
-    if (!organizationId) {
-      return NextResponse.json({ error: 'No organization attached to this account' }, { status: 400 });
-    }
+    const organizationId = auth.organization.id;
 
     const body = await request.json();
     const { type, rows, columnMapping, lockedBuildingName, lockedBuildingId } = body as {
@@ -34,7 +36,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'No rows provided for validation' }, { status: 400 });
     }
 
+    if (rows.length > MAX_VALIDATE_ROWS) {
+      return NextResponse.json(
+        { error: `Maximum ${MAX_VALIDATE_ROWS} rows can be validated at once.` },
+        { status: 400 }
+      );
+    }
+
     const config = IMPORT_CONFIGS[type];
+    const allowedTargetKeys = new Set(config.fields.map((f: any) => f.key));
 
     // Fetch existing records for duplicate detection under this organization
     let existingBuildingNames = new Set<string>();
@@ -95,14 +105,25 @@ export async function POST(request: Request) {
     rows.forEach((rawRow, index) => {
       const rowNumber = index + 2; // Accounting for 1-based index and header row
 
-      // Remap raw row keys to schema keys based on columnMapping
-      const mappedRow: Record<string, any> = {};
-      Object.entries(rawRow).forEach(([rawCol, val]) => {
-        const targetKey = columnMapping[rawCol];
-        if (targetKey) {
-          mappedRow[targetKey] = val;
-        }
-      });
+      // Remap raw row keys to schema keys based on columnMapping (guarded against prototype pollution)
+      const mappedRow: Record<string, any> = Object.create(null);
+      if (rawRow && typeof rawRow === 'object') {
+        Object.entries(rawRow).forEach(([rawCol, val]) => {
+          const targetKey = columnMapping && Object.prototype.hasOwnProperty.call(columnMapping, rawCol)
+            ? columnMapping[rawCol]
+            : null;
+          if (
+            targetKey &&
+            typeof targetKey === 'string' &&
+            targetKey !== '__proto__' &&
+            targetKey !== 'constructor' &&
+            targetKey !== 'prototype' &&
+            allowedTargetKeys.has(targetKey)
+          ) {
+            mappedRow[targetKey] = val;
+          }
+        });
+      }
 
       const validation = validateRow(mappedRow, rowNumber, config);
       let isDuplicate = false;

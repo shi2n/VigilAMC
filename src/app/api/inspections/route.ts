@@ -166,11 +166,39 @@ export async function POST(request: Request) {
       }
     }
 
+    // SECURITY: Verify buildingId (and equipmentId if provided) belong to auth.organization.id
+    const verifiedBuilding = await (db as any).building.findFirst({
+      where: { id: buildingId, organizationId: auth.organization.id },
+      select: { id: true },
+    });
+    if (!verifiedBuilding) {
+      return NextResponse.json({ error: 'Building not found or access denied' }, { status: 404 });
+    }
+    if (auth.profile?.role === 'TECHNICIAN') {
+      const assigned = await (db as any).technicianBuildingAssignment
+        .findFirst({ where: { technicianId: auth.user.id, buildingId: verifiedBuilding.id } })
+        .catch(() => null);
+      if (!assigned) {
+        return NextResponse.json({ error: 'Forbidden: Building not assigned to your account' }, { status: 403 });
+      }
+    }
+    let verifiedEquipmentId: string | null = null;
+    if (equipmentId) {
+      const verifiedEq = await (db as any).equipment.findFirst({
+        where: { id: equipmentId, buildingId: verifiedBuilding.id, organizationId: auth.organization.id },
+        select: { id: true },
+      });
+      if (!verifiedEq) {
+        return NextResponse.json({ error: 'Equipment not found in this building' }, { status: 404 });
+      }
+      verifiedEquipmentId = verifiedEq.id;
+    }
+
     const inspection = await (db as any).inspection.create({
       data: {
         organizationId: auth.organization.id,
-        buildingId,
-        equipmentId: equipmentId || null,
+        buildingId: verifiedBuilding.id,
+        equipmentId: verifiedEquipmentId,
         technicianId: resolvedTechId,
         technicianName: resolvedTechName,
         status: status || 'PASSED',
@@ -197,19 +225,25 @@ export async function POST(request: Request) {
       for (let i = 0; i < resolvedPhotoArray.length; i++) {
         const pUrl = resolvedPhotoArray[i];
         const cpid = body.clientPhotoId
-          ? sanitizeIdSegment(`${body.clientPhotoId}-${i}`, `insp-${inspection.id}-${i}`)
+          ? sanitizeIdSegment(`${auth.organization.id}-${body.clientPhotoId}-${i}`, `insp-${inspection.id}-${i}`)
           : sanitizeIdSegment(`insp-${inspection.id}-${i}`, `insp-${inspection.id}-${i}`);
+        const existingPhoto = await (db as any).inspectionPhoto
+          .findUnique({ where: { clientPhotoId: cpid }, include: { inspection: { select: { organizationId: true } } } })
+          .catch(() => null);
+        if (existingPhoto && existingPhoto.inspection?.organizationId !== auth.organization.id) {
+          continue;
+        }
         await (db as any).inspectionPhoto.upsert({
           where: { clientPhotoId: cpid },
           update: {
             inspectionId: inspection.id,
-            equipmentId: equipmentId || null,
+            equipmentId: verifiedEquipmentId,
             photoUrl: pUrl,
             caption: body.caption || remarks || null,
           },
           create: {
             inspectionId: inspection.id,
-            equipmentId: equipmentId || null,
+            equipmentId: verifiedEquipmentId,
             clientPhotoId: cpid,
             category: body.photoCategory || 'GAUGE',
             photoUrl: pUrl,
@@ -225,9 +259,9 @@ export async function POST(request: Request) {
       }
     }
 
-    if (equipmentId) {
-      const eq = await (db as any).equipment.findUnique({
-        where: { id: equipmentId },
+    if (verifiedEquipmentId) {
+      const eq = await (db as any).equipment.findFirst({
+        where: { id: verifiedEquipmentId, organizationId: auth.organization.id },
         select: { id: true, qrCode: true, serviceIntervalMonths: true, photoUrl: true },
       });
 
@@ -236,8 +270,8 @@ export async function POST(request: Request) {
       const nextDueStr = addCalendarMonths(todayStr, months);
       const isDefect = status === 'FAILED' || status === 'SERVICE_REQUIRED' || status === 'REPLACEMENT_REQUIRED';
 
-      await (db as any).equipment.update({
-        where: { id: equipmentId },
+      await (db as any).equipment.updateMany({
+        where: { id: verifiedEquipmentId, organizationId: auth.organization.id },
         data: {
           lastServiceDate: toDbDate(todayStr),
           nextDueDate: toDbDate(isDefect ? todayStr : nextDueStr),
@@ -249,7 +283,7 @@ export async function POST(request: Request) {
       // Also create a ServiceLog so history is complete everywhere
       await (db as any).serviceLog.create({
         data: {
-          equipmentId,
+          equipmentId: verifiedEquipmentId,
           technicianName: resolvedTechName,
           servicedAt: toDbDate(todayStr),
           nextDueDate: toDbDate(isDefect ? todayStr : nextDueStr),

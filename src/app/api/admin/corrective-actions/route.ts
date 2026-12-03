@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { getAuthenticatedActor } from '@/lib/techSession';
-import { logAuditActivity } from '@/lib/auth';
+import { requireAdmin, logAuditActivity } from '@/lib/auth';
 import {
   toDbDate,
   addCalendarDays,
@@ -16,9 +15,12 @@ const VALID_STATUSES = ['OPEN', 'DISPATCHED', 'REPAIRED', 'VERIFIED', 'CLOSED'];
 
 export async function GET(request: Request) {
   try {
-    const auth = await getAuthenticatedActor(request);
-    if (!auth || !auth.organization) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
     }
 
     const orgId = auth.organization.id;
@@ -80,9 +82,12 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const auth = await getAuthenticatedActor(request);
-    if (!auth || !auth.organization) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
     }
 
     const body = await request.json();
@@ -105,26 +110,70 @@ export async function POST(request: Request) {
       );
     }
 
+    const orgId = auth.organization.id;
+
+    // SECURITY: Validate all referenced foreign keys belong to caller's organization
+    const verifiedBuilding = await (db as any).building.findFirst({
+      where: { id: String(buildingId).trim(), organizationId: orgId },
+      select: { id: true },
+    });
+    if (!verifiedBuilding) {
+      return NextResponse.json({ error: 'Building not found in your organization' }, { status: 404 });
+    }
+
+    let verifiedEquipmentId: string | null = null;
+    if (equipmentId && String(equipmentId).trim()) {
+      const eq = await (db as any).equipment.findFirst({
+        where: { id: String(equipmentId).trim(), organizationId: orgId, buildingId: verifiedBuilding.id },
+        select: { id: true },
+      });
+      if (!eq) {
+        return NextResponse.json({ error: 'Equipment not found in this building' }, { status: 404 });
+      }
+      verifiedEquipmentId = eq.id;
+    }
+
+    let verifiedInspectionId: string | null = null;
+    if (inspectionId && String(inspectionId).trim()) {
+      const insp = await (db as any).inspection.findFirst({
+        where: { id: String(inspectionId).trim(), organizationId: orgId },
+        select: { id: true },
+      });
+      if (!insp) {
+        return NextResponse.json({ error: 'Inspection not found in your organization' }, { status: 404 });
+      }
+      verifiedInspectionId = insp.id;
+    }
+
+    let verifiedAssigneeId: string | null = null;
+    if (assignedToUserId && String(assignedToUserId).trim()) {
+      const assignee = await (db as any).userProfile.findFirst({
+        where: { id: String(assignedToUserId).trim(), organizationId: orgId },
+        select: { id: true },
+      });
+      if (!assignee) {
+        return NextResponse.json({ error: 'Assigned user not found in your organization' }, { status: 404 });
+      }
+      verifiedAssigneeId = assignee.id;
+    }
+
     const cleanSeverity = VALID_SEVERITIES.includes(String(severity).toUpperCase())
       ? String(severity).toUpperCase()
       : 'MEDIUM';
 
     const created = await (db as any).correctiveAction.create({
       data: {
-        organizationId: auth.organization.id,
-        buildingId: String(buildingId).trim(),
-        equipmentId: equipmentId && String(equipmentId).trim() ? String(equipmentId).trim() : null,
-        inspectionId: inspectionId && String(inspectionId).trim() ? String(inspectionId).trim() : null,
+        organizationId: orgId,
+        buildingId: verifiedBuilding.id,
+        equipmentId: verifiedEquipmentId,
+        inspectionId: verifiedInspectionId,
         assetRef: assetRef && String(assetRef).trim() ? String(assetRef).trim() : null,
         title: String(title).trim(),
         description: description && String(description).trim() ? String(description).trim() : '',
         severity: cleanSeverity,
         status: 'OPEN',
         reportedByUserId: auth.user.id,
-        assignedToUserId:
-          assignedToUserId && String(assignedToUserId).trim()
-            ? String(assignedToUserId).trim()
-            : null,
+        assignedToUserId: verifiedAssigneeId,
         ...(openedAt && !isNaN(new Date(openedAt).getTime())
           ? { openedAt: new Date(openedAt) }
           : {}),
@@ -156,9 +205,12 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const auth = await getAuthenticatedActor(request);
-    if (!auth || !auth.organization) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
     }
 
     const body = await request.json();
@@ -222,10 +274,20 @@ export async function PATCH(request: Request) {
     }
 
     if (assignedToUserId !== undefined) {
-      dataToUpdate.assignedToUserId =
+      const nextAssignee =
         assignedToUserId && String(assignedToUserId).trim()
           ? String(assignedToUserId).trim()
           : null;
+      if (nextAssignee) {
+        const assignee = await (db as any).userProfile.findFirst({
+          where: { id: nextAssignee, organizationId: auth.organization.id },
+          select: { id: true },
+        });
+        if (!assignee) {
+          return NextResponse.json({ error: 'Assigned user not found in your organization' }, { status: 404 });
+        }
+      }
+      dataToUpdate.assignedToUserId = nextAssignee;
     }
 
     if (openedAt && !isNaN(new Date(openedAt).getTime())) {

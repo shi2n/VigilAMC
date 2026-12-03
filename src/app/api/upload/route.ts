@@ -5,6 +5,7 @@ import { uploadToR2 } from '@/lib/r2';
 import {
   EVIDENCE_NO_STORE_HEADERS,
   MAX_EVIDENCE_PHOTO_BYTES,
+  detectImageMimeFromBuffer,
   uploadEvidencePhotoBuffer,
 } from '@/lib/evidencePhotos';
 
@@ -126,11 +127,10 @@ export async function POST(request: Request) {
     }
 
     // Branding & equipment catalog photos continue using R2 public CDN
-    const ext = ALLOWED_MIME_TYPES[mimeType];
-    if (!ext) {
+    if (safeFolder === 'branding' && auth.profile?.role !== 'ORG_ADMIN' && auth.profile?.role !== 'SUPER_ADMIN') {
       return NextResponse.json(
-        { error: `Unsupported image MIME type "${mimeType}". Allowed: image/webp, image/jpeg, image/png.` },
-        { status: 400, headers: EVIDENCE_NO_STORE_HEADERS }
+        { error: 'Forbidden: Only agency admins may upload branding assets.' },
+        { status: 403, headers: EVIDENCE_NO_STORE_HEADERS }
       );
     }
 
@@ -148,14 +148,23 @@ export async function POST(request: Request) {
       );
     }
 
+    // SECURITY: Verify actual image magic bytes instead of trusting client Content-Type header
+    const detectedMime = detectImageMimeFromBuffer(buffer);
+    if (!detectedMime || !ALLOWED_MIME_TYPES[detectedMime]) {
+      return NextResponse.json(
+        { error: 'Invalid image file contents. Allowed: authentic JPEG, PNG, or WebP images only.' },
+        { status: 400, headers: EVIDENCE_NO_STORE_HEADERS }
+      );
+    }
+    const ext = ALLOWED_MIME_TYPES[detectedMime];
+
     const safeOrgId = String(organizationId).replace(/[^a-zA-Z0-9_-]/g, '');
     const key = `orgs/${safeOrgId}/${safeFolder}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
-    const normalizedContentType = mimeType === 'image/jpg' ? 'image/jpeg' : mimeType;
 
     const { url } = await uploadToR2({
       key,
       body: buffer,
-      contentType: normalizedContentType,
+      contentType: detectedMime,
       cacheControl: 'public, max-age=31536000, immutable',
     });
 
@@ -173,7 +182,7 @@ export async function POST(request: Request) {
     const msg = error?.message || 'Photo upload failed';
     const isClientErr = /invalid image|unsupported image|empty|exceeds|required/i.test(msg);
     return NextResponse.json(
-      { error: msg },
+      { error: isClientErr ? msg : 'Photo upload failed' },
       { status: isClientErr ? 400 : 500, headers: EVIDENCE_NO_STORE_HEADERS }
     );
   }

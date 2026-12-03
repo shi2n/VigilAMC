@@ -5,18 +5,27 @@ import { sanitizeAgencyCredentials } from '@/lib/compliance-engine';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const auth = await getCurrentUser();
+    const auth = await getCurrentUser(request);
     if (!auth || !auth.organization) {
-      return NextResponse.json({ certificates: [] });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const reportWhere: any = {
+      organizationId: auth.organization.id,
+    };
+    if (auth.profile?.role === 'TECHNICIAN') {
+      const assigned = await (db as any).technicianBuildingAssignment.findMany({
+        where: { technicianId: auth.user.id },
+        select: { buildingId: true },
+      });
+      reportWhere.buildingId = { in: assigned.map((a: any) => a.buildingId) };
     }
 
     const [reports, agencyCred] = await Promise.all([
       (db as any).complianceReport.findMany({
-        where: {
-          organizationId: auth.organization.id,
-        },
+        where: reportWhere,
         include: {
           building: {
             include: {

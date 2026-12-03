@@ -9,9 +9,13 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
-    const auth = await getCurrentUser();
-    if (!auth || !auth.organization) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const { requireAdmin } = await import('@/lib/auth');
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
     }
 
     const client = await (db as any).client.findFirst({

@@ -76,13 +76,13 @@ export async function GET(
     const [resolvedBuildings, resolvedEquipments] = await Promise.all([
       referencedBuildingIds.size > 0
         ? (db as any).building.findMany({
-            where: { id: { in: Array.from(referencedBuildingIds) } },
+            where: { id: { in: Array.from(referencedBuildingIds) }, organizationId },
             select: { id: true, name: true },
           })
         : [],
       referencedEquipmentIds.size > 0
         ? (db as any).equipment.findMany({
-            where: { id: { in: Array.from(referencedEquipmentIds) } },
+            where: { id: { in: Array.from(referencedEquipmentIds) }, organizationId },
             select: { id: true, qrCode: true, type: true, capacity: true },
           })
         : [],
@@ -112,10 +112,11 @@ export async function GET(
       };
     });
 
+    const { passwordHash: _techPh, ...safeTech } = technician;
     return NextResponse.json({
       success: true,
       technician: {
-        ...technician,
+        ...safeTech,
         assignedBuildings: technician.assignedBuildings.map((ab: any) => ab.building),
         activity,
       },
@@ -305,11 +306,12 @@ export async function PATCH(
 
     const { usage } = await getAgencySubscriptionAndUsage(organizationId);
 
+    const { passwordHash: _finalPh, ...safeFinalTech } = finalTech;
     return NextResponse.json({
       success: true,
       message: 'Technician updated successfully',
       technician: {
-        ...finalTech,
+        ...safeFinalTech,
         assignedBuildings: finalTech.assignedBuildings.map((ab: any) => ab.building),
       },
       seatUsage: usage.technicians,

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { getCurrentUser } from '@/lib/auth';
+import { requireAdmin } from '@/lib/auth';
 import {
   REPORT_TYPES,
   JURISDICTIONS,
@@ -12,14 +12,23 @@ import {
 
 export const dynamic = 'force-dynamic';
 
+function parseOptionalDate(val: unknown): Date | null {
+  if (!val || typeof val !== 'string' || !val.trim()) return null;
+  const d = new Date(val);
+  return isNaN(d.getTime()) ? null : d;
+}
+
 export async function GET(request: Request) {
   try {
-    const auth = await getCurrentUser(request, { skipSubscription: true });
-    if (!auth) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
     }
 
-    const orgId = auth.organization?.id || null;
+    const orgId = auth.organization.id;
 
     const [
       dbTemplates,
@@ -32,70 +41,66 @@ export async function GET(request: Request) {
     ] = await Promise.all([
       (db as any).jurisdictionTemplate
         .findMany({
-          where: orgId ? { OR: [{ organizationId: orgId }, { organizationId: null }] } : {},
+          where: { OR: [{ organizationId: orgId }, { organizationId: null }] },
           orderBy: { updatedAt: 'desc' },
         })
         .catch(() => []),
       (db as any).legalReference
         .findMany({
-          where: orgId ? { OR: [{ organizationId: orgId }, { organizationId: null }] } : {},
+          where: { OR: [{ organizationId: orgId }, { organizationId: null }] },
           orderBy: { updatedAt: 'desc' },
         })
         .catch(() => []),
-      orgId
-        ? (db as any).agencyCredential
-            .findMany({
-              where: { organizationId: orgId },
-              orderBy: { updatedAt: 'desc' },
-            })
-            .catch(() => [])
-        : Promise.resolve([]),
-      orgId
-        ? (db as any).technicianCredential
-            .findMany({
-              where: { organizationId: orgId },
-              orderBy: { updatedAt: 'desc' },
-            })
-            .catch(() => [])
-        : Promise.resolve([]),
-      orgId
-        ? (db as any).inspectionReport
-            .findMany({
-              where: { organizationId: orgId },
-              orderBy: { generatedAt: 'desc' },
-              take: 50,
-              include: {
-                building: {
-                  select: { id: true, name: true, city: true, state: true },
-                },
-                versions: {
-                  orderBy: { versionNumber: 'desc' },
-                  select: {
-                    id: true,
-                    versionNumber: true,
-                    templateVersion: true,
-                    integrityHash: true,
-                    createdAt: true,
-                  },
-                },
+      (db as any).agencyCredential
+        .findMany({
+          where: { organizationId: orgId },
+          orderBy: { updatedAt: 'desc' },
+        })
+        .catch(() => []),
+      (db as any).technicianCredential
+        .findMany({
+          where: { organizationId: orgId },
+          orderBy: { updatedAt: 'desc' },
+        })
+        .catch(() => []),
+      (db as any).inspectionReport
+        .findMany({
+          where: { organizationId: orgId },
+          orderBy: { generatedAt: 'desc' },
+          take: 50,
+          include: {
+            building: {
+              select: { id: true, name: true, city: true, state: true },
+            },
+            versions: {
+              orderBy: { versionNumber: 'desc' },
+              select: {
+                id: true,
+                versionNumber: true,
+                templateVersion: true,
+                integrityHash: true,
+                createdAt: true,
               },
-            })
-            .catch(() => [])
-        : Promise.resolve([]),
+            },
+          },
+        })
+        .catch(() => []),
+      // SECURITY: Scope verification logs strictly to this organization's inspection reports
       (db as any).reportVerificationLog
         .findMany({
+          where: {
+            inspectionReport: { organizationId: orgId },
+          },
           orderBy: { verifiedAt: 'desc' },
           take: 25,
         })
         .catch(() => []),
-      orgId
-        ? (db as any).userProfile
-            .findMany({
-              where: { organizationId: orgId, role: 'TECHNICIAN' },
-              select: { id: true, fullName: true, email: true, employeeId: true },
-            })
-            .catch(() => [])
-        : Promise.resolve([]),
+      (db as any).userProfile
+        .findMany({
+          where: { organizationId: orgId, role: 'TECHNICIAN' },
+          select: { id: true, fullName: true, email: true, employeeId: true },
+        })
+        .catch(() => []),
     ]);
 
     // Seed default templates in response if DB has none yet
@@ -213,22 +218,23 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const auth = await getCurrentUser(request, { skipSubscription: true });
-    if (!auth) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    let auth;
+    try {
+      auth = await requireAdmin(request);
+    } catch (e: any) {
+      const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
+      return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
     }
 
-    const orgId = auth.organization?.id || null;
-    if (!orgId) {
-      return NextResponse.json({ error: 'Organization context required' }, { status: 400 });
-    }
+    const orgId = auth.organization.id;
+    const isAdmin = auth.profile?.role === 'ORG_ADMIN' || auth.profile?.role === 'SUPER_ADMIN';
 
     const body = await request.json().catch(() => ({}));
     const action = body.action;
 
     // 1. Create or Update Legal Reference (Step 4)
     if (action === 'UPSERT_LEGAL_REFERENCE') {
-      const isReviewedByAdmin = Boolean(body.approveNow && auth.profile?.role === 'ORG_ADMIN');
+      const isReviewedByAdmin = Boolean(body.approveNow && isAdmin);
       const data = {
         organizationId: orgId,
         jurisdictionCode: body.jurisdictionCode || 'GENERAL',
@@ -241,12 +247,10 @@ export async function POST(request: Request) {
         applicableStandard: body.applicableStandard ? String(body.applicableStandard).trim() : null,
         equipmentCategory: body.equipmentCategory ? String(body.equipmentCategory).trim() : 'GENERAL',
         officialSourceUrl: String(body.officialSourceUrl || '').trim(),
-        publicationDate: body.publicationDate ? new Date(body.publicationDate) : null,
-        effectiveDate: body.effectiveDate ? new Date(body.effectiveDate) : null,
+        publicationDate: parseOptionalDate(body.publicationDate),
+        effectiveDate: parseOptionalDate(body.effectiveDate),
         lastVerifiedDate: isReviewedByAdmin ? new Date() : null,
         version: String(body.version || '2024').trim(),
-        // Step 4: If a rule cannot be verified, mark it "LEGAL REFERENCE PENDING VERIFICATION".
-        // A legal reference must not become active until an authorized administrator has reviewed it.
         currentStatus: isReviewedByAdmin
           ? 'VERIFIED_ACTIVE'
           : 'LEGAL REFERENCE PENDING VERIFICATION',
@@ -262,12 +266,22 @@ export async function POST(request: Request) {
         );
       }
 
-      const record = body.id && !String(body.id).startsWith('seed-')
-        ? await (db as any).legalReference.update({
-            where: { id: body.id },
-            data,
-          })
-        : await (db as any).legalReference.create({ data });
+      let record;
+      if (body.id && !String(body.id).startsWith('seed-')) {
+        const ownedRef = await (db as any).legalReference.findFirst({
+          where: { id: String(body.id), organizationId: orgId },
+          select: { id: true },
+        });
+        if (!ownedRef) {
+          return NextResponse.json({ error: 'Legal reference not found in your organization' }, { status: 404 });
+        }
+        record = await (db as any).legalReference.update({
+          where: { id: ownedRef.id },
+          data,
+        });
+      } else {
+        record = await (db as any).legalReference.create({ data });
+      }
 
       return NextResponse.json({ success: true, legalReference: record });
     }
@@ -283,7 +297,7 @@ export async function POST(request: Request) {
         ['NOT_PROVIDED', 'PENDING_VERIFICATION', 'VERIFIED', 'REJECTED', 'EXPIRED'].includes(
           requestedStatus
         ) &&
-        auth.profile?.role === 'ORG_ADMIN'
+        isAdmin
       ) {
         status = requestedStatus;
       }
@@ -301,8 +315,8 @@ export async function POST(request: Request) {
         gstin: body.gstin ? String(body.gstin).trim() : null,
         licenseNumber: cleanLicense,
         issuingAuthority: body.issuingAuthority ? String(body.issuingAuthority).trim() : null,
-        issueDate: body.issueDate ? new Date(body.issueDate) : null,
-        expiryDate: body.expiryDate ? new Date(body.expiryDate) : null,
+        issueDate: parseOptionalDate(body.issueDate),
+        expiryDate: parseOptionalDate(body.expiryDate),
         supportingDocUrl: body.supportingDocUrl ? String(body.supportingDocUrl).trim() : null,
         verificationStatus: status,
         verifiedBy: status === 'VERIFIED' ? auth.profile?.fullName || auth.user.email : null,
@@ -343,12 +357,29 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Technician full name is required.' }, { status: 400 });
       }
 
-      const isVerified = body.verificationStatus === 'VERIFIED' && auth.profile?.role === 'ORG_ADMIN';
+      let verifiedUserProfileId: string | null = null;
+      if (body.userProfileId && String(body.userProfileId).trim()) {
+        const ownedUser = await (db as any).userProfile.findFirst({
+          where: { id: String(body.userProfileId).trim(), organizationId: orgId },
+          select: { id: true },
+        });
+        if (!ownedUser) {
+          return NextResponse.json({ error: 'Technician profile not found in your organization.' }, { status: 404 });
+        }
+        verifiedUserProfileId = ownedUser.id;
+      }
+
+      const allowedCredStatuses = ['NOT_PROVIDED', 'PENDING_VERIFICATION', 'VERIFIED', 'REJECTED', 'EXPIRED'];
+      const verificationStatus =
+        isAdmin && allowedCredStatuses.includes(body.verificationStatus)
+          ? body.verificationStatus
+          : 'PENDING_VERIFICATION';
+      const isVerified = verificationStatus === 'VERIFIED' && isAdmin;
       const cleanDesignation = sanitizeTechnicianDesignation(body.designation, isVerified);
 
       const payload = {
         organizationId: orgId,
-        userProfileId: body.userProfileId ? String(body.userProfileId).trim() : null,
+        userProfileId: verifiedUserProfileId,
         fullName,
         employeeId: body.employeeId ? String(body.employeeId).trim() : null,
         designation: cleanDesignation,
@@ -357,19 +388,29 @@ export async function POST(request: Request) {
         certificationDetails: body.certificationDetails ? String(body.certificationDetails).trim() : null,
         issuingOrganization: body.issuingOrganization ? String(body.issuingOrganization).trim() : null,
         certificateNumber: body.certificateNumber ? String(body.certificateNumber).trim() : null,
-        validityDate: body.validityDate ? new Date(body.validityDate) : null,
+        validityDate: parseOptionalDate(body.validityDate),
         supportingDocUrl: body.supportingDocUrl ? String(body.supportingDocUrl).trim() : null,
-        verificationStatus: body.verificationStatus || 'PENDING_VERIFICATION',
+        verificationStatus,
         verifiedBy: isVerified ? auth.profile?.fullName || auth.user.email : null,
         verifiedAt: isVerified ? new Date() : null,
       };
 
-      const record = body.id
-        ? await (db as any).technicianCredential.update({
-            where: { id: body.id },
-            data: payload,
-          })
-        : await (db as any).technicianCredential.create({ data: payload });
+      let record;
+      if (body.id) {
+        const ownedCred = await (db as any).technicianCredential.findFirst({
+          where: { id: String(body.id), organizationId: orgId },
+          select: { id: true },
+        });
+        if (!ownedCred) {
+          return NextResponse.json({ error: 'Technician credential not found in your organization.' }, { status: 404 });
+        }
+        record = await (db as any).technicianCredential.update({
+          where: { id: ownedCred.id },
+          data: payload,
+        });
+      } else {
+        record = await (db as any).technicianCredential.create({ data: payload });
+      }
 
       return NextResponse.json({ success: true, technicianCredential: record });
     }
@@ -377,7 +418,6 @@ export async function POST(request: Request) {
     // 4. Create or Update Jurisdiction Template (Step 3 & 14)
     if (action === 'UPSERT_JURISDICTION_TEMPLATE') {
       const isStatutory = Boolean(body.isStatutoryForm);
-      // Statutory templates stay in DRAFT_PENDING_LEGAL_REVIEW unless explicitly verified by admin with legal notes
       let status = body.status || 'ACTIVE';
       if (isStatutory && status === 'ACTIVE' && !body.verifiedLegalBasisConfirmed) {
         status = 'DRAFT_PENDING_LEGAL_REVIEW';
@@ -400,20 +440,31 @@ export async function POST(request: Request) {
         verifiedAt: status === 'ACTIVE' ? new Date() : null,
       };
 
-      const record = body.id && !String(body.id).startsWith('tpl-')
-        ? await (db as any).jurisdictionTemplate.update({
-            where: { id: body.id },
-            data: payload,
-          })
-        : await (db as any).jurisdictionTemplate.create({ data: payload });
+      let record;
+      if (body.id && !String(body.id).startsWith('tpl-')) {
+        const ownedTpl = await (db as any).jurisdictionTemplate.findFirst({
+          where: { id: String(body.id), organizationId: orgId },
+          select: { id: true },
+        });
+        if (!ownedTpl) {
+          return NextResponse.json({ error: 'Template not found in your organization.' }, { status: 404 });
+        }
+        record = await (db as any).jurisdictionTemplate.update({
+          where: { id: ownedTpl.id },
+          data: payload,
+        });
+      } else {
+        record = await (db as any).jurisdictionTemplate.create({ data: payload });
+      }
 
       return NextResponse.json({ success: true, template: record });
     }
 
     return NextResponse.json({ error: 'Unsupported action' }, { status: 400 });
   } catch (error: any) {
+    console.error('[POST /api/admin/compliance-management] Error:', error);
     return NextResponse.json(
-      { error: error.message || 'Failed to save compliance configuration' },
+      { error: 'Failed to save compliance configuration' },
       { status: 500 }
     );
   }

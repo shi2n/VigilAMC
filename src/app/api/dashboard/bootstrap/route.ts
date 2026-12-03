@@ -57,6 +57,13 @@ export async function GET(request: Request) {
       );
     }
 
+    if (auth.profile?.role !== 'ORG_ADMIN' && auth.profile?.role !== 'SUPER_ADMIN') {
+      return NextResponse.json(
+        { error: 'Forbidden: Agency administrator access required' },
+        { status: 403, headers: EVIDENCE_NO_STORE_HEADERS }
+      );
+    }
+
     const organization = auth.organization;
     const organizationId = organization?.id;
 

@@ -18,26 +18,37 @@ export async function POST(request: Request) {
     const supabase = createServerSupabaseClient();
     await supabase.auth.signOut().catch(() => {});
 
+    const isProd = process.env.NODE_ENV === 'production';
+    const clearOpts = {
+      httpOnly: true,
+      secure: isProd,
+      sameSite: 'lax' as const,
+      path: '/',
+      maxAge: 0,
+    };
+
     const response = NextResponse.json({
       success: true,
       message: 'Logged out successfully',
     });
 
-    response.cookies.set(TECH_SESSION_COOKIE, '', {
-      httpOnly: true,
-      path: '/',
-      maxAge: 0,
-    });
+    response.cookies.set(TECH_SESSION_COOKIE, '', clearOpts);
+    response.cookies.set('vtech_session', '', clearOpts);
 
     return response;
   } catch (error: any) {
     console.error('Error logging out:', error);
-    const response = NextResponse.json({ success: true });
-    response.cookies.set(TECH_SESSION_COOKIE, '', {
+    const isProd = process.env.NODE_ENV === 'production';
+    const clearOpts = {
       httpOnly: true,
+      secure: isProd,
+      sameSite: 'lax' as const,
       path: '/',
       maxAge: 0,
-    });
+    };
+    const response = NextResponse.json({ success: true });
+    response.cookies.set(TECH_SESSION_COOKIE, '', clearOpts);
+    response.cookies.set('vtech_session', '', clearOpts);
     return response;
   }
 }

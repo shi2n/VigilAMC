@@ -92,13 +92,13 @@ export async function GET(request: Request) {
     const [resolvedBuildings, resolvedEquipments] = await Promise.all([
       referencedBuildingIds.size > 0
         ? (db as any).building.findMany({
-            where: { id: { in: Array.from(referencedBuildingIds) } },
+            where: { id: { in: Array.from(referencedBuildingIds) }, organizationId },
             select: { id: true, name: true, city: true, address: true },
           })
         : [],
       referencedEquipmentIds.size > 0
         ? (db as any).equipment.findMany({
-            where: { id: { in: Array.from(referencedEquipmentIds) } },
+            where: { id: { in: Array.from(referencedEquipmentIds) }, organizationId },
             select: { id: true, qrCode: true, type: true, capacity: true, location: true, buildingId: true },
           })
         : [],
@@ -214,6 +214,7 @@ export async function GET(request: Request) {
         (db as any).syncQueue.count({
           where: {
             technicianId,
+            technician: { organizationId },
             status: 'PENDING',
           },
         }).catch(() => 0),

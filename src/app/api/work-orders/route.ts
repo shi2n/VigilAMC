@@ -82,6 +82,9 @@ export async function POST(request: Request) {
     if (!auth || !auth.organization) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    if (auth.profile?.role !== 'ORG_ADMIN' && auth.profile?.role !== 'SUPER_ADMIN') {
+      return NextResponse.json({ error: 'Forbidden: Only agency admins can create work orders' }, { status: 403 });
+    }
 
     const body = await request.json();
     let {
@@ -98,7 +101,7 @@ export async function POST(request: Request) {
       dueDate,
     } = body;
 
-    const cleanEquipmentId =
+    let cleanEquipmentId: string | null =
       equipmentId && String(equipmentId).trim() !== '' ? String(equipmentId).trim() : null;
 
     let targetBuildingId = buildingId ? String(buildingId).trim() : null;
@@ -109,16 +112,25 @@ export async function POST(request: Request) {
         where: { id: cleanEquipmentId, organizationId: auth.organization.id },
         select: { id: true, buildingId: true, qrCode: true },
       });
-      if (eq) {
-        equipmentQr = eq.qrCode || '';
-        if (!targetBuildingId) {
-          targetBuildingId = eq.buildingId;
-        }
+      if (!eq) {
+        return NextResponse.json({ error: 'Equipment not found in your organization' }, { status: 404 });
+      }
+      equipmentQr = eq.qrCode || '';
+      if (!targetBuildingId) {
+        targetBuildingId = eq.buildingId;
       }
     }
 
     if (!targetBuildingId) {
       return NextResponse.json({ error: 'Building ID is required' }, { status: 400 });
+    }
+
+    const verifiedBuilding = await (db as any).building.findFirst({
+      where: { id: targetBuildingId, organizationId: auth.organization.id },
+      select: { id: true },
+    });
+    if (!verifiedBuilding) {
+      return NextResponse.json({ error: 'Building not found in your organization' }, { status: 404 });
     }
 
     const resolvedTitle = (
@@ -130,13 +142,31 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Task title or type is required' }, { status: 400 });
     }
 
-    const resolvedAssignedToId =
+    let resolvedAssignedToId: string | null =
       (assignedToId || technicianId) && String(assignedToId || technicianId).trim() !== ''
         ? String(assignedToId || technicianId).trim()
         : null;
+    if (resolvedAssignedToId) {
+      const verifiedAssignee = await (db as any).userProfile.findFirst({
+        where: { id: resolvedAssignedToId, organizationId: auth.organization.id },
+        select: { id: true },
+      });
+      if (!verifiedAssignee) {
+        return NextResponse.json({ error: 'Assigned user not found in your organization' }, { status: 404 });
+      }
+    }
 
-    const cleanDefectId =
+    let cleanDefectId: string | null =
       defectId && String(defectId).trim() !== '' ? String(defectId).trim() : null;
+    if (cleanDefectId) {
+      const verifiedDefect = await (db as any).defect.findFirst({
+        where: { id: cleanDefectId, organizationId: auth.organization.id },
+        select: { id: true },
+      });
+      if (!verifiedDefect) {
+        return NextResponse.json({ error: 'Defect not found in your organization' }, { status: 404 });
+      }
+    }
 
     const resolvedDescription = (
       description ||
@@ -155,7 +185,7 @@ export async function POST(request: Request) {
     const workOrder = await (db as any).workOrder.create({
       data: {
         organizationId: auth.organization.id,
-        buildingId: targetBuildingId,
+        buildingId: verifiedBuilding.id,
         equipmentId: cleanEquipmentId,
         defectId: cleanDefectId,
         assignedToId: resolvedAssignedToId,
@@ -171,8 +201,8 @@ export async function POST(request: Request) {
 
     if (cleanDefectId) {
       await (db as any).defect
-        .update({
-          where: { id: cleanDefectId },
+        .updateMany({
+          where: { id: cleanDefectId, organizationId: auth.organization.id },
           data: { status: 'IN_PROGRESS' },
         })
         .catch(() => null);
@@ -287,6 +317,22 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: 'Work order not found' }, { status: 404 });
     }
 
+    const isAdminActor = auth.profile?.role === 'ORG_ADMIN' || auth.profile?.role === 'SUPER_ADMIN';
+    if (!isAdminActor) {
+      if (existing.assignedToId !== auth.user.id) {
+        return NextResponse.json(
+          { error: 'Forbidden: You can only update work orders assigned to you' },
+          { status: 403 }
+        );
+      }
+      if (assignedToId !== undefined || isReschedule || dueDate !== undefined) {
+        return NextResponse.json(
+          { error: 'Forbidden: Only agency admins can reassign or reschedule work orders' },
+          { status: 403 }
+        );
+      }
+    }
+
     const updateData: any = {};
     let isReschedulingAction = false;
     let oldDueDateStr = existing.dueDate ? toDateInputString(existing.dueDate) : 'None';
@@ -332,8 +378,18 @@ export async function PATCH(request: Request) {
       updateData.notes = trimmed.length > 0 ? trimmed : null;
     }
     if (assignedToId !== undefined) {
-      updateData.assignedToId =
+      const nextAssigneeId =
         assignedToId && String(assignedToId).trim() !== '' ? String(assignedToId).trim() : null;
+      if (nextAssigneeId) {
+        const verifiedAssignee = await (db as any).userProfile.findFirst({
+          where: { id: nextAssigneeId, organizationId: auth.organization.id },
+          select: { id: true },
+        });
+        if (!verifiedAssignee) {
+          return NextResponse.json({ error: 'Assigned user not found in your organization' }, { status: 404 });
+        }
+      }
+      updateData.assignedToId = nextAssigneeId;
       // If assigning a technician and status is not explicitly overridden, transition OPEN -> ASSIGNED
       if (updateData.assignedToId && (!status || status === 'OPEN')) {
         updateData.status = 'ASSIGNED';
@@ -347,6 +403,12 @@ export async function PATCH(request: Request) {
     }
 
     for (const pr of validatedPhotoRows) {
+      const existingWoPhoto = await (db as any).workOrderPhoto
+        .findUnique({ where: { clientPhotoId: pr.clientPhotoId }, select: { organizationId: true } })
+        .catch(() => null);
+      if (existingWoPhoto && existingWoPhoto.organizationId !== auth.organization.id) {
+        continue;
+      }
       await (db as any).workOrderPhoto.upsert({
         where: { clientPhotoId: pr.clientPhotoId },
         update: {
@@ -388,8 +450,8 @@ export async function PATCH(request: Request) {
           ? 'IN_PROGRESS'
           : 'OPEN';
       await (db as any).defect
-        .update({
-          where: { id: existing.defectId },
+        .updateMany({
+          where: { id: existing.defectId, organizationId: auth.organization.id },
           data: {
             status: defectStatus,
             resolvedAt: status === 'COMPLETED' ? new Date() : null,

@@ -154,13 +154,15 @@ export async function PATCH(request: Request) {
     const body = await request.json();
     const { id, status } = body;
 
-    if (!id || !status) {
-      return NextResponse.json({ error: 'ID and new status are required' }, { status: 400 });
+    const ALLOWED_ENQUIRY_STATUSES = ['NEW', 'CONTACTED', 'CONVERTED', 'ARCHIVED'];
+    const normalizedStatus = typeof status === 'string' ? status.trim().toUpperCase() : '';
+    if (!id || !ALLOWED_ENQUIRY_STATUSES.includes(normalizedStatus)) {
+      return NextResponse.json({ error: 'Valid ID and status are required' }, { status: 400 });
     }
 
     const updated = await (db as any).enquiry.update({
       where: { id },
-      data: { status },
+      data: { status: normalizedStatus },
     });
 
     return NextResponse.json({ success: true, enquiry: updated });

@@ -136,9 +136,15 @@ export function ReportsView({
         };
       });
 
+      const sanitizeCell = (v: unknown) =>
+        typeof v === 'string' && /^[\s]*[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+      const safeRows = rows.map((row: Record<string, any>) =>
+        Object.fromEntries(Object.entries(row).map(([k, v]) => [k, sanitizeCell(v)]))
+      );
+
       const ws = XLSX.utils.json_to_sheet(
-        rows.length > 0
-          ? rows
+        safeRows.length > 0
+          ? safeRows
           : [
               {
                 'Asset Tag': 'EXT-001',

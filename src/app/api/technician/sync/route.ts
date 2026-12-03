@@ -87,6 +87,7 @@ export async function POST(request: Request) {
     }
     const userId = auth.user.id;
     const organizationId = auth.organization?.id;
+    const isSyncAdmin = auth.profile?.role === 'ORG_ADMIN' || auth.profile?.role === 'SUPER_ADMIN';
     if (!organizationId) {
       return NextResponse.json(
         { error: 'No associated organization found' },
@@ -147,10 +148,14 @@ export async function POST(request: Request) {
       let ledgerId: string | null = null;
 
       try {
-        // A. Idempotency Check in SyncQueue
+        // A. Idempotency Check in SyncQueue (reject cross-user collision on clientSyncId)
         const existingQueueItem = await (db as any).syncQueue.findUnique({
           where: { clientSyncId },
         });
+        if (existingQueueItem && existingQueueItem.technicianId !== userId && !isSyncAdmin) {
+          results.push({ clientSyncId, status: 'FAILED', error: 'Sync ID conflict' });
+          continue;
+        }
 
         if (existingQueueItem && existingQueueItem.status === 'SYNCED') {
           let existingEntityId: string | null = null;
@@ -262,7 +267,7 @@ export async function POST(request: Request) {
           }
           if (eqLookupId) {
             const eqExists = await (db as any).equipment.findFirst({
-              where: { id: eqLookupId, organizationId },
+              where: { id: eqLookupId, organizationId, buildingId: validBuildingId },
               select: { id: true, qrCode: true, serviceIntervalMonths: true },
             });
             if (eqExists) {
@@ -467,18 +472,28 @@ export async function POST(request: Request) {
             }
           }
 
-          // If linked to a work order, complete it and persist its photo too
+          // If linked to a work order, verify tenant & technician assignment before completing
           if (workOrderId) {
-            await (db as any).workOrder
-              .update({
-                where: { id: workOrderId },
-                data: {
-                  status: 'COMPLETED',
-                  completedAt: authoritativeDate,
-                  ...(primaryPhoto ? { photoUrl: primaryPhoto } : {}),
-                },
-              })
-              .catch(() => {});
+            const linkedWo = await (db as any).workOrder.findFirst({
+              where: {
+                id: workOrderId,
+                organizationId,
+                ...(!isSyncAdmin ? { assignedToId: userId } : {}),
+              },
+              select: { id: true },
+            });
+            if (linkedWo) {
+              await (db as any).workOrder
+                .update({
+                  where: { id: linkedWo.id },
+                  data: {
+                    status: 'COMPLETED',
+                    completedAt: authoritativeDate,
+                    ...(primaryPhoto ? { photoUrl: primaryPhoto } : {}),
+                  },
+                })
+                .catch(() => {});
+            }
           }
 
           await logAuditActivity({
@@ -522,7 +537,11 @@ export async function POST(request: Request) {
             createdEntityId = workOrderId;
           } else {
             const existingWo = await (db as any).workOrder.findFirst({
-              where: { id: workOrderId, organizationId },
+              where: {
+                id: workOrderId,
+                organizationId,
+                ...(!isSyncAdmin ? { assignedToId: userId } : {}),
+              },
               select: {
                 id: true,
                 title: true,
@@ -760,11 +779,22 @@ export async function POST(request: Request) {
 
           if (workOrderId) {
             const woExists = await (db as any).workOrder.findFirst({
-              where: { id: workOrderId, organizationId },
+              where: {
+                id: workOrderId,
+                organizationId,
+                ...(!isSyncAdmin ? { assignedToId: userId } : {}),
+              },
               select: { id: true, equipmentId: true },
             });
             if (!woExists) {
-              throw new Error(`Work order '${workOrderId}' not found for photo attachment`);
+              throw new Error(`Work order '${workOrderId}' not found or not assigned to your account`);
+            }
+
+            const existingWoPhoto = await (db as any).workOrderPhoto
+              .findUnique({ where: { clientPhotoId }, select: { organizationId: true } })
+              .catch(() => null);
+            if (existingWoPhoto && existingWoPhoto.organizationId !== organizationId) {
+              throw new Error('Photo sync identifier conflict');
             }
 
             await (db as any).workOrderPhoto.upsert({
@@ -796,7 +826,7 @@ export async function POST(request: Request) {
 
             if (woExists.equipmentId) {
               await (db as any).equipment
-                .update({ where: { id: woExists.equipmentId }, data: { photoUrl: finalPhotoUrl } })
+                .updateMany({ where: { id: woExists.equipmentId, organizationId }, data: { photoUrl: finalPhotoUrl } })
                 .catch(() => {});
             }
           } else {
@@ -804,8 +834,11 @@ export async function POST(request: Request) {
             let resolvedEquipmentId = equipmentId;
 
             if (!resolvedInspectionId && parentClientSyncId) {
-              const parentQueue = await (db as any).syncQueue.findUnique({
-                where: { clientSyncId: parentClientSyncId },
+              const parentQueue = await (db as any).syncQueue.findFirst({
+                where: {
+                  clientSyncId: parentClientSyncId,
+                  ...(!isSyncAdmin ? { technicianId: userId } : {}),
+                },
               });
               if (parentQueue?.payload) {
                 try {
@@ -836,17 +869,50 @@ export async function POST(request: Request) {
               throw new Error('Parent inspection not yet synced; retry UPLOAD_PHOTO after inspection syncs');
             }
 
+            // SECURITY: Verify parent inspection belongs to caller's organization (and technician if non-admin)
+            const verifiedInsp = await (db as any).inspection.findFirst({
+              where: {
+                id: resolvedInspectionId,
+                organizationId,
+                ...(!isSyncAdmin ? { technicianId: userId } : {}),
+              },
+              select: { id: true, buildingId: true, photos: true },
+            });
+            if (!verifiedInsp) {
+              throw new Error('Parent inspection not found or access denied');
+            }
+
+            // SECURITY: Verify equipment belongs to caller's organization & the inspection's building
+            let verifiedEquipmentId: string | null = null;
+            if (resolvedEquipmentId) {
+              const eqCheck = await (db as any).equipment.findFirst({
+                where: { id: resolvedEquipmentId, organizationId, buildingId: verifiedInsp.buildingId },
+                select: { id: true },
+              });
+              verifiedEquipmentId = eqCheck?.id || null;
+            }
+
+            const existingInspPhoto = await (db as any).inspectionPhoto
+              .findUnique({
+                where: { clientPhotoId },
+                include: { inspection: { select: { organizationId: true } } },
+              })
+              .catch(() => null);
+            if (existingInspPhoto && existingInspPhoto.inspection?.organizationId !== organizationId) {
+              throw new Error('Photo sync identifier conflict');
+            }
+
             await (db as any).inspectionPhoto.upsert({
               where: { clientPhotoId },
               update: {
-                inspectionId: resolvedInspectionId,
-                equipmentId: resolvedEquipmentId || null,
+                inspectionId: verifiedInsp.id,
+                equipmentId: verifiedEquipmentId,
                 photoUrl: finalPhotoUrl,
                 caption: caption || null,
               },
               create: {
-                inspectionId: resolvedInspectionId,
-                equipmentId: resolvedEquipmentId || null,
+                inspectionId: verifiedInsp.id,
+                equipmentId: verifiedEquipmentId,
                 clientPhotoId,
                 category,
                 photoUrl: finalPhotoUrl,
@@ -861,25 +927,19 @@ export async function POST(request: Request) {
             });
 
             // Sync parent Inspection.photos column so EVERY dashboard view reads the full confirmed URL!
-            const parentInsp = await (db as any).inspection.findUnique({
-              where: { id: resolvedInspectionId },
-              select: { id: true, photos: true },
-            });
-            if (parentInsp) {
-              const existingList = parsePhotosField(parentInsp.photos);
-              if (!existingList.includes(finalPhotoUrl)) {
-                existingList.unshift(finalPhotoUrl);
-              }
-              await (db as any).inspection.update({
-                where: { id: resolvedInspectionId },
-                data: { photos: JSON.stringify(existingList) },
-              });
+            const existingList = parsePhotosField(verifiedInsp.photos);
+            if (!existingList.includes(finalPhotoUrl)) {
+              existingList.unshift(finalPhotoUrl);
             }
+            await (db as any).inspection.update({
+              where: { id: verifiedInsp.id },
+              data: { photos: JSON.stringify(existingList) },
+            });
 
-            if (resolvedEquipmentId) {
+            if (verifiedEquipmentId) {
               await (db as any).equipment
-                .update({
-                  where: { id: resolvedEquipmentId },
+                .updateMany({
+                  where: { id: verifiedEquipmentId, organizationId },
                   data: { photoUrl: finalPhotoUrl },
                 })
                 .catch(() => {});
@@ -902,8 +962,8 @@ export async function POST(request: Request) {
 
           let buildingName = 'Building Premises';
           if (buildingId) {
-            const bldg = await (db as any).building.findUnique({
-              where: { id: buildingId },
+            const bldg = await (db as any).building.findFirst({
+              where: { id: buildingId, organizationId },
               select: { name: true },
             });
             if (bldg) buildingName = bldg.name;

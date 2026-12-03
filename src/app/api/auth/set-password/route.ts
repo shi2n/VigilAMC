@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { extractSupabaseTokenFromCookies } from '@/lib/techSession';
+import { db } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
@@ -65,6 +66,25 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    const isEmailVerified = Boolean(
+      (authUser as any).email_confirmed_at ||
+        (authUser as any).confirmed_at ||
+        authUser.app_metadata?.provider === 'google'
+    );
+    if (!isEmailVerified) {
+      return NextResponse.json(
+        { error: 'Please verify your email address before setting a password.' },
+        { status: 403 }
+      );
+    }
+
+    const existingProfile = await (db as any).userProfile
+      .findUnique({ where: { id: authUser.id }, select: { id: true, status: true } })
+      .catch(() => null);
+    if (existingProfile && (existingProfile.status === 'INACTIVE' || existingProfile.status === 'SUSPENDED')) {
+      return NextResponse.json({ error: 'Account has been deactivated.' }, { status: 403 });
+    }
+
     const body = await request.json().catch(() => ({}));
     const rawPassword = typeof body?.password === 'string' ? body.password : '';
     const cleanPassword = rawPassword.trim();
@@ -105,17 +125,24 @@ export async function POST(request: Request) {
 
     const { data, error } = await adminClient.auth.admin.updateUserById(authUser.id, {
       password: cleanPassword,
-      email_confirm: true,
       user_metadata: mergedMeta,
     });
 
     if (error) {
       console.error('Admin updateUserById password error:', error);
       return NextResponse.json(
-        { error: error.message || 'Failed to update password.', fallbackToClient: true },
+        { error: 'Failed to update password.', fallbackToClient: true },
         { status: 400 }
       );
     }
+
+    // Invalidate any legacy cached passwordHash in Prisma so revoked passwords cannot be replayed
+    await (db as any).userProfile
+      .update({
+        where: { id: authUser.id },
+        data: { passwordHash: null },
+      })
+      .catch(() => {});
 
     return NextResponse.json({
       success: true,
@@ -125,7 +152,7 @@ export async function POST(request: Request) {
   } catch (error: any) {
     console.error('Error in POST /api/auth/set-password:', error);
     return NextResponse.json(
-      { error: error?.message || 'Failed to save password.' },
+      { error: 'Failed to save password.' },
       { status: 500 }
     );
   }
