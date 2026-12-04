@@ -86,6 +86,7 @@ import {
   clearNativeWatch,
   getNativePushStatus,
   subscribeNativePushStatus,
+  useWebPurchaseAllowed,
   NativePushStatus,
 } from '@/lib/native/nativeBridge';
 import {
@@ -207,6 +208,7 @@ export default function TechnicianPWA() {
   const [authChecking, setAuthChecking] = useState(true);
   const [userProfile, setUserProfile] = useState<any>(null);
   const [isAdminTester, setIsAdminTester] = useState(false);
+  const webPurchaseAllowed = useWebPurchaseAllowed();
   const [pendingDeletionRequest, setPendingDeletionRequest] = useState<any>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deletePinInput, setDeletePinInput] = useState('');
@@ -2630,7 +2632,7 @@ export default function TechnicianPWA() {
 
             {/* Right Action: Notification Bell Only (duplicate avatar removed) */}
             <div className="flex items-center gap-2 shrink-0">
-              {isAdminTester && (
+              {isAdminTester && webPurchaseAllowed && (
                 <Link
                   href="/dashboard"
                   className="min-h-[48px] px-3.5 py-2 rounded-xl bg-[#FDF2EB] text-[#D94E1F] border border-[#E8D5C8] text-sm font-bold flex items-center hover:border-[#D94E1F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F]"

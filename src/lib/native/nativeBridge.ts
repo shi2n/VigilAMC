@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { Camera, CameraResultType, CameraSource, CameraDirection } from '@capacitor/camera';
@@ -70,6 +71,19 @@ export function isNativePlatform(): boolean {
 export function isIosApp(): boolean {
   if (!isNativePlatform()) return false;
   return Capacitor.getPlatform() === 'ios';
+}
+
+/**
+ * Website purchase and registration stay hidden until the client confirms
+ * this is not the iOS app. The server render matches that, so the App Store
+ * webview never receives those links in the HTML.
+ */
+export function useWebPurchaseAllowed(): boolean {
+  const [allowed, setAllowed] = useState(false);
+  useEffect(() => {
+    setAllowed(!isIosApp());
+  }, []);
+  return allowed;
 }
 
 /** Turn-by-turn URL. iOS opens Apple Maps. Other platforms open Google Maps. */

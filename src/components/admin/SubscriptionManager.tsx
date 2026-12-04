@@ -16,7 +16,7 @@ import {
   CreditCard
 } from 'lucide-react';
 import { PlanConfig } from '@/lib/plans';
-import { isIosApp } from '@/lib/native/nativeBridge';
+import { useWebPurchaseAllowed } from '@/lib/native/nativeBridge';
 
 interface SubscriptionManagerProps {
   showToast: (msg: string) => void;
@@ -113,7 +113,8 @@ export function SubscriptionManager({ showToast, onPlanChanged }: SubscriptionMa
   };
 
   const currentPlan = availablePlans?.find((p: any) => p.id === subscription?.plan);
-  const iosApp = isIosApp();
+  const webPurchaseAllowed = useWebPurchaseAllowed();
+  const iosApp = !webPurchaseAllowed;
 
   return (
     <div className="space-y-8">

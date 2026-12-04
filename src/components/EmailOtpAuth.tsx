@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { isIosApp, useWebPurchaseAllowed } from '@/lib/native/nativeBridge';
 import { OtpCodeInput } from '@/components/OtpCodeInput';
 
 export type EmailOtpStep = 'email' | 'otp';
@@ -51,6 +52,9 @@ function formatOtpError(err: unknown, shouldCreateUser: boolean): string {
     !shouldCreateUser &&
     (lower.includes('signups not allowed') || lower.includes('user not found'))
   ) {
+    if (isIosApp()) {
+      return 'No VigilAMC account found for this email. Ask your agency administrator for access.';
+    }
     return 'No VigilAMC account found for this email. Switch to Register Agency to create an account.';
   }
   return rawMessage || 'Could not send verification code. Check your email and try again.';
@@ -65,6 +69,7 @@ export function EmailOtpAuth({
   className = '',
 }: EmailOtpAuthProps) {
   const router = useRouter();
+  const webPurchaseAllowed = useWebPurchaseAllowed();
   const [step, setStep] = useState<EmailOtpStep>('email');
   const [emailInput, setEmailInput] = useState<string>(initialEmail);
   const [normalizedEmail, setNormalizedEmail] = useState<string>('');
@@ -369,7 +374,9 @@ export function EmailOtpAuth({
             <p className="mt-1.5 text-[11px] text-[#57534E]">
               {shouldCreateUser
                 ? 'We will send a verification code to this email.'
-                : 'Enter the email registered to your VigilAMC account. New accounts are created under Register Agency.'}
+                : webPurchaseAllowed
+                  ? 'Enter the email registered to your VigilAMC account. New accounts are created under Register Agency.'
+                  : 'Enter the email registered to your VigilAMC account.'}
             </p>
           </div>
 

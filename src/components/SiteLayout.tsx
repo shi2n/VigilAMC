@@ -1,9 +1,13 @@
 'use client';
 
-import React from 'react';
-import { usePathname, useSelectedLayoutSegment } from 'next/navigation';
+import React, { useEffect, useState } from 'react';
+import { usePathname, useRouter, useSelectedLayoutSegment } from 'next/navigation';
 import { CorporateHeader } from './CorporateHeader';
 import { CorporateFooter } from './CorporateFooter';
+import { isIosApp } from '@/lib/native/nativeBridge';
+
+/** Field-app routes. Pricing, signup, demo, and the agency dashboard stay outside the iOS shell. */
+const IOS_APP_PATH = /^\/(technician|login|reset-password|auth|report|verify)(\/|$)/;
 
 interface SiteLayoutProps {
   children: React.ReactNode;
@@ -11,7 +15,23 @@ interface SiteLayoutProps {
 
 export function SiteLayout({ children }: SiteLayoutProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const segment = useSelectedLayoutSegment();
+  const [iosApp, setIosApp] = useState(false);
+
+  useEffect(() => {
+    const nativeIos = isIosApp();
+    setIosApp(nativeIos);
+    if (!nativeIos) return;
+    const path = pathname || '/';
+    if (!IOS_APP_PATH.test(path)) {
+      router.replace('/technician');
+    }
+  }, [pathname, router]);
+
+  if (iosApp && pathname && !IOS_APP_PATH.test(pathname)) {
+    return <div className="min-h-screen bg-white" />;
+  }
 
   // Product & standalone surfaces (/dashboard, /technician, /report, /login, /verify, /blog)
   // bypass the main marketing header & footer and keep their dedicated layout.

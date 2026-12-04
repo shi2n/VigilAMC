@@ -28,12 +28,13 @@ import { EmailOtpAuth } from '@/components/EmailOtpAuth';
 import { OtpCodeInput } from '@/components/OtpCodeInput';
 import type { Session, User as SupabaseUser } from '@supabase/supabase-js';
 import { SITE_CONFIG } from '@/lib/siteConfig';
-import { isIosApp } from '@/lib/native/nativeBridge';
+import { isIosApp, useWebPurchaseAllowed } from '@/lib/native/nativeBridge';
 import { toast } from 'sonner';
 
 export default function LoginPage() {
   const router = useRouter();
   const supabase = createClient();
+  const webPurchaseAllowed = useWebPurchaseAllowed();
 
   const [mode, setMode] = useState<'SIGN_IN' | 'SIGN_UP' | 'FORGOT_PASSWORD' | 'COMPLETE_PROFILE'>('SIGN_IN');
   const [signInMethod, setSignInMethod] = useState<'PASSWORD' | 'EMAIL_OTP'>('PASSWORD');
@@ -1103,7 +1104,7 @@ export default function LoginPage() {
           {/* Top Bar: VigilAMC flame-V logo + LIVE status chip */}
           <div className="flex items-center justify-between">
             <Link
-              href={isIosApp() ? '/technician' : '/'}
+              href={webPurchaseAllowed ? '/' : '/technician'}
               className="flex items-center gap-3 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-white rounded-xl"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1130,7 +1131,7 @@ export default function LoginPage() {
               </div>
             </Link>
 
-            {/* Quick Live Demo Link */}
+            {webPurchaseAllowed && (
             <Link
               href="/demo"
               className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/20 text-xs text-white font-medium transition-all"
@@ -1138,6 +1139,7 @@ export default function LoginPage() {
               <span>Explore Demo</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
+            )}
           </div>
 
           {/* Desktop Value-Prop Headline + Support + Vocabulary Chips */}
@@ -1211,7 +1213,7 @@ export default function LoginPage() {
           className="relative z-10 w-full max-w-md bg-white/95 backdrop-blur-xl border border-[#DCE7F2] rounded-3xl p-4 sm:p-6 shadow-xl shadow-stone-900/5 space-y-3.5"
         >
           {/* Mode Switch Tabs at top of card (clean 2-tab layout: Sign In & Register Agency) */}
-          {mode !== 'FORGOT_PASSWORD' && mode !== 'COMPLETE_PROFILE' && !isIosApp() && (
+          {mode !== 'FORGOT_PASSWORD' && mode !== 'COMPLETE_PROFILE' && webPurchaseAllowed && (
             <div className="flex rounded-xl bg-[#FFF0E6] p-1 border border-[#FED7AA] text-xs font-bold gap-1">
               <button
                 type="button"
@@ -1322,10 +1324,10 @@ export default function LoginPage() {
               </div>
               <div className="flex gap-2 pt-2">
                 <Link
-                  href="/dashboard"
+                  href={webPurchaseAllowed ? '/dashboard' : '/technician'}
                   className="flex-1 min-h-[44px] py-2.5 px-4 bg-[#C2410C] hover:bg-[#9A3412] active:bg-[#7C2D12] text-white font-bold text-xs rounded-xl text-center transition-colors flex items-center justify-center gap-1.5 shadow-sm"
                 >
-                  <span>Go to Dashboard</span>
+                  <span>{webPurchaseAllowed ? 'Go to Dashboard' : 'Open field app'}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
                 <button
@@ -2315,7 +2317,7 @@ export default function LoginPage() {
             <span>🔒 Secure connection · TLS encryption</span>
           </div>
 
-          {/* 8. Try-first line */}
+          {webPurchaseAllowed && (
           <div className="text-center text-xs text-[#44403C]">
             <span>Want to see it first? </span>
             <Link
@@ -2325,10 +2327,11 @@ export default function LoginPage() {
               Explore the live demo →
             </Link>
           </div>
+          )}
 
           {/* 9. Footer row */}
           <div className="pt-3 border-t border-[#DCE7F2]/80 space-y-2 text-center">
-            {mode === 'SIGN_IN' && !isIosApp() && (
+            {mode === 'SIGN_IN' && webPurchaseAllowed && (
               <p className="text-xs text-[#44403C]">
                 New to VigilAMC?{' '}
                 <button
@@ -2361,7 +2364,7 @@ export default function LoginPage() {
               </p>
             )}
 
-            {!isIosApp() && (
+            {webPurchaseAllowed && (
             <div className="pt-1 flex flex-col items-center gap-1">
               <p className="text-[11px] text-[#57534E]">
                 Field technician?{' '}
