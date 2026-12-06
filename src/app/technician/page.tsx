@@ -111,6 +111,7 @@ import {
   deleteQueuedPhoto,
   getSyncDiagnosticLogs,
   OutboxItem,
+  PhotoUploadProgressEvent,
   QueuedPhotoItem,
   SyncDiagnosticLog,
 } from '@/lib/offline/techOutbox';
@@ -323,6 +324,7 @@ export default function TechnicianPWA() {
   const [unrecoverableNoteDismissed, setUnrecoverableNoteDismissed] = useState<boolean>(false);
   const recoveryRanRef = useRef<boolean>(false);
   const [taskPhotoUploadError, setTaskPhotoUploadError] = useState<string | null>(null);
+  const [activePhotoProgress, setActivePhotoProgress] = useState<PhotoUploadProgressEvent | null>(null);
   const activeTaskPendingSyncIdRef = useRef<string | null>(null);
   const activeInspPendingSyncIdRef = useRef<string | null>(null);
 
@@ -1061,23 +1063,39 @@ export default function TechnicianPWA() {
     })();
   }, [authChecking, userProfile?.id, refreshOutboxCounts, loadDashboardData, photoT.recoveryUploadedToast]);
 
-  // Compute honest count of recent completed items missing photo evidence with no local copy left
+  // Subscribe to progressive photo upload queue events for live non-blocking UI feedback
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let clearTimer: ReturnType<typeof setTimeout> | null = null;
+    const onProgressEvent = (ev: Event) => {
+      const detail = (ev as CustomEvent<PhotoUploadProgressEvent>)?.detail;
+      if (!detail) return;
+      if (clearTimer) {
+        clearTimeout(clearTimer);
+        clearTimer = null;
+      }
+      if (detail.stage === 'CONFIRMED' || detail.stage === 'FAILED') {
+        setActivePhotoProgress(detail);
+        clearTimer = setTimeout(() => {
+          setActivePhotoProgress((prev) =>
+            prev?.clientPhotoId === detail.clientPhotoId ? null : prev
+          );
+        }, 1200);
+      } else {
+        setActivePhotoProgress(detail);
+      }
+    };
+    window.addEventListener('vigil:photo-queue-progress', onProgressEvent);
+    return () => {
+      if (clearTimer) clearTimeout(clearTimer);
+      window.removeEventListener('vigil:photo-queue-progress', onProgressEvent);
+    };
+  }, []);
+
+  // Count ONLY genuinely corrupted/unrecoverable local queued photos (never flag guard sign-offs or optional-photo records!)
   const unrecoverablePhotosCount = useMemo(() => {
-    if (!Array.isArray(historyList) || historyList.length === 0) return 0;
-    const cutoff = Date.now() - 14 * 24 * 60 * 60 * 1000;
-    const queuedTargetIds = new Set(
-      queuedPhotos.map((p) => p.targetId).filter(Boolean)
-    );
-    return historyList.filter((item: any) => {
-      if (item.syncStatus !== 'SYNCED') return false;
-      const dt = item.date ? new Date(item.date).getTime() : 0;
-      if (!dt || dt < cutoff) return false;
-      const hasPhoto = Array.isArray(item.photos) && item.photos.some((p: any) => Boolean(p?.photoUrl));
-      if (hasPhoto) return false;
-      if (queuedTargetIds.has(item.id)) return false;
-      return item.source === 'WORK_ORDER' || item.source === 'INSPECTION';
-    }).length;
-  }, [historyList, queuedPhotos]);
+    return queuedPhotos.filter((p) => Boolean(p.integrityError)).length;
+  }, [queuedPhotos]);
 
   // Network Online / Visibility / Window Focus / 60s Interval Auto-Sync & Task Freshness Triggers
   useEffect(() => {
@@ -1549,7 +1567,9 @@ export default function TechnicianPWA() {
       );
     } catch (err: any) {
       console.error('Error stamping photo:', err);
-      triggerToast('Error capturing photo. Please try again.');
+      const errMsg = err?.message || 'Error capturing photo. Please try again.';
+      setInspPhotoUploadError(errMsg);
+      triggerToast(errMsg);
     } finally {
       setIsProcessingPhoto(false);
     }
@@ -1678,8 +1698,13 @@ export default function TechnicianPWA() {
           equipmentId: activeAssetInspection.id,
           folder: 'inspections',
           blob: capturedStampedPhoto.blob,
+          bytes: capturedStampedPhoto.bytes,
           contentType: capturedStampedPhoto.contentType,
           sizeBytes: capturedStampedPhoto.sizeBytes,
+          originalSizeBytes: capturedStampedPhoto.originalSizeBytes,
+          originalMimeType: capturedStampedPhoto.originalMimeType,
+          sha256: capturedStampedPhoto.sha256,
+          exif: capturedStampedPhoto.exif,
           width: capturedStampedPhoto.width,
           height: capturedStampedPhoto.height,
           capturedAt: capturedStampedPhoto.capturedAt,
@@ -1908,9 +1933,11 @@ export default function TechnicianPWA() {
           gps: coords,
           isBasementCached: isBasement,
         });
-      } catch (err) {
+      } catch (err: any) {
         console.warn('Task photo stamping error:', err);
-        triggerToast('Error capturing photo. Please try again.');
+        const errMsg = err?.message || 'Error capturing photo. Please try again.';
+        setTaskPhotoUploadError(errMsg);
+        triggerToast(errMsg);
         return null;
       }
     },
@@ -1954,8 +1981,13 @@ export default function TechnicianPWA() {
             equipmentId: activeTaskDetail.equipmentId || undefined,
             folder: 'tasks',
             blob: payload.stampedPhoto.blob,
+            bytes: payload.stampedPhoto.bytes,
             contentType: payload.stampedPhoto.contentType,
             sizeBytes: payload.stampedPhoto.sizeBytes,
+            originalSizeBytes: payload.stampedPhoto.originalSizeBytes,
+            originalMimeType: payload.stampedPhoto.originalMimeType,
+            sha256: payload.stampedPhoto.sha256,
+            exif: payload.stampedPhoto.exif,
             width: payload.stampedPhoto.width,
             height: payload.stampedPhoto.height,
             capturedAt: payload.stampedPhoto.capturedAt,
@@ -2741,6 +2773,39 @@ export default function TechnicianPWA() {
             </div>
           )}
 
+          {/* Live Progressive Photo Upload Queue Indicator (non-blocking, FIRE light theme) */}
+          {activePhotoProgress &&
+            (activePhotoProgress.stage === 'VALIDATING' ||
+              activePhotoProgress.stage === 'QUEUED' ||
+              activePhotoProgress.stage === 'UPLOADING') && (
+              <div
+                data-testid="tech-photo-upload-progress"
+                role="status"
+                aria-live="polite"
+                className="px-3.5 py-2.5 rounded-2xl bg-[#FFF8F2] border border-[#FED7AA] text-[#1C1917] space-y-1.5 shadow-xs"
+              >
+                <div className="flex items-center justify-between gap-2 text-xs font-bold">
+                  <span className="flex items-center gap-1.5 text-[#9A3412] truncate">
+                    <Camera className="w-3.5 h-3.5 text-[#EA580C] shrink-0" />
+                    <span>
+                      {activePhotoProgress.stage === 'VALIDATING'
+                        ? 'Checking photo integrity...'
+                        : `${photoT.uploadingPhoto} (${activePhotoProgress.queueIndex}/${activePhotoProgress.queueTotal})`}
+                    </span>
+                  </span>
+                  <span className="font-mono text-[11px] text-[#44403C] tabular-nums shrink-0">
+                    {activePhotoProgress.percent}%
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-[#FED7AA]/60 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#EA580C] motion-safe:transition-[width] motion-safe:duration-150"
+                    style={{ width: `${Math.max(5, Math.min(100, activePhotoProgress.percent))}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
           {/* Honest Per-Photo Upload Failure Cards (neutral/FIRE styling — never status red #DC2626) */}
           {queuedPhotos.some((p) => p.status === 'FAILED') && (
             <div data-testid="tech-failed-photos-strip" className="space-y-2">
@@ -2758,36 +2823,53 @@ export default function TechnicianPWA() {
                       </div>
                       <div className="min-w-0">
                         <p className="text-xs font-extrabold text-[#9A3412] truncate">
-                          {photoT.uploadFailedRetry}
+                          {p.integrityError ? 'Photo unreadable — please retake' : photoT.uploadFailedRetry}
                         </p>
                         <p className="text-[11px] text-[#44403C] truncate">
                           {p.caption || p.folder} · {p.lastError || 'Tap Retry'}
                         </p>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      data-testid={`retry-queued-photo-${p.clientPhotoId}`}
-                      disabled={isSyncing}
-                      onClick={async () => {
-                        setIsSyncing(true);
-                        try {
-                          const res = await retryQueuedPhotoUpload(p.clientPhotoId);
-                          await refreshOutboxCounts();
-                          if (res.uploadedPhotosCount > 0 && res.failedPhotosCount === 0) {
-                            triggerToast(photoT.photoUploadedConfirmed);
-                            await loadDashboardData();
-                          } else {
-                            triggerToast(res.errors?.[0] || photoT.uploadFailedRetry);
-                          }
-                        } finally {
-                          setIsSyncing(false);
-                        }
-                      }}
-                      className="px-3 py-1.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-extrabold text-xs shrink-0 disabled:opacity-50"
-                    >
-                      {photoT.retryUpload}
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {p.integrityError && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await deleteQueuedPhoto(p.clientPhotoId).catch(() => {});
+                            await refreshOutboxCounts();
+                            triggerToast('Corrupted photo removed from queue');
+                          }}
+                          className="px-2.5 py-1.5 rounded-xl bg-white border border-[#FED7AA] text-[#44403C] hover:text-[#1C1917] font-bold text-xs"
+                        >
+                          Remove
+                        </button>
+                      )}
+                      {!p.integrityError && (
+                        <button
+                          type="button"
+                          data-testid={`retry-queued-photo-${p.clientPhotoId}`}
+                          disabled={isSyncing}
+                          onClick={async () => {
+                            setIsSyncing(true);
+                            try {
+                              const res = await retryQueuedPhotoUpload(p.clientPhotoId);
+                              await refreshOutboxCounts();
+                              if (res.uploadedPhotosCount > 0 && res.failedPhotosCount === 0) {
+                                triggerToast(photoT.photoUploadedConfirmed);
+                                await loadDashboardData();
+                              } else {
+                                triggerToast(res.errors?.[0] || photoT.uploadFailedRetry);
+                              }
+                            } finally {
+                              setIsSyncing(false);
+                            }
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-extrabold text-xs disabled:opacity-50"
+                        >
+                          {photoT.retryUpload}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
             </div>

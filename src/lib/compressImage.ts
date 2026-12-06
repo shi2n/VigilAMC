@@ -9,6 +9,14 @@
  * - Returns both canonical `url` (storageUrl for DB persistence) AND `signedUrl` / `localPreviewUrl` for immediate UI display
  */
 
+import {
+  MAX_EVIDENCE_PHOTO_BYTES,
+  computeSha256HexBrowser,
+  mimeToExtension,
+  validateImageBytes,
+  validateRawImageFile,
+} from '@/lib/imageIntegrity';
+
 export interface CompressImageOptions {
   maxDimension?: number;
   quality?: number;
@@ -25,12 +33,15 @@ function normalizeMime(raw?: string | null): 'image/webp' | 'image/jpeg' | 'imag
   return 'image/jpeg';
 }
 
-function dataUrlToValidatedBlob(dataUrl: string, fallbackMime = 'image/jpeg'): Blob {
+function dataUrlToValidatedBytes(dataUrl: string, maxBytes = 4 * 1024 * 1024): {
+  blob: Blob;
+  bytes: Uint8Array;
+  mime: 'image/webp' | 'image/jpeg' | 'image/png';
+} {
   const match = dataUrl.trim().match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/);
   if (!match || !match[2]) {
     throw new Error('Image compression produced an invalid data URL');
   }
-  const mime = normalizeMime(match[1] || fallbackMime);
   const binStr = atob(match[2]);
   if (binStr.length === 0) {
     throw new Error('Image compression produced an empty image (0 bytes)');
@@ -39,24 +50,30 @@ function dataUrlToValidatedBlob(dataUrl: string, fallbackMime = 'image/jpeg'): B
   for (let i = 0; i < binStr.length; i++) {
     bytes[i] = binStr.charCodeAt(i);
   }
-  const blob = new Blob([bytes], { type: mime });
+  const check = validateImageBytes(bytes, { maxBytes });
+  if (!check.valid || !check.detectedMime) {
+    throw new Error(check.error || 'Image compression produced corrupted or invalid image bytes');
+  }
+  const blob = new Blob([bytes], { type: check.detectedMime });
   if (blob.size === 0) {
     throw new Error('Image compression produced a 0-byte Blob');
   }
-  return blob;
+  return { blob, bytes, mime: check.detectedMime };
 }
 
 export async function compressImageToDataUrl(
   file: File,
   options?: CompressImageOptions
 ): Promise<string> {
-  if (!file || file.size === 0) {
-    throw new Error('Selected image file is empty (0 bytes)');
+  // Validate raw file binary integrity BEFORE reading/decoding
+  const rawCheck = await validateRawImageFile(file, { allowHeicForBrowserDecode: true });
+  if (!rawCheck.valid) {
+    throw new Error(rawCheck.error || 'Selected image file is empty or corrupted.');
   }
 
-  const maxDimension = options?.maxDimension ?? 1280;
-  const quality = options?.quality ?? 0.75;
-  const requestedMime = normalizeMime(options?.mimeType ?? 'image/webp');
+  const maxDimension = options?.maxDimension ?? 1600;
+  const quality = options?.quality ?? 0.82;
+  const requestedMime = normalizeMime(options?.mimeType ?? 'image/jpeg');
 
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -70,13 +87,11 @@ export async function compressImageToDataUrl(
 
       const img = new Image();
       img.onerror = () => {
-        // Only fall back to raw data URL if it is already an allowed browser-renderable image MIME
-        const mimeMatch = rawDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
-        const rawMime = mimeMatch?.[1]?.toLowerCase() === 'image/jpg' ? 'image/jpeg' : mimeMatch?.[1]?.toLowerCase();
-        if (rawMime && VALID_OUTPUT_MIMES.has(rawMime)) {
+        // Only fall back to raw data URL if its binary magic bytes & structure are genuinely valid
+        if (rawCheck.detectedMime && VALID_OUTPUT_MIMES.has(rawCheck.detectedMime)) {
           resolve(rawDataUrl);
         } else {
-          reject(new Error('Unsupported image format. Please select a JPEG, PNG, or WebP photo.'));
+          reject(new Error('Unsupported or corrupted image format. Please select a JPEG, PNG, or WebP photo.'));
         }
       };
       img.onload = () => {
@@ -108,12 +123,16 @@ export async function compressImageToDataUrl(
             return;
           }
 
+          if (requestedMime === 'image/jpeg') {
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, width, height);
+          }
           ctx.imageSmoothingEnabled = true;
           ctx.imageSmoothingQuality = 'high';
           ctx.drawImage(img, 0, 0, width, height);
 
           let compressedDataUrl = canvas.toDataURL(requestedMime, quality);
-          // Fallback to JPEG if browser does not support WebP canvas encoding or returned empty data URL
+          // Fallback to JPEG if browser does not support requested canvas encoding or returned empty data URL
           if (
             !compressedDataUrl ||
             compressedDataUrl === 'data:,' ||
@@ -147,13 +166,11 @@ export async function compressImageToFile(
   options?: CompressImageOptions
 ): Promise<File> {
   const dataUrl = await compressImageToDataUrl(file, options);
-  const fallbackMime = normalizeMime(options?.mimeType ?? 'image/webp');
-  const blob = dataUrlToValidatedBlob(dataUrl, fallbackMime);
-  const validMime = normalizeMime(blob.type || fallbackMime);
+  const { blob, mime } = dataUrlToValidatedBytes(dataUrl, 4 * 1024 * 1024);
   const baseName = (file.name || 'photo').replace(/\.[^/.]+$/, '');
-  const ext = validMime === 'image/webp' ? 'webp' : validMime === 'image/png' ? 'png' : 'jpg';
+  const ext = mimeToExtension(mime);
   const compressedFile = new File([blob], `${baseName}.${ext}`, {
-    type: validMime,
+    type: mime,
     lastModified: Date.now(),
   });
   if (compressedFile.size === 0) {
@@ -163,8 +180,8 @@ export async function compressImageToFile(
 }
 
 /**
- * Compresses an image on-device (max 1280px, 0.75 quality) and uploads it
- * via POST /api/upload, returning:
+ * Validates & compresses an image on-device (max 1600px, 0.82 quality) and uploads it
+ * via POST /api/upload with SHA-256 integrity verification, returning:
  * - `url`: confirmed canonical https:// storageUrl (safe to persist to DB)
  * - `signedUrl`: short-lived presigned read URL (for private evidence folders) or null (for public CDN folders)
  * - `previewUrl`: immediately displayable URL (`signedUrl || url` or localPreviewUrl)
@@ -181,14 +198,14 @@ export async function uploadCompressedPhoto(
   sizeBytes: number;
   localPreviewUrl: string;
 }> {
+  const maxAllowed = folder === 'branding' || folder === 'equipment' ? 4 * 1024 * 1024 : MAX_EVIDENCE_PHOTO_BYTES;
   const localPreviewUrl = await compressImageToDataUrl(file, options);
-  const fallbackMime = normalizeMime(options?.mimeType ?? 'image/webp');
-  const blob = dataUrlToValidatedBlob(localPreviewUrl, fallbackMime);
-  const validMime = normalizeMime(blob.type || fallbackMime);
+  const { blob, bytes, mime } = dataUrlToValidatedBytes(localPreviewUrl, maxAllowed);
+  const sha256 = await computeSha256HexBrowser(bytes);
   const baseName = (file.name || 'photo').replace(/\.[^/.]+$/, '');
-  const ext = validMime === 'image/webp' ? 'webp' : validMime === 'image/png' ? 'png' : 'jpg';
+  const ext = mimeToExtension(mime);
   const compressedFile = new File([blob], `${baseName}.${ext}`, {
-    type: validMime,
+    type: mime,
     lastModified: Date.now(),
   });
 
@@ -199,6 +216,9 @@ export async function uploadCompressedPhoto(
   const formData = new FormData();
   formData.append('file', compressedFile);
   formData.append('folder', folder);
+  if (sha256) {
+    formData.append('sha256', sha256);
+  }
 
   const uploadHeaders: Record<string, string> = {};
   try {

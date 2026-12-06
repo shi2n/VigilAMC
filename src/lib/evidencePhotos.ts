@@ -8,10 +8,27 @@ import {
   uploadPrivateToR2,
 } from '@/lib/r2';
 
+import {
+  MAX_EVIDENCE_PHOTO_BYTES as SHARED_MAX_EVIDENCE_PHOTO_BYTES,
+  detectImageMimeFromBytes,
+  validateImageBytes,
+} from '@/lib/imageIntegrity';
+
 export const EVIDENCE_PHOTOS_BUCKET = 'evidence-photos';
 export const PRIVATE_R2_PREFIX = 'private-evidence';
-export const MAX_EVIDENCE_PHOTO_BYTES = 2 * 1024 * 1024; // 2 MB hard cap
+export const MAX_EVIDENCE_PHOTO_BYTES = SHARED_MAX_EVIDENCE_PHOTO_BYTES; // 3.5 MB cap (safe headroom under Vercel 4.5 MB serverless limit)
 export const SIGNED_EVIDENCE_URL_TTL_SEC = 3600; // 60 min presigned read URLs (prevents mid-session expiration on agency dashboard)
+
+export class PhotoUploadError extends Error {
+  status: number;
+  code: string;
+  constructor(message: string, status = 400, code = 'INVALID_PHOTO') {
+    super(message);
+    this.name = 'PhotoUploadError';
+    this.status = status;
+    this.code = code;
+  }
+}
 
 export const ALLOWED_EVIDENCE_MIME_TO_EXT: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -43,34 +60,7 @@ function getSupabaseOrigin(): string {
  */
 export function detectImageMimeFromBuffer(buf: Buffer): 'image/jpeg' | 'image/png' | 'image/webp' | null {
   if (!buf || buf.length < 12) return null;
-  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
-    return 'image/jpeg';
-  }
-  if (
-    buf[0] === 0x89 &&
-    buf[1] === 0x50 &&
-    buf[2] === 0x4e &&
-    buf[3] === 0x47 &&
-    buf[4] === 0x0d &&
-    buf[5] === 0x0a &&
-    buf[6] === 0x1a &&
-    buf[7] === 0x0a
-  ) {
-    return 'image/png';
-  }
-  if (
-    buf[0] === 0x52 &&
-    buf[1] === 0x49 &&
-    buf[2] === 0x46 &&
-    buf[3] === 0x46 &&
-    buf[8] === 0x57 &&
-    buf[9] === 0x45 &&
-    buf[10] === 0x42 &&
-    buf[11] === 0x50
-  ) {
-    return 'image/webp';
-  }
-  return null;
+  return detectImageMimeFromBytes(buf);
 }
 
 export function sanitizeIdSegment(raw: string, fallback = 'item'): string {
@@ -218,6 +208,7 @@ export async function uploadEvidencePhotoBuffer(params: {
   organizationId: string;
   folder: string;
   clientPhotoId?: string;
+  expectedSha256?: string;
 }): Promise<{
   clientPhotoId: string;
   storagePath: string;
@@ -225,35 +216,67 @@ export async function uploadEvidencePhotoBuffer(params: {
   signedUrl: string | null;
   contentType: string;
   sizeBytes: number;
+  sha256: string;
 }> {
-  const { buffer, declaredMimeType, organizationId } = params;
+  const { buffer, declaredMimeType, organizationId, expectedSha256 } = params;
   if (!buffer || buffer.byteLength === 0) {
-    throw new Error('Uploaded photo is empty.');
+    throw new PhotoUploadError('Uploaded photo is empty.', 400, 'EMPTY_FILE');
   }
   if (buffer.byteLength > MAX_EVIDENCE_PHOTO_BYTES) {
-    throw new Error(
-      `Photo exceeds maximum size limit of 2 MB (${(buffer.byteLength / (1024 * 1024)).toFixed(2)} MB received).`
+    throw new PhotoUploadError(
+      `Photo exceeds maximum size limit of ${(MAX_EVIDENCE_PHOTO_BYTES / (1024 * 1024)).toFixed(1)} MB (${(
+        buffer.byteLength /
+        (1024 * 1024)
+      ).toFixed(2)} MB received).`,
+      413,
+      'PAYLOAD_TOO_LARGE'
     );
   }
 
-  const detectedMime = detectImageMimeFromBuffer(buffer);
-  const declaredClean = (declaredMimeType || '').toLowerCase().trim();
+  // Verify magic bytes + structural completeness (JPEG EOI, PNG IEND, WebP RIFF size, non-zero body)
+  const integrity = validateImageBytes(buffer, { maxBytes: MAX_EVIDENCE_PHOTO_BYTES });
+  if (!integrity.valid || !integrity.detectedMime) {
+    const status = integrity.code === 'TOO_LARGE' ? 413 : 400;
+    throw new PhotoUploadError(
+      integrity.error || 'Invalid or corrupted image file. Only intact JPEG, PNG, and WebP images are supported.',
+      status,
+      integrity.code || 'INVALID_IMAGE'
+    );
+  }
+
+  // Tolerate Android WebView / Capacitor generic MIME headers (empty, application/octet-stream, image/*)
+  // because magic bytes & structure are already cryptographically verified above; still block dangerous declared types.
+  const declaredClean = (declaredMimeType || '').toLowerCase().trim().split(';')[0].trim();
   const normalizedDeclared = declaredClean === 'image/jpg' ? 'image/jpeg' : declaredClean;
-
-  if (!detectedMime) {
-    throw new Error('Invalid image file. Only JPEG, PNG, and WebP images are supported.');
-  }
-  if (normalizedDeclared && !ALLOWED_EVIDENCE_MIME_TO_EXT[normalizedDeclared]) {
-    throw new Error(
-      `Unsupported image format "${declaredMimeType}". Only JPEG, PNG, and WebP images are allowed.`
+  const isGenericBinaryHeader =
+    !normalizedDeclared ||
+    normalizedDeclared === 'application/octet-stream' ||
+    normalizedDeclared === 'binary/octet-stream' ||
+    normalizedDeclared === 'image/*';
+  if (!isGenericBinaryHeader && !ALLOWED_EVIDENCE_MIME_TO_EXT[normalizedDeclared]) {
+    throw new PhotoUploadError(
+      `Unsupported image format "${declaredMimeType}". Only JPEG, PNG, and WebP images are allowed.`,
+      400,
+      'UNSUPPORTED_MIME'
     );
   }
 
-  const contentType = detectedMime;
+  const actualSha256 = crypto.createHash('sha256').update(buffer).digest('hex');
+  if (expectedSha256 && /^[a-f0-9]{64}$/i.test(expectedSha256.trim())) {
+    if (actualSha256 !== expectedSha256.trim().toLowerCase()) {
+      throw new PhotoUploadError(
+        'Photo payload corrupted in transit (SHA-256 checksum mismatch). Retrying upload.',
+        422,
+        'CHECKSUM_MISMATCH'
+      );
+    }
+  }
+
+  const contentType = integrity.detectedMime;
   const ext = ALLOWED_EVIDENCE_MIME_TO_EXT[contentType] || 'jpg';
   const safeOrgId = sanitizeIdSegment(organizationId, '');
   if (!safeOrgId) {
-    throw new Error('Valid organizationId is required for photo upload.');
+    throw new PhotoUploadError('Valid organizationId is required for photo upload.', 400, 'MISSING_ORG');
   }
 
   const folderClean = (params.folder || 'inspections').toLowerCase().trim();
@@ -276,6 +299,7 @@ export async function uploadEvidencePhotoBuffer(params: {
       signedUrl: uploaded.signedUrl,
       contentType,
       sizeBytes: buffer.byteLength,
+      sha256: actualSha256,
     };
   }
 
@@ -307,6 +331,7 @@ export async function uploadEvidencePhotoBuffer(params: {
     signedUrl: signedData?.signedUrl || null,
     contentType,
     sizeBytes: buffer.byteLength,
+    sha256: actualSha256,
   };
 }
 

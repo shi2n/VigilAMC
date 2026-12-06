@@ -13,6 +13,45 @@
  */
 
 import { createClient } from '@/lib/supabase/client';
+import {
+  AllowedImageMime,
+  ExtractedExifMetadata,
+  MAX_EVIDENCE_PHOTO_BYTES,
+  MAX_SYNC_JSON_BYTES,
+  computeSha256HexBrowser,
+  mimeToExtension,
+  validateImageBytes,
+} from '@/lib/imageIntegrity';
+
+const PHOTO_UPLOAD_TIMEOUT_MS = 30_000;
+const SYNC_REQUEST_TIMEOUT_MS = 25_000;
+const STUCK_UPLOADING_THRESHOLD_MS = 45_000;
+const DEFAULT_PHOTO_CONCURRENCY = 2;
+
+export interface PhotoUploadProgressEvent {
+  clientPhotoId: string;
+  stage: 'VALIDATING' | 'QUEUED' | 'UPLOADING' | 'CONFIRMED' | 'FAILED';
+  percent: number;
+  bytesUploaded: number;
+  totalBytes: number;
+  queueIndex: number;
+  queueTotal: number;
+  error?: string;
+}
+
+function emitPhotoProgress(
+  evt: PhotoUploadProgressEvent,
+  callback?: (evt: PhotoUploadProgressEvent) => void
+) {
+  try {
+    callback?.(evt);
+  } catch {}
+  if (typeof window !== 'undefined') {
+    try {
+      window.dispatchEvent(new CustomEvent('vigil:photo-queue-progress', { detail: evt }));
+    } catch {}
+  }
+}
 
 export interface OutboxItem {
   clientSyncId: string;
@@ -47,6 +86,10 @@ export interface QueuedPhotoItem {
   bytes?: ArrayBuffer; // Structured-clone safe binary copy so photos survive iOS/Android WebView page reloads
   contentType: string;
   sizeBytes: number;
+  originalSizeBytes?: number;
+  originalMimeType?: string;
+  sha256?: string;
+  exif?: ExtractedExifMetadata;
   width?: number;
   height?: number;
   capturedAt: number; // Authoritative original capture ms timestamp (NEVER overwritten on retry)
@@ -58,6 +101,8 @@ export interface QueuedPhotoItem {
   caption?: string;
   category?: string;
   status: 'PENDING' | 'UPLOADING' | 'UPLOADED' | 'FAILED';
+  integrityError?: boolean; // True when binary data itself is corrupted (prevents infinite background retries)
+  uploadStartedAt?: number; // Watchdog timestamp to recover photos stuck in UPLOADING after crash/reload
   uploadedStorageUrl?: string; // Confirmed https:// storage URL returned by server
   uploadedSignedUrl?: string | null;
   attempts: number;
@@ -153,9 +198,13 @@ export function getBackoffDelayMs(attempts: number): number {
 }
 
 export function isItemReadyForRetry(
-  item: { attempts?: number; status: string; lastAttemptAt?: number },
+  item: { attempts?: number; status: string; lastAttemptAt?: number; integrityError?: boolean },
   force = false
 ): boolean {
+  if (item.integrityError && !force) {
+    // Permanently corrupted local bytes must not loop forever or block healthy uploads
+    return false;
+  }
   if (force) return true;
   if ((item.attempts || 0) >= 15 && item.status !== 'PENDING') {
     return false;
@@ -228,55 +277,101 @@ export async function getSyncDiagnosticLogs(): Promise<SyncDiagnosticLog[]> {
 // PHOTO QUEUE STORE CRUD (DB v3)
 // ====================================================================================
 
-function normalizePhotoMime(raw?: string | null): 'image/jpeg' | 'image/webp' | 'image/png' {
-  const clean = (raw || '').toLowerCase().trim();
-  if (clean === 'image/webp') return 'image/webp';
-  if (clean === 'image/png') return 'image/png';
-  return 'image/jpeg';
-}
+async function reconstructValidatedPhotoBytes(photo: QueuedPhotoItem): Promise<
+  | {
+      ok: true;
+      blob: Blob;
+      bytes: Uint8Array;
+      contentType: AllowedImageMime;
+      sha256?: string;
+    }
+  | { ok: false; error: string; integrityError: boolean }
+> {
+  let bytes: Uint8Array | null = null;
 
-function reconstructPhotoBlob(photo: QueuedPhotoItem): { blob: Blob; contentType: 'image/jpeg' | 'image/webp' | 'image/png' } | null {
-  const contentType = normalizePhotoMime(photo.contentType || photo.blob?.type);
   if (photo.bytes instanceof ArrayBuffer && photo.bytes.byteLength > 0) {
-    return { blob: new Blob([photo.bytes], { type: contentType }), contentType };
-  }
-  if (ArrayBuffer.isView(photo.bytes) && photo.bytes.byteLength > 0) {
+    bytes = new Uint8Array(photo.bytes);
+  } else if (ArrayBuffer.isView(photo.bytes) && photo.bytes.byteLength > 0) {
     const copy = new Uint8Array(photo.bytes.byteLength);
     copy.set(new Uint8Array(photo.bytes.buffer, photo.bytes.byteOffset, photo.bytes.byteLength));
-    return { blob: new Blob([copy], { type: contentType }), contentType };
+    bytes = copy;
+  } else if (photo.blob instanceof Blob && photo.blob.size > 0) {
+    try {
+      const ab = await photo.blob.arrayBuffer();
+      if (ab.byteLength > 0) {
+        bytes = new Uint8Array(ab);
+      }
+    } catch {
+      bytes = null;
+    }
   }
-  if (photo.blob instanceof Blob && photo.blob.size > 0) {
-    return { blob: photo.blob.type ? photo.blob : new Blob([photo.blob], { type: contentType }), contentType };
+
+  if (!bytes || bytes.byteLength === 0) {
+    return {
+      ok: false,
+      error: 'Saved photo data is empty or missing from local storage — please retake photo.',
+      integrityError: true,
+    };
   }
-  return null;
+
+  const check = validateImageBytes(bytes, { maxBytes: MAX_EVIDENCE_PHOTO_BYTES });
+  if (!check.valid || !check.detectedMime) {
+    return {
+      ok: false,
+      error: check.error || 'Saved photo is corrupted — please retake photo.',
+      integrityError: check.code !== 'TOO_LARGE',
+    };
+  }
+
+  const sha256 = photo.sha256 || (await computeSha256HexBrowser(bytes));
+  const verifiedMime = check.detectedMime;
+  const ownedBuffer = bytes.slice().buffer;
+
+  return {
+    ok: true,
+    blob: new Blob([ownedBuffer], { type: verifiedMime }),
+    bytes,
+    contentType: verifiedMime,
+    sha256,
+  };
 }
 
 export async function enqueuePhotoUpload(item: QueuedPhotoItem): Promise<void> {
-  const contentType = normalizePhotoMime(item.contentType || item.blob?.type);
-
   // Materialize ArrayBuffer BEFORE opening IndexedDB transaction so async reads never abort the transaction
   // and photos remain 100% intact across iOS Safari / Android WebView reloads.
-  let arrayBuffer: ArrayBuffer | null = null;
+  let rawBytes: Uint8Array | null = null;
   if (item.bytes instanceof ArrayBuffer && item.bytes.byteLength > 0) {
-    arrayBuffer = item.bytes;
+    rawBytes = new Uint8Array(item.bytes);
+  } else if (ArrayBuffer.isView(item.bytes) && item.bytes.byteLength > 0) {
+    rawBytes = new Uint8Array(item.bytes.buffer, item.bytes.byteOffset, item.bytes.byteLength).slice();
   } else if (item.blob instanceof Blob && item.blob.size > 0) {
-    arrayBuffer = await item.blob.arrayBuffer();
+    rawBytes = new Uint8Array(await item.blob.arrayBuffer());
   }
 
-  if (!arrayBuffer || arrayBuffer.byteLength === 0) {
+  if (!rawBytes || rawBytes.byteLength === 0) {
     throw new Error('Captured photo is empty (0 bytes) — please retake photo.');
   }
-  if (arrayBuffer.byteLength > 2 * 1024 * 1024) {
-    throw new Error('Photo exceeds 2 MB maximum allowed size.');
+
+  // Validate binary magic bytes, structural completeness, and size BEFORE saving to IndexedDB
+  const check = validateImageBytes(rawBytes, { maxBytes: MAX_EVIDENCE_PHOTO_BYTES });
+  if (!check.valid || !check.detectedMime) {
+    throw new Error(check.error || 'Captured photo failed integrity verification — please retake photo.');
   }
 
-  const cleanBlob = new Blob([arrayBuffer], { type: contentType });
+  const verifiedMime = check.detectedMime;
+  const sha256 = item.sha256 || (await computeSha256HexBrowser(rawBytes));
+  const ownedArrayBuffer = rawBytes.slice().buffer;
+  const cleanBlob = new Blob([ownedArrayBuffer], { type: verifiedMime });
+
   const recordToStore: QueuedPhotoItem = {
     ...item,
     blob: cleanBlob,
-    bytes: arrayBuffer,
-    contentType,
-    sizeBytes: arrayBuffer.byteLength,
+    bytes: ownedArrayBuffer,
+    contentType: verifiedMime,
+    sizeBytes: ownedArrayBuffer.byteLength,
+    sha256,
+    exif: item.exif || check.exif,
+    integrityError: false,
   };
 
   const db = await openDB();
@@ -372,6 +467,8 @@ export async function deleteQueuedPhoto(clientPhotoId: string): Promise<void> {
 export async function resetQueuedPhotoForRetry(clientPhotoId: string): Promise<void> {
   await updateQueuedPhoto(clientPhotoId, {
     status: 'PENDING',
+    integrityError: false,
+    uploadStartedAt: undefined,
     lastAttemptAt: 0,
     lastError: undefined,
     httpStatus: undefined,
@@ -423,8 +520,10 @@ export async function enqueueOutboxItem(item: OutboxItem): Promise<void> {
   const payloadStr =
     typeof item.payload === 'string' ? item.payload : JSON.stringify(item.payload || {});
 
-  if (payloadStr.length > 1.5 * 1024 * 1024) {
-    throw new Error('Payload exceeds 1.5 MB maximum allowed client size budget.');
+  if (payloadStr.length > MAX_SYNC_JSON_BYTES) {
+    throw new Error(
+      `Payload exceeds ${(MAX_SYNC_JSON_BYTES / (1024 * 1024)).toFixed(1)} MB maximum allowed client size budget.`
+    );
   }
 
   const db = await openDB();
@@ -666,13 +765,121 @@ async function refreshAuthSession(): Promise<string | null> {
   return resolveAuthHeader();
 }
 
+async function postFormWithProgress(params: {
+  url: string;
+  formData: FormData;
+  headers: Record<string, string>;
+  timeoutMs: number;
+  onUploadProgress?: (loaded: number, total: number) => void;
+}): Promise<{ ok: boolean; status: number; json: any; timedOut?: boolean; networkError?: boolean }> {
+  // Prefer XMLHttpRequest in browser so we get true byte-level upload progress + deterministic timeout
+  if (typeof XMLHttpRequest !== 'undefined') {
+    return new Promise((resolve) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', params.url, true);
+      xhr.withCredentials = true;
+      xhr.timeout = params.timeoutMs;
+
+      for (const [k, v] of Object.entries(params.headers)) {
+        xhr.setRequestHeader(k, v);
+      }
+
+      if (xhr.upload && params.onUploadProgress) {
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable && e.total > 0) {
+            params.onUploadProgress?.(e.loaded, e.total);
+          }
+        };
+      }
+
+      xhr.onload = () => {
+        let parsed: any = {};
+        try {
+          parsed = xhr.responseText ? JSON.parse(xhr.responseText) : {};
+        } catch {
+          parsed = {};
+        }
+        resolve({
+          ok: xhr.status >= 200 && xhr.status < 300,
+          status: xhr.status,
+          json: parsed,
+        });
+      };
+
+      xhr.ontimeout = () => {
+        resolve({ ok: false, status: 408, json: {}, timedOut: true });
+      };
+
+      xhr.onerror = () => {
+        resolve({ ok: false, status: 0, json: {}, networkError: true });
+      };
+
+      xhr.onabort = () => {
+        resolve({ ok: false, status: 0, json: {}, networkError: true });
+      };
+
+      try {
+        xhr.send(params.formData);
+      } catch {
+        resolve({ ok: false, status: 0, json: {}, networkError: true });
+      }
+    });
+  }
+
+  // Fallback to fetch + AbortController
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), params.timeoutMs) : null;
+  try {
+    const res = await fetch(params.url, {
+      method: 'POST',
+      headers: params.headers,
+      credentials: 'include',
+      cache: 'no-store',
+      body: params.formData,
+      signal: controller?.signal,
+    });
+    const json = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, json };
+  } catch (err: any) {
+    const timedOut = err?.name === 'AbortError';
+    return { ok: false, status: timedOut ? 408 : 0, json: {}, timedOut, networkError: !timedOut };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number
+): Promise<Response> {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: controller?.signal,
+    });
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 /**
  * Upload a single QueuedPhotoItem via POST /api/photos/upload (idempotent by clientPhotoId).
- * Returns confirmed https:// storageUrl ONLY after HTTP 200 confirmation.
+ * - Validates binary integrity BEFORE sending (magic bytes, structural completeness, size, SHA-256)
+ * - Streams real upload progress via XMLHttpRequest with a 30s hard timeout (never blocks queue!)
+ * - Auto-retries once immediately on HTTP 422 checksum mismatch (in-transit corruption)
+ * - Returns confirmed https:// storageUrl ONLY after HTTP 200 confirmation.
  */
 async function uploadSinglePhotoItem(
   photo: QueuedPhotoItem,
-  authHeader: string | null
+  authHeader: string | null,
+  progressCtx?: {
+    queueIndex: number;
+    queueTotal: number;
+    onPhotoProgress?: (evt: PhotoUploadProgressEvent) => void;
+  }
 ): Promise<{
   ok: boolean;
   storageUrl?: string;
@@ -680,13 +887,33 @@ async function uploadSinglePhotoItem(
   error?: string;
   httpStatus?: number;
   authRequired?: boolean;
+  networkDrop?: boolean;
   refreshedAuthHeader?: string | null;
 }> {
-  const reconstructed = reconstructPhotoBlob(photo);
-  if (!reconstructed || reconstructed.blob.size === 0) {
-    const errMsg = 'Saved photo data is empty or corrupted — please retake photo.';
+  const qIdx = progressCtx?.queueIndex ?? 0;
+  const qTotal = progressCtx?.queueTotal ?? 1;
+  const totalBytesEstimate = photo.sizeBytes || 0;
+
+  emitPhotoProgress(
+    {
+      clientPhotoId: photo.clientPhotoId,
+      stage: 'VALIDATING',
+      percent: 5,
+      bytesUploaded: 0,
+      totalBytes: totalBytesEstimate,
+      queueIndex: qIdx,
+      queueTotal: qTotal,
+    },
+    progressCtx?.onPhotoProgress
+  );
+
+  const validated = await reconstructValidatedPhotoBytes(photo);
+  if (!validated.ok) {
+    const errMsg = validated.error;
     await updateQueuedPhoto(photo.clientPhotoId, {
       status: 'FAILED',
+      integrityError: validated.integrityError,
+      uploadStartedAt: undefined,
       attempts: (photo.attempts || 0) + 1,
       lastError: errMsg,
       httpStatus: 400,
@@ -699,73 +926,104 @@ async function uploadSinglePhotoItem(
       httpStatus: 400,
       message: errMsg,
     });
+    emitPhotoProgress(
+      {
+        clientPhotoId: photo.clientPhotoId,
+        stage: 'FAILED',
+        percent: 0,
+        bytesUploaded: 0,
+        totalBytes: totalBytesEstimate,
+        queueIndex: qIdx,
+        queueTotal: qTotal,
+        error: errMsg,
+      },
+      progressCtx?.onPhotoProgress
+    );
     return { ok: false, error: errMsg, httpStatus: 400 };
   }
 
+  const totalBytes = validated.bytes.byteLength;
   const buildForm = () => {
     const fd = new FormData();
-    const ext =
-      reconstructed.contentType === 'image/png'
-        ? 'png'
-        : reconstructed.contentType === 'image/webp'
-        ? 'webp'
-        : 'jpg';
-    const file = new File([reconstructed.blob], `${photo.clientPhotoId}.${ext}`, {
-      type: reconstructed.contentType,
+    const ext = mimeToExtension(validated.contentType);
+    const file = new File([validated.blob], `${photo.clientPhotoId}.${ext}`, {
+      type: validated.contentType,
       lastModified: photo.capturedAt || Date.now(),
     });
     fd.append('file', file);
     fd.append('clientPhotoId', photo.clientPhotoId);
     fd.append('folder', photo.folder || 'inspections');
     fd.append('capturedAt', String(photo.capturedAt));
+    if (validated.sha256) {
+      fd.append('sha256', validated.sha256);
+    }
+    if (photo.width) fd.append('width', String(photo.width));
+    if (photo.height) fd.append('height', String(photo.height));
+    if (photo.originalSizeBytes) fd.append('originalSizeBytes', String(photo.originalSizeBytes));
+    if (photo.originalMimeType) fd.append('originalMimeType', photo.originalMimeType);
+    if (photo.exif) {
+      try {
+        fd.append('exif', JSON.stringify(photo.exif));
+      } catch {}
+    }
     return fd;
   };
 
-  await updateQueuedPhoto(photo.clientPhotoId, { status: 'UPLOADING' }).catch(() => {});
+  await updateQueuedPhoto(photo.clientPhotoId, {
+    status: 'UPLOADING',
+    uploadStartedAt: Date.now(),
+    sha256: validated.sha256,
+    contentType: validated.contentType,
+    sizeBytes: totalBytes,
+  }).catch(() => {});
 
-  const doPost = (hdr: string | null) =>
-    fetch('/api/photos/upload', {
-      method: 'POST',
-      headers: hdr ? { Authorization: hdr } : undefined,
-      credentials: 'include',
-      cache: 'no-store',
-      body: buildForm(),
+  const doPost = (hdr: string | null) => {
+    const reqHeaders: Record<string, string> = {};
+    if (hdr) reqHeaders['Authorization'] = hdr;
+    if (validated.sha256) reqHeaders['X-Content-SHA256'] = validated.sha256;
+
+    return postFormWithProgress({
+      url: '/api/photos/upload',
+      formData: buildForm(),
+      headers: reqHeaders,
+      timeoutMs: PHOTO_UPLOAD_TIMEOUT_MS,
+      onUploadProgress: (loaded, total) => {
+        const pct = Math.min(96, Math.max(10, Math.round((loaded / Math.max(total, 1)) * 95)));
+        emitPhotoProgress(
+          {
+            clientPhotoId: photo.clientPhotoId,
+            stage: 'UPLOADING',
+            percent: pct,
+            bytesUploaded: loaded,
+            totalBytes: total,
+            queueIndex: qIdx,
+            queueTotal: qTotal,
+          },
+          progressCtx?.onPhotoProgress
+        );
+      },
     });
+  };
 
-  let res: Response;
   let activeAuth = authHeader;
-  try {
-    res = await doPost(activeAuth);
-  } catch (netErr: any) {
-    const errMsg = 'Network error while uploading photo — tap Retry.';
-    await updateQueuedPhoto(photo.clientPhotoId, {
-      status: 'FAILED',
-      attempts: (photo.attempts || 0) + 1,
-      lastError: errMsg,
-      httpStatus: 0,
-      lastAttemptAt: Date.now(),
-    });
-    await recordSyncDiagnosticLog({
-      clientSyncId: photo.clientPhotoId,
-      actionType: 'PHOTO_UPLOAD',
-      status: 'FAILED',
-      httpStatus: 0,
-      message: errMsg,
-    });
-    return { ok: false, error: errMsg, httpStatus: 0 };
+  let uploadRes = await doPost(activeAuth);
+
+  // Auto-retry ONCE immediately if transit corruption (HTTP 422 checksum mismatch) occurred
+  if (uploadRes.status === 422 && validated.sha256) {
+    uploadRes = await doPost(activeAuth);
   }
 
-  if (res.status === 401) {
+  if (uploadRes.status === 401) {
     const fresh = await refreshAuthSession();
     if (fresh) {
       activeAuth = fresh;
-      try {
-        const retryRes = await doPost(activeAuth);
-        res = retryRes;
-      } catch {}
+      uploadRes = await doPost(activeAuth);
     }
-    if (res.status === 401) {
-      await updateQueuedPhoto(photo.clientPhotoId, { status: 'PENDING' });
+    if (uploadRes.status === 401) {
+      await updateQueuedPhoto(photo.clientPhotoId, {
+        status: 'PENDING',
+        uploadStartedAt: undefined,
+      });
       await recordSyncDiagnosticLog({
         clientSyncId: photo.clientPhotoId,
         actionType: 'PHOTO_UPLOAD',
@@ -773,6 +1031,19 @@ async function uploadSinglePhotoItem(
         httpStatus: 401,
         message: 'Session expired during photo upload',
       });
+      emitPhotoProgress(
+        {
+          clientPhotoId: photo.clientPhotoId,
+          stage: 'FAILED',
+          percent: 0,
+          bytesUploaded: 0,
+          totalBytes,
+          queueIndex: qIdx,
+          queueTotal: qTotal,
+          error: 'Session expired',
+        },
+        progressCtx?.onPhotoProgress
+      );
       return {
         ok: false,
         authRequired: true,
@@ -782,33 +1053,93 @@ async function uploadSinglePhotoItem(
     }
   }
 
-  const json = await res.json().catch(() => ({}));
-  const confirmedUrl: string | undefined = json?.storageUrl || json?.url;
-
-  if (!res.ok || !json?.ok || typeof confirmedUrl !== 'string' || !confirmedUrl.startsWith('https://')) {
-    const errMsg =
-      res.status === 413
-        ? 'Photo exceeds 2 MB limit — tap Retry.'
-        : json?.error || `Photo upload failed (HTTP ${res.status})`;
+  if (uploadRes.timedOut || uploadRes.networkError) {
+    const errMsg = uploadRes.timedOut
+      ? 'Photo upload timed out on slow network — queued for automatic retry.'
+      : 'Network error while uploading photo — tap Retry.';
     await updateQueuedPhoto(photo.clientPhotoId, {
       status: 'FAILED',
+      uploadStartedAt: undefined,
       attempts: (photo.attempts || 0) + 1,
       lastError: errMsg,
-      httpStatus: res.status,
+      httpStatus: uploadRes.status,
       lastAttemptAt: Date.now(),
     });
     await recordSyncDiagnosticLog({
       clientSyncId: photo.clientPhotoId,
       actionType: 'PHOTO_UPLOAD',
       status: 'FAILED',
-      httpStatus: res.status,
+      httpStatus: uploadRes.status,
       message: errMsg,
     });
-    return { ok: false, error: errMsg, httpStatus: res.status, refreshedAuthHeader: activeAuth };
+    emitPhotoProgress(
+      {
+        clientPhotoId: photo.clientPhotoId,
+        stage: 'FAILED',
+        percent: 0,
+        bytesUploaded: 0,
+        totalBytes,
+        queueIndex: qIdx,
+        queueTotal: qTotal,
+        error: errMsg,
+      },
+      progressCtx?.onPhotoProgress
+    );
+    return {
+      ok: false,
+      error: errMsg,
+      httpStatus: uploadRes.status,
+      networkDrop: true,
+      refreshedAuthHeader: activeAuth,
+    };
+  }
+
+  const json = uploadRes.json || {};
+  const confirmedUrl: string | undefined = json?.storageUrl || json?.url;
+
+  if (!uploadRes.ok || !json?.ok || typeof confirmedUrl !== 'string' || !confirmedUrl.startsWith('https://')) {
+    const errMsg =
+      uploadRes.status === 413
+        ? `Photo exceeds ${(MAX_EVIDENCE_PHOTO_BYTES / (1024 * 1024)).toFixed(1)} MB limit — retake photo.`
+        : json?.error || `Photo upload failed (HTTP ${uploadRes.status})`;
+    const isPermanentCorruption =
+      uploadRes.status === 400 && /corrupt|truncated|empty|invalid image/i.test(errMsg);
+    await updateQueuedPhoto(photo.clientPhotoId, {
+      status: 'FAILED',
+      integrityError: isPermanentCorruption,
+      uploadStartedAt: undefined,
+      attempts: (photo.attempts || 0) + 1,
+      lastError: errMsg,
+      httpStatus: uploadRes.status,
+      lastAttemptAt: Date.now(),
+    });
+    await recordSyncDiagnosticLog({
+      clientSyncId: photo.clientPhotoId,
+      actionType: 'PHOTO_UPLOAD',
+      status: 'FAILED',
+      httpStatus: uploadRes.status,
+      message: errMsg,
+    });
+    emitPhotoProgress(
+      {
+        clientPhotoId: photo.clientPhotoId,
+        stage: 'FAILED',
+        percent: 0,
+        bytesUploaded: 0,
+        totalBytes,
+        queueIndex: qIdx,
+        queueTotal: qTotal,
+        error: errMsg,
+      },
+      progressCtx?.onPhotoProgress
+    );
+    return { ok: false, error: errMsg, httpStatus: uploadRes.status, refreshedAuthHeader: activeAuth };
   }
 
   await updateQueuedPhoto(photo.clientPhotoId, {
     status: 'UPLOADED',
+    integrityError: false,
+    uploadStartedAt: undefined,
     uploadedStorageUrl: confirmedUrl,
     uploadedSignedUrl: json?.signedUrl || null,
     lastError: undefined,
@@ -820,8 +1151,20 @@ async function uploadSinglePhotoItem(
     actionType: 'PHOTO_UPLOAD',
     status: 'SYNCED',
     httpStatus: 200,
-    message: `Photo uploaded (${Math.round((photo.sizeBytes || 0) / 1024)} KB)`,
+    message: `Photo uploaded (${Math.round(totalBytes / 1024)} KB, ${validated.contentType})`,
   });
+  emitPhotoProgress(
+    {
+      clientPhotoId: photo.clientPhotoId,
+      stage: 'CONFIRMED',
+      percent: 100,
+      bytesUploaded: totalBytes,
+      totalBytes,
+      queueIndex: qIdx,
+      queueTotal: qTotal,
+    },
+    progressCtx?.onPhotoProgress
+  );
 
   return {
     ok: true,
@@ -844,7 +1187,9 @@ export interface DrainOptions {
   force?: boolean;
   targetSyncId?: string;
   targetPhotoId?: string;
+  concurrency?: number;
   onProgress?: (synced: number, total: number) => void;
+  onPhotoProgress?: (evt: PhotoUploadProgressEvent) => void;
 }
 
 export interface DrainResult {
@@ -859,6 +1204,7 @@ export interface DrainResult {
 
 // Single-flight mutex so concurrent triggers NEVER silently drop newly queued photos/records
 let activeDrainPromise: Promise<DrainResult> | null = null;
+let queuedFollowUpNeeded = false;
 let queuedFollowUpForce = false;
 const recentlySyncedIds = new Map<string, number>();
 
@@ -885,8 +1231,9 @@ export async function drainOutbox(options?: DrainOptions): Promise<DrainResult> 
     };
   }
 
-  // If a targeted retry or normal drain arrives while one is active, wait for it and then run
+  // If a targeted retry or normal drain arrives while one is active, wait for it and ALWAYS run a follow-up pass if needed
   if (activeDrainPromise) {
+    queuedFollowUpNeeded = true;
     if (options?.force) queuedFollowUpForce = true;
     await activeDrainPromise.catch(() => {});
     if (options?.targetSyncId && recentlySyncedIds.has(options.targetSyncId)) {
@@ -899,7 +1246,7 @@ export async function drainOutbox(options?: DrainOptions): Promise<DrainResult> 
         errors: [],
       };
     }
-    if (!options?.targetSyncId && !options?.targetPhotoId && !queuedFollowUpForce) {
+    if (!options?.targetSyncId && !options?.targetPhotoId && !queuedFollowUpNeeded) {
       return {
         success: true,
         syncedCount: 0,
@@ -909,7 +1256,10 @@ export async function drainOutbox(options?: DrainOptions): Promise<DrainResult> 
         errors: [],
       };
     }
+    const followForce = Boolean(options?.force || queuedFollowUpForce);
+    queuedFollowUpNeeded = false;
     queuedFollowUpForce = false;
+    options = { ...options, force: followForce };
   }
 
   const run = performDrain(options);
@@ -952,12 +1302,30 @@ async function performDrain(options?: DrainOptions): Promise<DrainResult> {
   const errors: string[] = [];
 
   // =========================================================================
-  // PHASE 1: UPLOAD PENDING PHOTOS FIRST (OLDEST FIRST -> CONFIRMED https://)
+  // PHASE 1: PROGRESSIVE NON-BLOCKING PHOTO UPLOAD QUEUE (OLDEST FIRST -> CONFIRMED https://)
   // =========================================================================
-  const [allPendingPhotos, preOutboxItems] = await Promise.all([
+  const [rawPendingPhotos, preOutboxItems] = await Promise.all([
     getPendingQueuedPhotos(),
     options?.targetSyncId ? getPendingOutboxItems() : Promise.resolve([] as OutboxItem[]),
   ]);
+
+  // Watchdog: reset any photo left stuck in UPLOADING after a tab reload or app kill (> 45s)
+  const nowMs = Date.now();
+  const allPendingPhotos: QueuedPhotoItem[] = [];
+  for (const p of rawPendingPhotos) {
+    if (
+      p.status === 'UPLOADING' &&
+      (!p.uploadStartedAt || nowMs - p.uploadStartedAt > STUCK_UPLOADING_THRESHOLD_MS)
+    ) {
+      await updateQueuedPhoto(p.clientPhotoId, {
+        status: 'PENDING',
+        uploadStartedAt: undefined,
+      }).catch(() => {});
+      allPendingPhotos.push({ ...p, status: 'PENDING', uploadStartedAt: undefined });
+    } else {
+      allPendingPhotos.push(p);
+    }
+  }
 
   const targetLinkedPhotoIds = new Set<string>();
   if (options?.targetSyncId) {
@@ -969,7 +1337,7 @@ async function performDrain(options?: DrainOptions): Promise<DrainResult> {
     }
   }
 
-  let eligiblePhotos = options?.targetPhotoId
+  const eligiblePhotos = options?.targetPhotoId
     ? allPendingPhotos.filter((p) => p.clientPhotoId === options.targetPhotoId)
     : options?.targetSyncId
     ? allPendingPhotos.filter(
@@ -980,54 +1348,104 @@ async function performDrain(options?: DrainOptions): Promise<DrainResult> {
   // Strictly oldest first
   eligiblePhotos.sort((a, b) => a.createdAt - b.createdAt);
 
-  for (const photo of eligiblePhotos) {
-    const upRes = await uploadSinglePhotoItem(photo, authHeader);
-    if (upRes.refreshedAuthHeader) {
-      authHeader = upRes.refreshedAuthHeader;
-    }
-    if (upRes.authRequired) {
+  if (eligiblePhotos.length > 0) {
+    const maxWorkers = Math.max(
+      1,
+      Math.min(options?.concurrency ?? DEFAULT_PHOTO_CONCURRENCY, eligiblePhotos.length)
+    );
+    let cursor = 0;
+    let authBlocked = false;
+    let authErrorMsg = 'Session expired. Please sign in to upload saved photos.';
+    let throttleSequential = false;
+
+    const runWorker = async (workerIdx: number): Promise<void> => {
+      while (!authBlocked) {
+        // If network congestion/timeout occurred, throttle back to 1 active worker so bandwidth isn't split
+        if (throttleSequential && workerIdx > 0) {
+          return;
+        }
+        const idx = cursor++;
+        if (idx >= eligiblePhotos.length) return;
+        const photo = eligiblePhotos[idx];
+
+        emitPhotoProgress(
+          {
+            clientPhotoId: photo.clientPhotoId,
+            stage: 'QUEUED',
+            percent: 2,
+            bytesUploaded: 0,
+            totalBytes: photo.sizeBytes || 0,
+            queueIndex: idx + 1,
+            queueTotal: eligiblePhotos.length,
+          },
+          options?.onPhotoProgress
+        );
+
+        const upRes = await uploadSinglePhotoItem(photo, authHeader, {
+          queueIndex: idx + 1,
+          queueTotal: eligiblePhotos.length,
+          onPhotoProgress: options?.onPhotoProgress,
+        });
+
+        if (upRes.refreshedAuthHeader) {
+          authHeader = upRes.refreshedAuthHeader;
+        }
+        if (upRes.networkDrop) {
+          throttleSequential = true;
+        }
+        if (upRes.authRequired) {
+          authBlocked = true;
+          authErrorMsg = upRes.error || authErrorMsg;
+          return;
+        }
+        if (upRes.ok && upRes.storageUrl) {
+          uploadedPhotosCount++;
+          // If standalone photo (no parentSyncId in outbox), enqueue an idempotent UPLOAD_PHOTO sync item
+          if (!photo.parentSyncId) {
+            const attachSyncId = `ATTACH-${photo.clientPhotoId}`;
+            await enqueueOutboxItem({
+              clientSyncId: attachSyncId,
+              actionType: 'UPLOAD_PHOTO',
+              payload: {
+                clientPhotoId: photo.clientPhotoId,
+                photoUrl: upRes.storageUrl,
+                workOrderId: photo.targetType === 'WORK_ORDER' ? photo.targetId : undefined,
+                inspectionId: photo.targetType === 'INSPECTION' ? photo.targetId : undefined,
+                equipmentId: photo.equipmentId,
+                buildingId: photo.buildingId,
+                category: photo.category || 'GAUGE',
+                caption: photo.caption || null,
+                capturedAt: photo.capturedAt,
+                dayOfWeek: photo.dayOfWeek,
+                latitude: photo.latitude,
+                longitude: photo.longitude,
+                gpsAccuracy: photo.gpsAccuracy,
+                gpsSource: photo.gpsSource,
+              },
+              createdAt: photo.createdAt,
+              attempts: 0,
+              status: 'PENDING',
+            });
+          }
+        } else {
+          failedPhotosCount++;
+          if (upRes.error && !errors.includes(upRes.error)) errors.push(upRes.error);
+        }
+      }
+    };
+
+    await Promise.all(Array.from({ length: maxWorkers }, (_, i) => runWorker(i)));
+
+    if (authBlocked) {
       return {
         success: false,
         syncedCount,
         failedCount,
         uploadedPhotosCount,
         failedPhotosCount,
-        errors: [upRes.error || 'Session expired. Please sign in to upload saved photos.'],
+        errors: [authErrorMsg],
         authRequired: true,
       };
-    }
-    if (upRes.ok && upRes.storageUrl) {
-      uploadedPhotosCount++;
-      // If standalone photo (no parentSyncId in outbox), enqueue an idempotent UPLOAD_PHOTO sync item
-      if (!photo.parentSyncId) {
-        const attachSyncId = `ATTACH-${photo.clientPhotoId}`;
-        await enqueueOutboxItem({
-          clientSyncId: attachSyncId,
-          actionType: 'UPLOAD_PHOTO',
-          payload: {
-            clientPhotoId: photo.clientPhotoId,
-            photoUrl: upRes.storageUrl,
-            workOrderId: photo.targetType === 'WORK_ORDER' ? photo.targetId : undefined,
-            inspectionId: photo.targetType === 'INSPECTION' ? photo.targetId : undefined,
-            equipmentId: photo.equipmentId,
-            buildingId: photo.buildingId,
-            category: photo.category || 'GAUGE',
-            caption: photo.caption || null,
-            capturedAt: photo.capturedAt,
-            dayOfWeek: photo.dayOfWeek,
-            latitude: photo.latitude,
-            longitude: photo.longitude,
-            gpsAccuracy: photo.gpsAccuracy,
-            gpsSource: photo.gpsSource,
-          },
-          createdAt: photo.createdAt,
-          attempts: 0,
-          status: 'PENDING',
-        });
-      }
-    } else {
-      failedPhotosCount++;
-      if (upRes.error) errors.push(upRes.error);
     }
   }
 
@@ -1148,25 +1566,32 @@ async function performDrain(options?: DrainOptions): Promise<DrainResult> {
     let resStatus = 0;
 
     try {
-      res = await fetch(targetUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(authHeader ? { Authorization: authHeader } : {}),
+      res = await fetchWithTimeout(
+        targetUrl,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(authHeader ? { Authorization: authHeader } : {}),
+          },
+          credentials: 'include',
+          cache: 'no-store',
+          body: JSON.stringify(requestPayload),
         },
-        credentials: 'include',
-        cache: 'no-store',
-        body: JSON.stringify(requestPayload),
-      });
+        SYNC_REQUEST_TIMEOUT_MS
+      );
       resStatus = res.status;
-    } catch {
-      const errMsg = 'Network dropped — will retry automatically.';
-      await markOutboxItemFailed(clientSyncId, errMsg, 0);
+    } catch (syncNetErr: any) {
+      const errMsg =
+        syncNetErr?.name === 'AbortError'
+          ? 'Sync request timed out — will retry automatically.'
+          : 'Network dropped — will retry automatically.';
+      await markOutboxItemFailed(clientSyncId, errMsg, syncNetErr?.name === 'AbortError' ? 408 : 0);
       await recordSyncDiagnosticLog({
         clientSyncId,
         actionType: item.actionType,
         status: 'FAILED',
-        httpStatus: 0,
+        httpStatus: syncNetErr?.name === 'AbortError' ? 408 : 0,
         message: errMsg,
       });
       failedCount++;
@@ -1181,16 +1606,20 @@ async function performDrain(options?: DrainOptions): Promise<DrainResult> {
         if (freshHeader) {
           authHeader = freshHeader;
           try {
-            const retryRes = await fetch(targetUrl, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                Authorization: authHeader,
+            const retryRes = await fetchWithTimeout(
+              targetUrl,
+              {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: authHeader,
+                },
+                credentials: 'include',
+                cache: 'no-store',
+                body: JSON.stringify(requestPayload),
               },
-              credentials: 'include',
-              cache: 'no-store',
-              body: JSON.stringify(requestPayload),
-            });
+              SYNC_REQUEST_TIMEOUT_MS
+            );
             if (retryRes.ok) {
               res = retryRes;
               resStatus = retryRes.status;
@@ -1358,7 +1787,7 @@ export async function repairOversizedOutboxItems(): Promise<number> {
           : null;
       if (!payload) continue;
 
-      // Case 1: Legacy UPLOAD_PHOTO outbox item with inline dataUrl -> upload via photo_queue (standalone attach)
+      // Case 1: Legacy UPLOAD_PHOTO outbox item with inline dataUrl -> upload via photo_queue linked to this outbox item
       if (
         item.actionType === 'UPLOAD_PHOTO' &&
         typeof payload.photoDataUrl === 'string' &&
@@ -1366,20 +1795,32 @@ export async function repairOversizedOutboxItems(): Promise<number> {
       ) {
         const blob = dataUrlToBlob(payload.photoDataUrl);
         if (blob) {
+          const bytes = new Uint8Array(await blob.arrayBuffer());
+          const check = validateImageBytes(bytes, { maxBytes: MAX_EVIDENCE_PHOTO_BYTES });
+          if (!check.valid || !check.detectedMime) {
+            await markOutboxItemFailed(
+              item.clientSyncId,
+              check.error || 'Legacy saved photo is corrupted and cannot be recovered — please retake photo.',
+              400
+            );
+            continue;
+          }
           const cpid = payload.clientPhotoId || item.clientSyncId;
           const capMs = payload.capturedAt ? new Date(payload.capturedAt).getTime() : item.createdAt;
           const safeCap = isNaN(capMs) ? item.createdAt : capMs;
           await enqueuePhotoUpload({
             clientPhotoId: cpid,
-            parentSyncId: undefined,
+            // Link parentSyncId to item.clientSyncId so Phase 1 does NOT create a duplicate ATTACH-<id> record!
+            parentSyncId: item.clientSyncId,
             targetType: payload.workOrderId ? 'WORK_ORDER' : 'INSPECTION',
             targetId: payload.workOrderId || payload.inspectionId || '',
             buildingId: payload.buildingId,
             equipmentId: payload.equipmentId,
             folder: payload.workOrderId ? 'tasks' : 'inspections',
             blob,
-            contentType: blob.type || 'image/jpeg',
-            sizeBytes: blob.size,
+            bytes: bytes.slice().buffer,
+            contentType: check.detectedMime,
+            sizeBytes: bytes.byteLength,
             capturedAt: safeCap,
             dayOfWeek: payload.dayOfWeek || dayNames[new Date(safeCap).getDay()],
             latitude: payload.latitude ?? null,
@@ -1392,7 +1833,6 @@ export async function repairOversizedOutboxItems(): Promise<number> {
             attempts: 0,
             createdAt: item.createdAt,
           });
-          // Keep item referencing pendingPhotoIds so once photo uploads, it attaches to parentClientSyncId!
           payload.pendingPhotoIds = [cpid];
           payload.photoDataUrl = undefined;
           await enqueueOutboxItem({
@@ -1426,6 +1866,16 @@ export async function repairOversizedOutboxItems(): Promise<number> {
         if (inlinePhoto) {
           const blob = dataUrlToBlob(inlinePhoto);
           if (blob) {
+            const bytes = new Uint8Array(await blob.arrayBuffer());
+            const check = validateImageBytes(bytes, { maxBytes: MAX_EVIDENCE_PHOTO_BYTES });
+            if (!check.valid || !check.detectedMime) {
+              await markOutboxItemFailed(
+                item.clientSyncId,
+                check.error || 'Legacy saved photo is corrupted and cannot be recovered — please retake photo.',
+                400
+              );
+              continue;
+            }
             const cpid = payload.clientPhotoId || `REC-${item.clientSyncId}`;
             const capMs = payload.capturedAt ? new Date(payload.capturedAt).getTime() : item.createdAt;
             const safeCap = isNaN(capMs) ? item.createdAt : capMs;
@@ -1439,8 +1889,9 @@ export async function repairOversizedOutboxItems(): Promise<number> {
               equipmentId: payload.equipmentId,
               folder: isWo ? 'tasks' : 'inspections',
               blob,
-              contentType: blob.type || 'image/jpeg',
-              sizeBytes: blob.size,
+              bytes: bytes.slice().buffer,
+              contentType: check.detectedMime,
+              sizeBytes: bytes.byteLength,
               capturedAt: safeCap,
               dayOfWeek: payload.dayOfWeek || dayNames[new Date(safeCap).getDay()],
               latitude: payload.latitude ?? null,
@@ -1505,9 +1956,9 @@ export async function recoverUnsentPhotos(): Promise<{
       return { found, uploaded: 0, failed: 0 };
     }
 
-    // Reset previously failed photos & outbox items whose photos already uploaded so recovery completes cleanly
+    // Reset previously failed transient photos (skip permanently corrupted blobs so they don't loop)
     for (const p of pendingPhotos) {
-      if (p.status === 'FAILED') {
+      if (p.status === 'FAILED' && !p.integrityError) {
         await resetQueuedPhotoForRetry(p.clientPhotoId);
       }
     }

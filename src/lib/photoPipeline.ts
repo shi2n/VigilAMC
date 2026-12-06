@@ -2,10 +2,22 @@
  * photoPipeline.ts
  * VigilAMC Technician Shared Evidence Photo Stamping & Normalization Pipeline
  * - Shared across Task Completion, Checklist/Unit Inspection, and Report Evidence
+ * - Validates raw file integrity (magic bytes, structural completeness, size) & extracts EXIF BEFORE canvas processing
  * - Stamps crisp DAY + TIME (IST) + GPS overlay on max-1600px canvas
- * - Normalizes to JPEG (q≈0.82, max edge 1600px, hard cap <= 2MB) for zoom-proof stamp clarity
+ * - Normalizes with balanced quality (q=0.85, max edge 1600px, cap <= 3.5MB) — never over-compresses into corrupt KB stubs
+ * - Verifies encoded output binary integrity + computes SHA-256 digest before queuing
  * - Assigns stable clientPhotoId (UUID) and authoritative capturedAt timestamp at capture time
  */
+
+import {
+  AllowedImageMime,
+  ExtractedExifMetadata,
+  MAX_EVIDENCE_PHOTO_BYTES,
+  computeSha256HexBrowser,
+  mimeToExtension,
+  validateImageBytes,
+  validateRawImageFile,
+} from '@/lib/imageIntegrity';
 
 export interface CompressionResult {
   dataUrl: string;
@@ -17,10 +29,15 @@ export interface CompressionResult {
 export interface StampedEvidencePhoto {
   clientPhotoId: string;
   blob: Blob;
+  bytes: ArrayBuffer; // Verified structured-clone binary payload
   file: File;
   previewUrl: string; // Local object URL for immediate preview ONLY — never sent to server
-  contentType: 'image/jpeg';
+  contentType: AllowedImageMime;
   sizeBytes: number;
+  originalSizeBytes: number;
+  originalMimeType?: string;
+  sha256?: string;
+  exif?: ExtractedExifMetadata;
   width: number;
   height: number;
   capturedAt: number; // Authoritative capture timestamp (ms)
@@ -45,7 +62,7 @@ export interface StampPhotoOptions {
   } | null;
   isBasementCached?: boolean;
   maxEdge?: number; // default 1600
-  maxBytes?: number; // default 2MB
+  maxBytes?: number; // default 3.5MB (safe headroom under Vercel 4.5MB serverless cap)
 }
 
 const DAY_NAMES = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
@@ -147,45 +164,79 @@ function loadImage(source: string | File): Promise<HTMLImageElement> {
   });
 }
 
-async function canvasToBlob(canvas: HTMLCanvasElement, mime: string, quality: number): Promise<Blob> {
-  const normalizedMime = mime === 'image/jpg' ? 'image/jpeg' : mime;
+async function canvasToValidatedBytes(
+  canvas: HTMLCanvasElement,
+  preferredMime: AllowedImageMime,
+  quality: number,
+  maxBytes: number
+): Promise<{ blob: Blob; bytes: Uint8Array; contentType: AllowedImageMime }> {
+  const candidates: Blob[] = [];
 
   if (typeof canvas.toBlob === 'function') {
     const nativeBlob = await new Promise<Blob | null>((resolve) => {
       try {
-        canvas.toBlob((blob) => resolve(blob), normalizedMime, quality);
+        canvas.toBlob((blob) => resolve(blob), preferredMime, quality);
       } catch {
         resolve(null);
       }
     });
     if (nativeBlob && nativeBlob.size > 0) {
-      if (nativeBlob.type === normalizedMime) {
-        return nativeBlob;
-      }
-      // Some WebViews emit an empty MIME type on toBlob; ensure proper MIME type
-      const buf = await nativeBlob.arrayBuffer();
-      if (buf.byteLength > 0) {
-        return new Blob([buf], { type: normalizedMime });
-      }
+      candidates.push(nativeBlob);
     }
   }
 
-  // Fallback to canvas.toDataURL when toBlob returns null/0-byte on constrained Android WebViews
-  const dataUrl = canvas.toDataURL(normalizedMime, quality);
-  const fallbackBlob = dataUrlToBlobSync(dataUrl, normalizedMime);
-  if (fallbackBlob && fallbackBlob.size > 0) {
-    return fallbackBlob;
+  // Fallback to canvas.toDataURL when toBlob returns null/0-byte/invalid bytes on constrained Android WebViews
+  const tryDecodeCandidate = async (
+    candidate: Blob
+  ): Promise<{ blob: Blob; bytes: Uint8Array; contentType: AllowedImageMime } | null> => {
+    try {
+      const ab = await candidate.arrayBuffer();
+      const bytes = new Uint8Array(ab);
+      const check = validateImageBytes(bytes, { maxBytes: Math.max(maxBytes * 4, 12 * 1024 * 1024) });
+      if (!check.valid || !check.detectedMime) {
+        return null;
+      }
+      // IMPORTANT: Tag Blob with the magic-byte-verified MIME, never blindly re-tag PNG as JPEG!
+      const verifiedMime = check.detectedMime;
+      return {
+        blob: new Blob([bytes], { type: verifiedMime }),
+        bytes,
+        contentType: verifiedMime,
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  for (const cand of candidates) {
+    const validated = await tryDecodeCandidate(cand);
+    if (validated) return validated;
   }
 
-  throw new Error('Canvas failed to encode JPEG blob (0 bytes)');
+  // Fallback 1: toDataURL with preferred MIME
+  for (const mimeToTry of [preferredMime, 'image/jpeg', 'image/png'] as AllowedImageMime[]) {
+    try {
+      const dataUrl = canvas.toDataURL(mimeToTry, quality);
+      const fallbackBlob = dataUrlToBlobSync(dataUrl, mimeToTry);
+      if (fallbackBlob && fallbackBlob.size > 0) {
+        const validated = await tryDecodeCandidate(fallbackBlob);
+        if (validated) return validated;
+      }
+    } catch {
+      // Try next encoder
+    }
+  }
+
+  throw new Error('Canvas failed to encode a valid intact image. Please retake the photo.');
 }
 
 /**
  * Shared evidence photo processor:
- * 1. Normalizes dimensions to max edge 1600px
- * 2. Burns crisp high-contrast DAY + TIME (IST) + GPS stamp bar into pixels
- * 3. Encodes to JPEG (q=0.82, gentle fallback only if > 2MB)
- * 4. Returns real Blob + local objectURL preview + stable clientPhotoId + authoritative capturedAt
+ * 1. Validates raw file binary integrity (magic bytes, truncation, size) & extracts EXIF metadata BEFORE canvas strips it
+ * 2. Normalizes dimensions to max edge 1600px
+ * 3. Burns crisp high-contrast DAY + TIME (IST) + GPS stamp bar into pixels
+ * 4. Encodes to JPEG (q=0.85, gentle step-down only if > 3.5MB — never over-compresses into corrupt KB stubs)
+ * 5. Validates encoded output binary integrity + computes SHA-256 digest before returning
  */
 export async function stampAndNormalizeEvidencePhoto(
   options: StampPhotoOptions
@@ -198,10 +249,30 @@ export async function stampAndNormalizeEvidencePhoto(
     gps = null,
     isBasementCached = false,
     maxEdge = 1600,
-    maxBytes = 2 * 1024 * 1024,
+    maxBytes = MAX_EVIDENCE_PHOTO_BYTES,
   } = options;
 
-  const img = await loadImage(file);
+  // Step 1: Validate raw camera file integrity BEFORE decoding to prevent silent corruption
+  const rawCheck = await validateRawImageFile(file, { allowHeicForBrowserDecode: true });
+  if (!rawCheck.valid) {
+    throw new Error(rawCheck.error || 'Captured photo is corrupted or unreadable. Please retake.');
+  }
+
+  const originalSizeBytes = rawCheck.sizeBytes;
+  const originalMimeType = rawCheck.detectedMime || rawCheck.rawFormat || file.type || undefined;
+  const extractedExif = rawCheck.exif;
+
+  // Decode using a clean validated Blob when bytes are available so mobile content:// handles cannot vanish mid-read
+  const stableSource =
+    rawCheck.bytes && rawCheck.bytes.byteLength > 0
+      ? new File(
+          [rawCheck.bytes.slice().buffer],
+          file.name || 'capture.jpg',
+          { type: rawCheck.detectedMime || file.type || 'image/jpeg', lastModified: file.lastModified || Date.now() }
+        )
+      : file;
+
+  const img = await loadImage(stableSource);
   const origW = img.naturalWidth || img.width;
   const origH = img.naturalHeight || img.height;
   if (!origW || !origH) {
@@ -236,6 +307,10 @@ export async function stampAndNormalizeEvidencePhoto(
     canvas.height = targetH;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D context unavailable');
+
+    // White matte prevents black/garbage backgrounds if source PNG/WebP has alpha channel
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, targetW, targetH);
 
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
@@ -309,33 +384,30 @@ export async function stampAndNormalizeEvidencePhoto(
     return canvas;
   };
 
-  // Encode to JPEG q≈0.82 at max 1600px, stepping down gently only if > 2MB
+  // Gentle quality ladder: starts crisp at q=0.85, never crushes below q=0.68 / 640px
   const ladder = [
-    { scale: 1.0, quality: 0.82 },
-    { scale: 1.0, quality: 0.76 },
-    { scale: 0.85, quality: 0.74 },
-    { scale: 0.7, quality: 0.72 },
-    { scale: 0.55, quality: 0.66 },
-    { scale: 0.45, quality: 0.6 },
+    { scale: 1.0, quality: 0.85 },
+    { scale: 1.0, quality: 0.78 },
+    { scale: 0.85, quality: 0.76 },
+    { scale: 0.72, quality: 0.72 },
+    { scale: 0.6, quality: 0.68 },
   ];
 
-  let finalBlob: Blob | null = null;
+  let finalEncoded: { blob: Blob; bytes: Uint8Array; contentType: AllowedImageMime } | null = null;
   let finalW = width;
   let finalH = height;
 
   for (const step of ladder) {
-    const w = Math.max(480, Math.round(width * step.scale));
-    const h = Math.max(360, Math.round(height * step.scale));
+    const w = Math.max(640, Math.round(width * step.scale));
+    const h = Math.max(480, Math.round(height * step.scale));
     const canvas = drawStampedCanvas(w, h);
     try {
-      const blob = await canvasToBlob(canvas, 'image/jpeg', step.quality);
-      if (blob.size > 0) {
-        finalBlob = blob;
-        finalW = w;
-        finalH = h;
-        if (blob.size <= maxBytes) {
-          break;
-        }
+      const encoded = await canvasToValidatedBytes(canvas, 'image/jpeg', step.quality, maxBytes);
+      finalEncoded = encoded;
+      finalW = w;
+      finalH = h;
+      if (encoded.bytes.byteLength <= maxBytes) {
+        break;
       }
     } finally {
       // Release canvas backing store immediately to prevent OOM on low-RAM Android WebViews
@@ -344,31 +416,48 @@ export async function stampAndNormalizeEvidencePhoto(
     }
   }
 
-  if (!finalBlob || finalBlob.size === 0) {
-    throw new Error('Failed to normalize captured photo (empty image output)');
+  if (!finalEncoded || finalEncoded.bytes.byteLength === 0) {
+    throw new Error('Failed to normalize captured photo (empty or invalid image output)');
   }
 
-  if (finalBlob.size > maxBytes) {
+  // Final post-compression integrity check against exact upload budget
+  const finalCheck = validateImageBytes(finalEncoded.bytes, { maxBytes });
+  if (!finalCheck.valid || !finalCheck.detectedMime) {
     throw new Error(
-      `Compressed photo is still ${(finalBlob.size / (1024 * 1024)).toFixed(2)} MB (limit ${(maxBytes / (1024 * 1024)).toFixed(1)} MB).`
+      finalCheck.error ||
+        `Compressed photo is ${(finalEncoded.bytes.byteLength / (1024 * 1024)).toFixed(2)} MB (limit ${(
+          maxBytes /
+          (1024 * 1024)
+        ).toFixed(1)} MB).`
     );
   }
 
+  const verifiedMime = finalCheck.detectedMime;
+  const ext = mimeToExtension(verifiedMime);
+  const sha256 = await computeSha256HexBrowser(finalEncoded.bytes);
+  const ownedArrayBuffer = finalEncoded.bytes.slice().buffer;
+  const verifiedBlob = new Blob([ownedArrayBuffer], { type: verifiedMime });
+
   const clientPhotoId = generateClientPhotoId();
-  const normalizedFile = new File([finalBlob], `${clientPhotoId}.jpg`, {
-    type: 'image/jpeg',
+  const normalizedFile = new File([verifiedBlob], `${clientPhotoId}.${ext}`, {
+    type: verifiedMime,
     lastModified: capturedAt,
   });
-  const previewUrl = URL.createObjectURL(finalBlob);
+  const previewUrl = URL.createObjectURL(verifiedBlob);
   const effectiveBasement = Boolean(isBasementCached || gps?.isBasementCached);
 
   return {
     clientPhotoId,
-    blob: finalBlob,
+    blob: verifiedBlob,
+    bytes: ownedArrayBuffer,
     file: normalizedFile,
     previewUrl,
-    contentType: 'image/jpeg',
-    sizeBytes: finalBlob.size,
+    contentType: verifiedMime,
+    sizeBytes: ownedArrayBuffer.byteLength,
+    originalSizeBytes,
+    originalMimeType,
+    sha256,
+    exif: extractedExif,
     width: finalW,
     height: finalH,
     capturedAt,

@@ -11,6 +11,7 @@ import {
   uploadLegacyDataUrlToEvidenceBucket,
   validateStoredPhotoUrl,
 } from '@/lib/evidencePhotos';
+import { MAX_SYNC_JSON_BYTES } from '@/lib/imageIntegrity';
 
 export const dynamic = 'force-dynamic';
 
@@ -95,13 +96,16 @@ export async function POST(request: Request) {
       );
     }
 
-    // 2. Size Guard: reject oversize request bodies (>2.5MB)
+    // 2. Size Guard: reject oversize request bodies (>3.5MB, safe headroom under Vercel 4.5MB limit)
     const contentLength = Number(request.headers.get('content-length') || 0);
-    if (contentLength > 2.5 * 1024 * 1024) {
+    if (contentLength > MAX_SYNC_JSON_BYTES) {
       return NextResponse.json(
         {
           status: 'FAILED',
-          error: 'Payload too large (>2.5MB limit). Please upload photos via /api/photos/upload first.',
+          code: 'PAYLOAD_TOO_LARGE',
+          maxBytes: MAX_SYNC_JSON_BYTES,
+          receivedBytes: contentLength,
+          error: `Payload too large (>${(MAX_SYNC_JSON_BYTES / (1024 * 1024)).toFixed(1)} MB limit). Please upload photos via /api/photos/upload first.`,
         },
         { status: 413, headers: EVIDENCE_NO_STORE_HEADERS }
       );

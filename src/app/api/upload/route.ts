@@ -5,9 +5,11 @@ import { uploadToR2 } from '@/lib/r2';
 import {
   EVIDENCE_NO_STORE_HEADERS,
   MAX_EVIDENCE_PHOTO_BYTES,
+  PhotoUploadError,
   detectImageMimeFromBuffer,
   uploadEvidencePhotoBuffer,
 } from '@/lib/evidencePhotos';
+import { validateImageBytes } from '@/lib/imageIntegrity';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,17 +42,22 @@ export async function POST(request: Request) {
     let mimeType = '';
     let requestedFolder = 'inspections';
     let clientPhotoId = '';
+    let expectedSha256 = (request.headers.get('x-content-sha256') || '').trim();
 
     if (contentTypeHeader.includes('multipart/form-data')) {
       const formData = await request.formData();
       const file = formData.get('file');
       const folderField = formData.get('folder');
       const clientIdField = formData.get('clientPhotoId') || formData.get('client_id');
+      const shaField = formData.get('sha256');
       if (typeof folderField === 'string' && folderField.trim()) {
         requestedFolder = folderField.trim().toLowerCase();
       }
       if (typeof clientIdField === 'string' && clientIdField.trim()) {
         clientPhotoId = clientIdField.trim();
+      }
+      if (!expectedSha256 && typeof shaField === 'string' && shaField.trim()) {
+        expectedSha256 = shaField.trim();
       }
 
       if (!file || typeof (file as any).arrayBuffer !== 'function') {
@@ -94,12 +101,15 @@ export async function POST(request: Request) {
 
     const safeFolder = ALLOWED_FOLDERS.has(requestedFolder) ? requestedFolder : 'inspections';
 
-    // Route all evidence photos (inspections, tasks, defects, reports) into private Supabase Storage bucket
+    // Route all evidence photos (inspections, tasks, defects, reports) into private storage
     if (PRIVATE_EVIDENCE_FOLDERS.has(safeFolder)) {
       if (buffer.byteLength > MAX_EVIDENCE_PHOTO_BYTES) {
         return NextResponse.json(
           {
-            error: `Image exceeds maximum size limit of 2 MB (received ${(buffer.byteLength / (1024 * 1024)).toFixed(2)} MB)`,
+            error: `Image exceeds maximum size limit of ${(MAX_EVIDENCE_PHOTO_BYTES / (1024 * 1024)).toFixed(1)} MB (received ${(buffer.byteLength / (1024 * 1024)).toFixed(2)} MB)`,
+            code: 'PAYLOAD_TOO_LARGE',
+            maxBytes: MAX_EVIDENCE_PHOTO_BYTES,
+            receivedBytes: buffer.byteLength,
           },
           { status: 413, headers: EVIDENCE_NO_STORE_HEADERS }
         );
@@ -110,6 +120,7 @@ export async function POST(request: Request) {
         organizationId,
         folder: safeFolder,
         clientPhotoId: clientPhotoId || undefined,
+        expectedSha256: expectedSha256 || undefined,
       });
       return NextResponse.json(
         {
@@ -121,6 +132,7 @@ export async function POST(request: Request) {
           clientPhotoId: uploaded.clientPhotoId,
           key: uploaded.storagePath,
           sizeBytes: uploaded.sizeBytes,
+          sha256: uploaded.sha256,
         },
         { status: 200, headers: EVIDENCE_NO_STORE_HEADERS }
       );
@@ -143,18 +155,33 @@ export async function POST(request: Request) {
 
     if (buffer.byteLength > MAX_BRANDING_SIZE_BYTES) {
       return NextResponse.json(
-        { error: `Image exceeds maximum size limit of 4 MB (received ${(buffer.byteLength / (1024 * 1024)).toFixed(2)} MB)` },
-        { status: 400, headers: EVIDENCE_NO_STORE_HEADERS }
+        {
+          error: `Image exceeds maximum size limit of 4 MB (received ${(buffer.byteLength / (1024 * 1024)).toFixed(2)} MB)`,
+          code: 'PAYLOAD_TOO_LARGE',
+          maxBytes: MAX_BRANDING_SIZE_BYTES,
+          receivedBytes: buffer.byteLength,
+        },
+        { status: 413, headers: EVIDENCE_NO_STORE_HEADERS }
       );
     }
 
-    // SECURITY: Verify actual image magic bytes instead of trusting client Content-Type header
-    const detectedMime = detectImageMimeFromBuffer(buffer);
-    if (!detectedMime || !ALLOWED_MIME_TYPES[detectedMime]) {
+    // SECURITY & INTEGRITY: Verify magic bytes AND structural completeness instead of trusting client headers
+    const integrity = validateImageBytes(buffer, { maxBytes: MAX_BRANDING_SIZE_BYTES });
+    const detectedMime = integrity.detectedMime || detectImageMimeFromBuffer(buffer);
+    if (!integrity.valid || !detectedMime || !ALLOWED_MIME_TYPES[detectedMime]) {
       return NextResponse.json(
-        { error: 'Invalid image file contents. Allowed: authentic JPEG, PNG, or WebP images only.' },
+        { error: integrity.error || 'Invalid or corrupted image file contents. Allowed: authentic JPEG, PNG, or WebP images only.' },
         { status: 400, headers: EVIDENCE_NO_STORE_HEADERS }
       );
+    }
+    if (expectedSha256 && /^[a-f0-9]{64}$/i.test(expectedSha256)) {
+      const actualSha256 = crypto.createHash('sha256').update(buffer).digest('hex');
+      if (actualSha256 !== expectedSha256.toLowerCase()) {
+        return NextResponse.json(
+          { error: 'Image corrupted in transit (checksum mismatch). Please retry.', code: 'CHECKSUM_MISMATCH' },
+          { status: 422, headers: EVIDENCE_NO_STORE_HEADERS }
+        );
+      }
     }
     const ext = ALLOWED_MIME_TYPES[detectedMime];
 
@@ -179,8 +206,14 @@ export async function POST(request: Request) {
     );
   } catch (error: any) {
     console.error('Error in POST /api/upload:', error);
+    if (error instanceof PhotoUploadError) {
+      return NextResponse.json(
+        { error: error.message, code: error.code },
+        { status: error.status, headers: EVIDENCE_NO_STORE_HEADERS }
+      );
+    }
     const msg = error?.message || 'Photo upload failed';
-    const isClientErr = /invalid image|unsupported image|empty|exceeds|required/i.test(msg);
+    const isClientErr = /invalid image|unsupported image|empty|exceeds|required|corrupt|truncated/i.test(msg);
     return NextResponse.json(
       { error: isClientErr ? msg : 'Photo upload failed' },
       { status: isClientErr ? 400 : 500, headers: EVIDENCE_NO_STORE_HEADERS }

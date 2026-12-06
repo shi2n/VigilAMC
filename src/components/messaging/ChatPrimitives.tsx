@@ -3,6 +3,7 @@
 import React from 'react';
 import type { MessagingDictionary } from '@/lib/i18n/messaging';
 import { toDateInputString, todayCalendarDateString, addCalendarDays } from '@/lib/dates';
+import { mimeToExtension, validateImageBytes, validateRawImageFile } from '@/lib/imageIntegrity';
 
 export interface ChatMessageItem {
   id: string;
@@ -164,7 +165,11 @@ export interface CompressedChatPhoto {
 export async function compressChatPhotoToJpeg(file: File): Promise<CompressedChatPhoto> {
   const MAX_EDGE = 1280;
   const MAX_BYTES = 2 * 1024 * 1024;
-  const originalBytes = file.size;
+  const rawCheck = await validateRawImageFile(file, { allowHeicForBrowserDecode: true });
+  if (!rawCheck.valid) {
+    throw new Error(rawCheck.error || 'Selected photo is empty or corrupted');
+  }
+  const originalBytes = rawCheck.sizeBytes;
 
   const dataUrl: string = await new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -182,6 +187,9 @@ export async function compressChatPhotoToJpeg(file: File): Promise<CompressedCha
 
   let width = img.naturalWidth || img.width;
   let height = img.naturalHeight || img.height;
+  if (!width || !height) {
+    throw new Error('Decoded image has invalid zero dimensions');
+  }
   if (width > MAX_EDGE || height > MAX_EDGE) {
     if (width >= height) {
       height = Math.max(1, Math.round((height * MAX_EDGE) / width));
@@ -203,28 +211,42 @@ export async function compressChatPhotoToJpeg(file: File): Promise<CompressedCha
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, 0, 0, width, height);
 
-  const qualities = [0.8, 0.65, 0.5];
-  let finalBlob: Blob | null = null;
-  for (const q of qualities) {
-    const blob: Blob | null = await new Promise((res) =>
-      canvas.toBlob((b) => res(b), 'image/jpeg', q)
-    );
-    if (blob) {
-      finalBlob = blob;
-      if (blob.size <= MAX_BYTES) break;
+  const qualities = [0.82, 0.74, 0.68];
+  let finalBytes: Uint8Array | null = null;
+  let finalMime: 'image/jpeg' | 'image/png' | 'image/webp' = 'image/jpeg';
+  try {
+    for (const q of qualities) {
+      const blob: Blob | null = await new Promise((res) =>
+        canvas.toBlob((b) => res(b), 'image/jpeg', q)
+      );
+      if (blob && blob.size > 0) {
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        const check = validateImageBytes(bytes, { maxBytes: MAX_BYTES * 2 });
+        if (check.valid && check.detectedMime) {
+          finalBytes = bytes;
+          finalMime = check.detectedMime;
+          if (bytes.byteLength <= MAX_BYTES) break;
+        }
+      }
     }
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
   }
 
-  if (!finalBlob) {
-    throw new Error('Image compression failed');
+  if (!finalBytes || finalBytes.byteLength === 0) {
+    throw new Error('Image compression failed — please retake photo');
   }
-  if (finalBlob.size > MAX_BYTES) {
+  if (finalBytes.byteLength > MAX_BYTES) {
     throw new Error('PHOTO_TOO_LARGE');
   }
 
+  const ownedBuf = finalBytes.slice().buffer;
+  const finalBlob = new Blob([ownedBuf], { type: finalMime });
   const baseName = (file.name || 'photo').replace(/\.[^/.]+$/, '');
-  const compressedFile = new File([finalBlob], `${baseName}.jpg`, {
-    type: 'image/jpeg',
+  const ext = mimeToExtension(finalMime);
+  const compressedFile = new File([finalBlob], `${baseName}.${ext}`, {
+    type: finalMime,
     lastModified: Date.now(),
   });
   const previewUrl = URL.createObjectURL(finalBlob);

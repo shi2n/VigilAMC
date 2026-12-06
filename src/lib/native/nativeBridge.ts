@@ -8,6 +8,7 @@ import { Geolocation, Position } from '@capacitor/geolocation';
 import { PushNotifications, ActionPerformed, PushNotificationSchema, Token } from '@capacitor/push-notifications';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Preferences } from '@capacitor/preferences';
+import { detectImageMimeFromBytes, mimeToExtension, validateImageBytes, MAX_RAW_CAMERA_IMAGE_BYTES } from '@/lib/imageIntegrity';
 
 export interface NativeGpsCoords {
   latitude: number;
@@ -486,17 +487,20 @@ export async function capturePhotoNative(): Promise<File | null> {
     if (!blob || blob.size === 0) {
       throw new Error('Native camera returned an empty photo (0 bytes)');
     }
-    const mime =
-      blob.type && /^image\/(jpeg|jpg|png|webp)$/i.test(blob.type)
-        ? blob.type.toLowerCase() === 'image/jpg'
-          ? 'image/jpeg'
-          : blob.type.toLowerCase()
-        : 'image/jpeg';
-    const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+    const rawBytes = new Uint8Array(await blob.arrayBuffer());
+    const check = validateImageBytes(rawBytes, {
+      maxBytes: MAX_RAW_CAMERA_IMAGE_BYTES,
+      allowHeicForBrowserDecode: true,
+    });
+    if (!check.valid) {
+      throw new Error(check.error || 'Native camera returned a corrupted photo');
+    }
+    const verifiedMime = check.detectedMime || detectImageMimeFromBytes(rawBytes) || 'image/jpeg';
+    const ext = mimeToExtension(verifiedMime);
     const filename = `vigil_native_${Date.now()}.${ext}`;
 
-    return new File([blob], filename, {
-      type: mime,
+    return new File([rawBytes.slice().buffer], filename, {
+      type: verifiedMime,
       lastModified: Date.now(),
     });
   } catch (err: any) {
