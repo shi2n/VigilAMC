@@ -12,6 +12,7 @@ import { FeatureGridSection } from '@/components/home/FeatureGridSection';
 import { HowItWorksSection } from '@/components/home/HowItWorksSection';
 import { VideoExplainerSection } from '@/components/home/VideoExplainerSection';
 import { FinalCtaSection } from '@/components/home/FinalCtaSection';
+import { StickyConversionBar } from '@/components/home/StickyConversionBar';
 
 export const metadata: Metadata = {
   title: 'VigilAMC | Fire Safety Compliance Software for Agencies | Offline App, Dashboard & Form B',
@@ -147,6 +148,9 @@ export default function HomePage() {
 
       {/* S10: Final CTA band (followed by unchanged CorporateFooter in SiteLayout) */}
       <FinalCtaSection />
+
+      {/* Persistent high-contrast sticky CTA bar visible while scrolling */}
+      <StickyConversionBar />
     </div>
   );
 }

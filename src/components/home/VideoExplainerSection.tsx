@@ -1,28 +1,74 @@
 'use client';
 
-import React, { useState } from 'react';
-import Image from 'next/image';
+import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   Play,
+  Pause,
   Volume2,
+  VolumeX,
   ChevronDown,
   ChevronUp,
   ArrowRight,
   CheckCircle2,
   Flame,
+  AlertCircle,
 } from 'lucide-react';
 import { AppleReveal } from './AppleReveal';
 
 export function VideoExplainerSection() {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [hasStarted, setHasStarted] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [videoError, setVideoError] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
+  const [videoError, setVideoError] = useState<string | null>(null);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
 
   const videoSrc = '/videos/vigilamc-explainer.mp4';
 
   const transcript =
-    "Still chasing Excel sheets and WhatsApp messages for fire safety AMCs? VigilAMC is built for Indian fire-safety agencies. Import your Excel asset register and set up monthly, quarterly, and annual AMC service cycles in minutes. Field technicians use the offline mobile app to take rear-camera photos stamped with GPS coordinates even in basements with no signal, record voice-to-text remarks in 10 Indian languages, and collect digital guard or client sign-offs. From there, generate 5-page NBC 2016 and IS 2190 statutory Form B reports with 30, 15, and 7-day due alerts, with no extra hardware to buy.";
+    'Still chasing Excel sheets and WhatsApp messages for fire safety AMCs? VigilAMC is built for Indian fire-safety agencies. Import your Excel asset register and set up monthly, quarterly, and annual AMC service cycles in minutes. Field technicians use the offline mobile app to take rear-camera photos stamped with GPS coordinates even in basements with no signal, record voice-to-text remarks in 10 Indian languages, and collect digital guard or client sign-offs. From there, generate 5-page NBC 2016 and IS 2190 statutory Form B reports with 30, 15, and 7-day due alerts, with no extra hardware to buy.';
+
+  const handleTogglePlay = async () => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    setVideoError(null);
+
+    try {
+      if (video.paused || video.ended) {
+        if (video.ended) {
+          video.currentTime = 0;
+        }
+        await video.play();
+        setHasStarted(true);
+        setIsPlaying(true);
+      } else {
+        video.pause();
+        setIsPlaying(false);
+      }
+    } catch {
+      setIsPlaying(false);
+      setVideoError('Playback could not start. Check your audio/autoplay setting and try again.');
+    }
+  };
+
+  const handleToggleMute = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    const nextMuted = !video.muted;
+    video.muted = nextMuted;
+    setIsMuted(nextMuted);
+  };
+
+  const handleRetry = () => {
+    setVideoError(null);
+    const video = videoRef.current;
+    if (video) {
+      video.load();
+    }
+    void handleTogglePlay();
+  };
 
   return (
     <section
@@ -32,7 +78,7 @@ export function VideoExplainerSection() {
       className="py-20 sm:py-28 bg-white border-t border-[#E7E5E4]"
     >
       <div className="max-w-[1000px] mx-auto px-4 sm:px-6 lg:px-8">
-        <AppleReveal className="text-center max-w-[700px] mx-auto mb-10 sm:mb-14">
+        <AppleReveal className="text-center max-w-[740px] mx-auto mb-8 sm:mb-10">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFF8F2] border border-[#FED7AA] mb-4">
             <Flame className="w-3.5 h-3.5 text-[#C2410C]" aria-hidden="true" />
             <span className="text-xs font-bold text-[#C2410C]">
@@ -45,77 +91,171 @@ export function VideoExplainerSection() {
           >
             See VigilAMC in action.
           </h2>
-          <p className="mt-4 text-[17px] sm:text-[18px] text-[#44403C] max-w-[560px] mx-auto leading-relaxed">
+          <p className="mt-4 text-[17px] sm:text-[18px] text-[#44403C] max-w-[580px] mx-auto leading-relaxed">
             Watch how Indian fire-safety agencies connect field inspections, office scheduling, and Form B reports in one flow.
           </p>
+
+          {/* High-Contrast CTAs Placed Above the Video Fold */}
+          <div
+            data-testid="video-above-fold-ctas"
+            className="mt-6 sm:mt-7 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3.5"
+          >
+            <Link
+              href="/contact"
+              data-testid="video-cta-book-demo"
+              className="btn-flame min-h-[50px] inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-bold text-[15px] shadow-[0_10px_28px_-8px_rgba(194,65,12,0.45)]"
+            >
+              <span>Book a Free Demo</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
+            <Link
+              href="/start-trial"
+              data-testid="video-cta-start-trial"
+              className="min-h-[50px] inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-bold text-[15px] bg-[#1C1917] hover:bg-[#292524] text-white shadow-[0_10px_24px_-10px_rgba(28,25,23,0.35)] transition-all duration-150 hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
+            >
+              <span>Start Free Trial</span>
+            </Link>
+            <Link
+              href="/demo"
+              className="min-h-[50px] inline-flex items-center justify-center gap-1.5 px-5 py-3.5 rounded-xl font-bold text-sm text-[#C2410C] bg-[#FFF8F2] hover:bg-[#FFF0E6] border border-[#FED7AA] transition-colors"
+            >
+              <span>Interactive Demo</span>
+            </Link>
+          </div>
         </AppleReveal>
 
-        {/* Video Frame: Reserved 16:9 Aspect Ratio -> CLS 0 */}
-        <div className="relative mx-auto max-w-[900px] rounded-3xl overflow-hidden border border-[#E7E5E4] shadow-[0_24px_60px_-24px_rgba(28,25,23,0.20)] bg-[#FFF8F2]">
-          <div className="relative aspect-video w-full overflow-hidden">
-            {!isPlaying ? (
+        {/* Clean HTML5 Video Frame: Locked 16:9 Aspect Ratio, Overflow Hidden, Play/Pause/Mute Only */}
+        <div
+          data-testid="video-player-container"
+          className="relative mx-auto max-w-[900px] rounded-3xl overflow-hidden border border-[#FED7AA] shadow-[0_24px_60px_-24px_rgba(28,25,23,0.22)] bg-[#1C1917]"
+        >
+          <div className="relative aspect-video w-full overflow-hidden bg-[#1C1917]">
+            <video
+              ref={videoRef}
+              src={videoSrc}
+              poster="/video-poster.jpg"
+              playsInline
+              preload="metadata"
+              muted={isMuted}
+              disablePictureInPicture
+              disableRemotePlayback
+              controlsList="nodownload nofullscreen noremoteplayback"
+              data-testid="explainer-video-player"
+              aria-label="VigilAMC Fire Safety Operations Walkthrough"
+              onClick={handleTogglePlay}
+              onContextMenu={(e) => e.preventDefault()}
+              onPlay={() => {
+                setHasStarted(true);
+                setIsPlaying(true);
+                setVideoError(null);
+              }}
+              onPause={() => setIsPlaying(false)}
+              onEnded={() => setIsPlaying(false)}
+              onError={() => {
+                setIsPlaying(false);
+                setVideoError('Unable to load the walkthrough video right now.');
+              }}
+              className="w-full h-full object-cover cursor-pointer select-none"
+            />
+
+            {/* Poster Overlay Play Trigger (before first play or while paused) */}
+            {!isPlaying && !videoError && (
               <div
-                data-testid="video-facade-poster"
-                className="relative w-full h-full group cursor-pointer flex items-center justify-center"
-                onClick={() => {
-                  setVideoError(false);
-                  setIsPlaying(true);
-                }}
+                data-testid="video-paused-overlay"
+                onClick={handleTogglePlay}
+                className="absolute inset-0 bg-gradient-to-t from-[#1C1917]/70 via-[#1C1917]/25 to-transparent flex items-center justify-center cursor-pointer"
               >
-                <Image
-                  src="/video-poster.jpg"
-                  alt="VigilAMC product walkthrough video preview"
-                  fill
-                  priority={false}
-                  quality={85}
-                  sizes="(min-width: 1024px) 900px, 100vw"
-                  className="object-cover"
-                />
-
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/25 to-black/15"
-                />
-
-                <div className="relative z-10 flex flex-col items-center gap-3">
+                <div className="flex flex-col items-center gap-3">
                   <button
                     type="button"
-                    aria-label="Play VigilAMC walkthrough video"
-                    className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#C2410C] hover:bg-[#9A3412] text-white flex items-center justify-center shadow-lg transition-transform duration-150 hover:scale-105 cursor-pointer"
+                    aria-label={hasStarted ? 'Resume walkthrough video' : 'Play walkthrough video'}
+                    data-testid="video-center-play-btn"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void handleTogglePlay();
+                    }}
+                    className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#C2410C] hover:bg-[#9A3412] text-white flex items-center justify-center shadow-[0_14px_32px_rgba(194,65,12,0.5)] transition-transform duration-150 hover:scale-105 cursor-pointer"
                   >
-                    <Play className="w-7 h-7 sm:w-9 sm:h-9 fill-white translate-x-0.5" />
+                    <Play className="w-7 h-7 sm:w-9 sm:h-9 fill-white translate-x-0.5" aria-hidden="true" />
                   </button>
-                  <span className="text-white text-xs sm:text-sm font-semibold px-4 py-1.5 rounded-full bg-black/75 border border-white/20">
-                    Watch walkthrough
+                  <span className="text-white text-xs sm:text-sm font-bold px-4 py-1.5 rounded-full bg-[#1C1917]/80 border border-white/20">
+                    {hasStarted ? 'Resume walkthrough' : 'Play walkthrough'}
                   </span>
                 </div>
               </div>
-            ) : videoError ? (
-              <div className="w-full h-full flex flex-col items-center justify-center gap-3 p-6 text-center bg-[#FFF8F2]">
-                <p className="text-sm font-semibold text-[#1C1917]">
-                  Unable to load the walkthrough video right now.
+            )}
+
+            {/* Visible Error Recovery State */}
+            {videoError && (
+              <div
+                role="alert"
+                data-testid="video-error-banner"
+                className="absolute inset-0 bg-[#FFF8F2] flex flex-col items-center justify-center gap-3 p-6 text-center"
+              >
+                <AlertCircle className="w-8 h-8 text-[#DC2626]" aria-hidden="true" />
+                <p className="text-sm font-semibold text-[#1C1917] max-w-md">
+                  {videoError}
                 </p>
                 <button
                   type="button"
-                  onClick={() => setVideoError(false)}
-                  className="btn-flame px-5 py-2.5 rounded-xl text-xs font-bold"
+                  onClick={handleRetry}
+                  className="btn-flame px-5 py-2.5 rounded-xl text-xs font-bold cursor-pointer"
                 >
                   Retry playback
                 </button>
               </div>
-            ) : (
-              <video
-                src={videoSrc}
-                poster="/video-poster.jpg"
-                controls
-                autoPlay
-                playsInline
-                preload="metadata"
-                data-testid="explainer-video-player"
-                aria-label="VigilAMC Fire Safety Operations Walkthrough"
-                onError={() => setVideoError(true)}
-                className="w-full h-full object-contain bg-[#1C1917]"
-              />
+            )}
+
+            {/* Minimal Restricted Controls Bar: Strictly Play/Pause + Mute Only (No scrubber, no share, no branding) */}
+            {!videoError && (
+              <div
+                data-testid="video-minimal-controls"
+                className="absolute top-3 right-3 sm:top-4 sm:right-4 z-20 flex items-center justify-end pointer-events-none"
+              >
+                <div className="pointer-events-auto inline-flex items-center gap-2 p-1.5 rounded-2xl bg-[#1C1917]/85 backdrop-blur-md border border-white/15 shadow-lg">
+                  <button
+                    type="button"
+                    data-testid="video-play-pause-btn"
+                    onClick={handleTogglePlay}
+                    aria-label={isPlaying ? 'Pause video' : 'Play video'}
+                    aria-pressed={isPlaying}
+                    className="min-h-[40px] min-w-[40px] px-3.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    {isPlaying ? (
+                      <>
+                        <Pause className="w-4 h-4 fill-white" aria-hidden="true" />
+                        <span>Pause</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="w-4 h-4 fill-white" aria-hidden="true" />
+                        <span>Play</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="video-mute-btn"
+                    onClick={handleToggleMute}
+                    aria-label={isMuted ? 'Unmute video' : 'Mute video'}
+                    aria-pressed={isMuted}
+                    className="min-h-[40px] min-w-[40px] px-3 rounded-xl bg-white/12 hover:bg-white/22 text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    {isMuted ? (
+                      <>
+                        <VolumeX className="w-4 h-4" aria-hidden="true" />
+                        <span>Unmute</span>
+                      </>
+                    ) : (
+                      <>
+                        <Volume2 className="w-4 h-4" aria-hidden="true" />
+                        <span>Mute</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
             )}
           </div>
         </div>
@@ -157,22 +297,6 @@ export function VideoExplainerSection() {
               </div>
             )}
           </div>
-        </div>
-
-        <div className="mt-10 text-center flex flex-wrap items-center justify-center gap-3.5">
-          <Link
-            href="/contact"
-            className="btn-flame min-h-[48px] inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-bold text-sm"
-          >
-            <span>Book a Free Demo</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </Link>
-          <Link
-            href="/demo"
-            className="btn-ghost-flame min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-bold text-sm bg-white"
-          >
-            <span>Explore Interactive Demo</span>
-          </Link>
         </div>
       </div>
     </section>
