@@ -62,6 +62,12 @@ export function BlogFooter({ blogHomeHref, rssHref }: BlogFooterProps) {
                 Pricing
               </a>
               <a
+                href={`${SITE_CONFIG.SITE_URL}/help`}
+                className="text-[#44403C] hover:text-[#EA580C] transition-colors"
+              >
+                Help &amp; Guide
+              </a>
+              <a
                 href={`${SITE_CONFIG.SITE_URL}/contact`}
                 className="text-[#C2410C] font-semibold hover:text-[#9A3412] transition-colors"
               >

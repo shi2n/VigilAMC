@@ -7,7 +7,7 @@ import { CorporateFooter } from './CorporateFooter';
 import { isIosApp } from '@/lib/native/nativeBridge';
 
 /** Field-app routes. Pricing, signup, demo, and the agency dashboard stay outside the iOS shell. */
-const IOS_APP_PATH = /^\/(technician|login|reset-password|auth|report|verify)(\/|$)/;
+const IOS_APP_PATH = /^\/(technician|login|reset-password|auth|report|verify|help)(\/|$)/;
 
 interface SiteLayoutProps {
   children: React.ReactNode;

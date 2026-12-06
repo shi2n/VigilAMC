@@ -15,6 +15,9 @@ import {
   Trash2,
   CreditCard,
   Settings as SettingsIcon,
+  BookOpen,
+  ArrowRight,
+  HelpCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AlertsSettingsView } from './AlertsSettingsView';
@@ -317,6 +320,17 @@ export function SettingsView({
             );
           })}
         </div>
+
+        <a
+          href="/help?from=admin#agency-admin"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="admin-settings-header-help-link"
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-[#C2410C] hover:text-[#9A3412] bg-[#FFF8F2] hover:bg-[#FFF0E6] border border-[#FED7AA] transition-colors whitespace-nowrap shrink-0"
+        >
+          <HelpCircle className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
+          <span>Need help with these settings?</span>
+        </a>
       </div>
 
       {/* =========================================================================
@@ -1134,6 +1148,40 @@ export function SettingsView({
           </div>
         </div>
       )}
+      {/* =========================================================================
+          SELF-SERVE HELP & SETTINGS GUIDE CARD (Preserves unsaved edits via new tab)
+      ========================================================================= */}
+      <div
+        data-testid="admin-settings-help-card"
+        className="pt-6 border-t border-[#1C1917]/10"
+      >
+        <div className="p-5 sm:p-6 rounded-2xl bg-[#FFF8F2] border border-[#FED7AA] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-white border border-[#FED7AA] text-[#EA580C] flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+              <BookOpen className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div className="space-y-1 min-w-0">
+              <h4 className="text-sm font-bold text-[#1C1917]">
+                Need help configuring Agency Admin settings?
+              </h4>
+              <p className="text-xs text-[#44403C] leading-relaxed max-w-xl">
+                Read the step-by-step guide covering agency branding, roles and permissions, service rate cards, dispatch rules, billing, and troubleshooting. Opens in a new tab so unsaved form edits stay intact.
+              </p>
+            </div>
+          </div>
+
+          <a
+            href="/help?from=admin#agency-admin"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="admin-settings-guide-cta"
+            className="btn-flame inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-white text-xs font-bold whitespace-nowrap shrink-0 w-full sm:w-auto shadow-xs"
+          >
+            <span>View Agency Admin Settings Guide</span>
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </a>
+        </div>
+      </div>
     </div>
   );
 }

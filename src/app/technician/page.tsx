@@ -61,6 +61,7 @@ import {
   BellRing,
   Settings,
   MessageSquare,
+  BookOpen,
 } from 'lucide-react';
 import { getMessagingDictionary, getMessagingSoundDictionary, formatMsgTemplate } from '@/lib/i18n/messaging';
 import { subscribeToTechnicianThread } from '@/lib/messagingRealtime';
@@ -601,6 +602,17 @@ export default function TechnicianPWA() {
       if (TRANSLATIONS[navLang]) {
         setCurrentLang(navLang);
       }
+    }
+
+    // Support direct tab selection via URL query param (e.g. /technician?tab=PROFILE)
+    const requestedTab = (new URLSearchParams(window.location.search).get('tab') || '').toUpperCase();
+    if (
+      requestedTab === 'SITES' ||
+      requestedTab === 'HISTORY' ||
+      requestedTab === 'MESSAGES' ||
+      requestedTab === 'PROFILE'
+    ) {
+      setActiveTab(requestedTab as TechnicianBottomTab);
     }
 
     // Set online status
@@ -3667,6 +3679,37 @@ export default function TechnicianPWA() {
               </button>
             </div>
 
+            {/* Help & Settings Guide Card */}
+            <div
+              data-testid="tech-settings-help-card"
+              className="p-5 rounded-2xl bg-[#FDF2EB] border border-[#E8D5C8] space-y-3"
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-white border border-[#E8D5C8] text-[#D94E1F] flex items-center justify-center shrink-0 mt-0.5">
+                  <BookOpen className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div className="space-y-1 min-w-0">
+                  <h2 className="text-base font-bold text-[#1F1916]">
+                    Technician Settings &amp; Troubleshooting Guide
+                  </h2>
+                  <p className="text-sm text-[#5C524B] leading-relaxed">
+                    Learn how skill tags, shift hours, push alerts, GPS permissions, and offline sync work together. Opens in a new tab so your current session stays untouched.
+                  </p>
+                </div>
+              </div>
+
+              <a
+                href="/help?from=technician#technician"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="tech-settings-guide-cta"
+                className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[#D94E1F] hover:bg-[#B83E14] text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F] focus-visible:ring-offset-2"
+              >
+                <span>How Technician Settings Work &amp; Troubleshooting</span>
+                <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </a>
+            </div>
+
             {/* Clean Full-Width Log Out Button (replaces Danger Zone / Account Deletion) */}
             <button
               type="button"
@@ -4435,7 +4478,20 @@ export default function TechnicianPWA() {
             </div>
 
             {/* Contact Support Section */}
-            <div className="pt-2 border-t border-[#FED7AA] space-y-2">
+            <div className="pt-2 border-t border-[#FED7AA] space-y-2.5">
+              <a
+                href="/help?from=technician#technician"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#FFF8F2] hover:bg-[#FFF0E6] border border-[#FED7AA] text-[#9A3412] font-bold text-xs flex items-center justify-between gap-2 transition-colors"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-[#EA580C]" aria-hidden="true" />
+                  <span>Open Full Help &amp; Settings Guide</span>
+                </span>
+                <ArrowRight className="w-4 h-4 text-[#C2410C] shrink-0" aria-hidden="true" />
+              </a>
+
               <p className="text-[11px] font-bold text-slate-700">{t.contactSupport || 'Need Direct Assistance?'}</p>
               <div className="grid grid-cols-2 gap-2">
                 <a
@@ -4682,6 +4738,19 @@ export default function TechnicianPWA() {
                 </div>
                 <span className="text-slate-500 text-[11px]">Refresh ›</span>
               </button>
+
+              <a
+                href="/help?from=technician#technician"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full min-h-[48px] p-3 rounded-xl bg-[#FFF8F2] border border-[#FED7AA] hover:bg-[#FFF0E6] flex items-center justify-between text-left transition-colors"
+              >
+                <div className="flex items-center gap-2.5 text-[#9A3412]">
+                  <BookOpen className="w-4 h-4 text-[#EA580C]" aria-hidden="true" />
+                  <span>How Technician Settings Work &amp; Troubleshooting</span>
+                </div>
+                <ArrowRight className="w-4 h-4 text-[#C2410C] shrink-0" aria-hidden="true" />
+              </a>
             </div>
 
             <div className="pt-2 border-t border-slate-100 text-center">

@@ -180,10 +180,11 @@ export function CorporateFooter() {
               <ul className="space-y-1">
                 <li>
                   <Link
-                    href="/contact"
+                    href="/help"
+                    data-testid="footer-help-guide-link"
                     className="inline-flex items-center min-h-[44px] text-sm text-[#44403C] hover:text-[#EA580C] hover:translate-x-0.5 transition-all font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C] rounded"
                   >
-                    Help &amp; Support
+                    Help &amp; Guide
                   </Link>
                 </li>
                 <li>

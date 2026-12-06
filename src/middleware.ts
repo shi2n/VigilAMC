@@ -24,6 +24,7 @@ const MAIN_SITE_PREFIXES = [
   '/demo',
   '/features',
   '/founder',
+  '/help',
   '/how-it-works',
   '/login',
   '/portal',
