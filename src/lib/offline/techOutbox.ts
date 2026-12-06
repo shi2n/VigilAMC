@@ -63,16 +63,38 @@ export function registerServiceWorkerBackgroundSync(): void {
   } catch {}
 }
 
+function generateSyncRequestId(prefix = 'tx'): string {
+  const rand =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().slice(0, 8)
+      : Math.random().toString(36).slice(2, 10);
+  return `${prefix}-${Date.now().toString(36)}-${rand}`;
+}
+
+function isArrayBufferLike(val: unknown): val is ArrayBuffer {
+  if (!val || typeof val !== 'object') return false;
+  if (val instanceof ArrayBuffer) return true;
+  return Object.prototype.toString.call(val) === '[object ArrayBuffer]';
+}
+
 export async function getNextRetryDelayMs(): Promise<number | null> {
   if (typeof window === 'undefined') return null;
   try {
-    const [items, photos] = await Promise.all([getPendingOutboxItems(), getPendingQueuedPhotos()]);
+    const [items, allPhotos] = await Promise.all([getPendingOutboxItems(), getAllQueuedPhotos()]);
+    const photoById = new Map<string, QueuedPhotoItem>();
+    for (const p of allPhotos) photoById.set(p.clientPhotoId, p);
+    const pendingPhotos = allPhotos.filter((p) => p.status !== 'UPLOADED');
     const now = Date.now();
     let earliest: number | null = null;
 
-    const consider = (entry: { status: string; attempts?: number; lastAttemptAt?: number; integrityError?: boolean }) => {
-      if (entry.integrityError) return;
-      if ((entry.attempts || 0) >= 15 && entry.status !== 'PENDING') return;
+    const consider = (entry: {
+      status: string;
+      attempts?: number;
+      lastAttemptAt?: number;
+      integrityError?: boolean;
+      permanentError?: boolean;
+    }) => {
+      if (entry.integrityError || entry.permanentError) return;
       if (entry.status === 'PENDING') {
         earliest = 0;
         return;
@@ -86,8 +108,29 @@ export async function getNextRetryDelayMs(): Promise<number | null> {
       }
     };
 
-    for (const p of photos) consider(p);
-    for (const i of items) consider(i);
+    for (const p of pendingPhotos) consider(p);
+    for (const i of items) {
+      if (i.permanentError) continue;
+      // If this record is waiting on linked photos that are NOT yet uploaded,
+      // inherit the photo retry window instead of spinning at 0ms while the photo is in backoff or corrupted.
+      const pIds: string[] = Array.isArray(i.payload?.pendingPhotoIds)
+        ? i.payload.pendingPhotoIds
+        : [];
+      if (pIds.length > 0) {
+        let blockedByUnuploadedPhoto = false;
+        for (const pid of pIds) {
+          const qp = photoById.get(pid);
+          if (!qp || qp.status !== 'UPLOADED' || !qp.uploadedStorageUrl) {
+            blockedByUnuploadedPhoto = true;
+            break;
+          }
+        }
+        if (blockedByUnuploadedPhoto) {
+          continue;
+        }
+      }
+      consider(i);
+    }
     return earliest;
   } catch {
     return null;
@@ -125,6 +168,7 @@ export interface OutboxItem {
   lastError?: string;
   httpStatus?: number;
   lastAttemptAt?: number;
+  permanentError?: boolean;
   technicianId?: string;
   schemaVersion?: number;
 }
@@ -137,7 +181,7 @@ export interface QueuedPhotoItem {
   buildingId?: string;
   equipmentId?: string;
   folder: 'tasks' | 'inspections' | 'reports';
-  blob: Blob;
+  blob?: Blob; // Optional in IndexedDB to halve storage usage and avoid WebView DataCloneError
   bytes?: ArrayBuffer; // Structured-clone safe binary copy so photos survive iOS/Android WebView page reloads
   contentType: string;
   sizeBytes: number;
@@ -247,23 +291,30 @@ function dataUrlToBlob(dataUrl: string): Blob | null {
 }
 
 export function getBackoffDelayMs(attempts: number): number {
-  const delays = [5000, 15000, 60000, 300000, 900000];
+  const delays = [5000, 15000, 45000, 120000, 300000];
   const idx = Math.min(Math.max(0, (attempts || 1) - 1), delays.length - 1);
   return delays[idx];
 }
 
 export function isItemReadyForRetry(
-  item: { attempts?: number; status: string; lastAttemptAt?: number; integrityError?: boolean },
+  item: {
+    attempts?: number;
+    status: string;
+    lastAttemptAt?: number;
+    integrityError?: boolean;
+    permanentError?: boolean;
+  },
   force = false
 ): boolean {
   if (item.integrityError && !force) {
     // Permanently corrupted local bytes must not loop forever or block healthy uploads
     return false;
   }
-  if (force) return true;
-  if ((item.attempts || 0) >= 15 && item.status !== 'PENDING') {
+  if (item.permanentError && !force) {
+    // Permanent 4xx validation/authz rejection surfaced in UI; only retry on explicit reset
     return false;
   }
+  if (force) return true;
   if (item.status === 'PENDING' || item.status === 'UPLOADING') return true;
   if (item.status === 'FAILED') {
     if (!item.lastAttemptAt) return true;
@@ -289,10 +340,10 @@ export async function recordSyncDiagnosticLog(
 
     const countReq = store.count();
     countReq.onsuccess = () => {
-      if (countReq.result > 25) {
+      if (countReq.result > 65) {
         const openReq = store.openCursor();
         let deleted = 0;
-        const targetDelete = countReq.result - 20;
+        const targetDelete = countReq.result - 60;
         openReq.onsuccess = (e: any) => {
           const cursor = e.target.result;
           if (cursor && deleted < targetDelete) {
@@ -319,7 +370,7 @@ export async function getSyncDiagnosticLogs(): Promise<SyncDiagnosticLog[]> {
       req.onsuccess = () => {
         const logs: SyncDiagnosticLog[] = req.result || [];
         logs.sort((a, b) => b.timestamp - a.timestamp);
-        resolve(logs.slice(0, 20));
+        resolve(logs.slice(0, 50));
       };
       req.onerror = () => resolve([]);
     });
@@ -344,15 +395,15 @@ async function reconstructValidatedPhotoBytes(photo: QueuedPhotoItem): Promise<
 > {
   let bytes: Uint8Array | null = null;
 
-  if (photo.bytes instanceof ArrayBuffer && photo.bytes.byteLength > 0) {
+  if (isArrayBufferLike(photo.bytes) && photo.bytes.byteLength > 0) {
     bytes = new Uint8Array(photo.bytes);
   } else if (ArrayBuffer.isView(photo.bytes) && photo.bytes.byteLength > 0) {
     const copy = new Uint8Array(photo.bytes.byteLength);
     copy.set(new Uint8Array(photo.bytes.buffer, photo.bytes.byteOffset, photo.bytes.byteLength));
     bytes = copy;
-  } else if (photo.blob instanceof Blob && photo.blob.size > 0) {
+  } else if (photo.blob && typeof (photo.blob as Blob).arrayBuffer === 'function' && (photo.blob as Blob).size > 0) {
     try {
-      const ab = await photo.blob.arrayBuffer();
+      const ab = await (photo.blob as Blob).arrayBuffer();
       if (ab.byteLength > 0) {
         bytes = new Uint8Array(ab);
       }
@@ -395,11 +446,11 @@ export async function enqueuePhotoUpload(item: QueuedPhotoItem): Promise<void> {
   // Materialize ArrayBuffer BEFORE opening IndexedDB transaction so async reads never abort the transaction
   // and photos remain 100% intact across iOS Safari / Android WebView reloads.
   let rawBytes: Uint8Array | null = null;
-  if (item.bytes instanceof ArrayBuffer && item.bytes.byteLength > 0) {
+  if (isArrayBufferLike(item.bytes) && item.bytes.byteLength > 0) {
     rawBytes = new Uint8Array(item.bytes);
   } else if (ArrayBuffer.isView(item.bytes) && item.bytes.byteLength > 0) {
     rawBytes = new Uint8Array(item.bytes.buffer, item.bytes.byteOffset, item.bytes.byteLength).slice();
-  } else if (item.blob instanceof Blob && item.blob.size > 0) {
+  } else if (item.blob && typeof item.blob.arrayBuffer === 'function' && item.blob.size > 0) {
     rawBytes = new Uint8Array(await item.blob.arrayBuffer());
   }
 
@@ -416,11 +467,11 @@ export async function enqueuePhotoUpload(item: QueuedPhotoItem): Promise<void> {
   const verifiedMime = check.detectedMime;
   const sha256 = item.sha256 || (await computeSha256HexBrowser(rawBytes));
   const ownedArrayBuffer = rawBytes.slice().buffer;
-  const cleanBlob = new Blob([ownedArrayBuffer], { type: verifiedMime });
 
+  // Store ONLY ArrayBuffer in IndexedDB (omit duplicate Blob to halve quota usage & prevent WebView DataCloneError)
+  const { blob: _omitBlob, ...restItem } = item;
   const recordToStore: QueuedPhotoItem = {
-    ...item,
-    blob: cleanBlob,
+    ...restItem,
     bytes: ownedArrayBuffer,
     contentType: verifiedMime,
     sizeBytes: ownedArrayBuffer.byteLength,
@@ -651,7 +702,8 @@ export async function markOutboxItemSynced(clientSyncId: string): Promise<void> 
 export async function markOutboxItemFailed(
   clientSyncId: string,
   errorMsg: string,
-  httpStatus?: number
+  httpStatus?: number,
+  options?: { permanentError?: boolean }
 ): Promise<void> {
   const db = await openDB();
   return new Promise((resolve, reject) => {
@@ -665,6 +717,9 @@ export async function markOutboxItemFailed(
         item.attempts = (item.attempts || 0) + 1;
         item.lastError = errorMsg;
         if (httpStatus !== undefined) item.httpStatus = httpStatus;
+        if (options?.permanentError !== undefined) {
+          item.permanentError = options.permanentError;
+        }
         item.lastAttemptAt = Date.now();
         store.put(item);
       }
@@ -703,6 +758,7 @@ export async function resetOutboxItemForRetry(clientSyncId: string): Promise<voi
       const item: OutboxItem = req.result;
       if (item) {
         item.status = 'PENDING';
+        item.permanentError = false;
         item.lastAttemptAt = 0;
         store.put(item);
       }
@@ -1050,8 +1106,15 @@ async function uploadSinglePhotoItem(
     sizeBytes: totalBytes,
   }).catch(() => {});
 
+  const photoRequestId = generateSyncRequestId('ph');
+  const attemptNo = (photo.attempts || 0) + 1;
+
   const doPost = (hdr: string | null) => {
-    const reqHeaders: Record<string, string> = {};
+    const reqHeaders: Record<string, string> = {
+      'X-Request-Id': photoRequestId,
+      'X-Client-Photo-Id': photo.clientPhotoId,
+      'X-Sync-Attempt': String(attemptNo),
+    };
     if (hdr) reqHeaders['Authorization'] = hdr;
     if (validated.sha256) reqHeaders['X-Content-SHA256'] = validated.sha256;
 
@@ -1143,7 +1206,7 @@ async function uploadSinglePhotoItem(
       actionType: 'PHOTO_UPLOAD',
       status: 'FAILED',
       httpStatus: uploadRes.status,
-      message: errMsg,
+      message: `[req=${photoRequestId}] ${errMsg}`,
     });
     emitPhotoProgress(
       {
@@ -1191,7 +1254,7 @@ async function uploadSinglePhotoItem(
       actionType: 'PHOTO_UPLOAD',
       status: 'FAILED',
       httpStatus: uploadRes.status,
-      message: errMsg,
+      message: `[req=${photoRequestId}] ${errMsg}`,
     });
     emitPhotoProgress(
       {
@@ -1224,7 +1287,7 @@ async function uploadSinglePhotoItem(
     actionType: 'PHOTO_UPLOAD',
     status: 'SYNCED',
     httpStatus: 200,
-    message: `Photo uploaded (${Math.round(totalBytes / 1024)} KB, ${validated.contentType})`,
+    message: `[req=${photoRequestId}] Photo uploaded (${Math.round(totalBytes / 1024)} KB, ${validated.contentType})`,
   });
   emitPhotoProgress(
     {
@@ -1304,8 +1367,8 @@ export async function drainOutbox(options?: DrainOptions): Promise<DrainResult> 
     };
   }
 
-  // If a targeted retry or normal drain arrives while one is active, wait for it and ALWAYS run a follow-up pass if needed
-  if (activeDrainPromise) {
+  // Strict single-flight mutex loop: if multiple callers arrive concurrently, serialize every pass cleanly
+  while (activeDrainPromise) {
     queuedFollowUpNeeded = true;
     if (options?.force) queuedFollowUpForce = true;
     await activeDrainPromise.catch(() => {});
@@ -1580,11 +1643,18 @@ async function performDrain(options?: DrainOptions): Promise<DrainResult> {
     if (pendingPhotoIds.length > 0) {
       const photoRecords: any[] = [];
       let blockingError: string | null = null;
+      let permanentPhotoBlock = false;
 
       for (const pid of pendingPhotoIds) {
         const qp = await getQueuedPhoto(pid);
         if (!qp) {
           blockingError = 'Queued photo missing from local storage — please retake photo.';
+          permanentPhotoBlock = true;
+          break;
+        }
+        if (qp.integrityError) {
+          blockingError = qp.lastError || 'Saved photo is unreadable — please retake photo.';
+          permanentPhotoBlock = true;
           break;
         }
         if (qp.status !== 'UPLOADED' || !qp.uploadedStorageUrl || !qp.uploadedStorageUrl.startsWith('https://')) {
@@ -1608,6 +1678,17 @@ async function performDrain(options?: DrainOptions): Promise<DrainResult> {
 
       if (blockingError) {
         // NEVER sync record while its photo is unconfirmed!
+        // If photo is missing or permanently corrupted, surface the failure explicitly on the outbox record.
+        if (permanentPhotoBlock) {
+          await markOutboxItemFailed(clientSyncId, blockingError, 400, { permanentError: true });
+          await recordSyncDiagnosticLog({
+            clientSyncId,
+            actionType: item.actionType,
+            status: 'FAILED',
+            httpStatus: 400,
+            message: `Blocked by photo attachment: ${blockingError}`,
+          });
+        }
         failedCount++;
         if (!errors.includes(blockingError)) errors.push(blockingError);
         continue;
@@ -1635,6 +1716,8 @@ async function performDrain(options?: DrainOptions): Promise<DrainResult> {
         }
       : { items: [{ ...item, payload: hydratedPayload }] };
 
+    const syncRequestId = generateSyncRequestId('sync');
+    const syncAttemptNo = (item.attempts || 0) + 1;
     let res: Response;
     let resStatus = 0;
 
@@ -1645,6 +1728,9 @@ async function performDrain(options?: DrainOptions): Promise<DrainResult> {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
+            'X-Request-Id': syncRequestId,
+            'X-Client-Sync-Id': clientSyncId,
+            'X-Sync-Attempt': String(syncAttemptNo),
             ...(authHeader ? { Authorization: authHeader } : {}),
           },
           credentials: 'include',
@@ -1665,7 +1751,7 @@ async function performDrain(options?: DrainOptions): Promise<DrainResult> {
         actionType: item.actionType,
         status: 'FAILED',
         httpStatus: syncNetErr?.name === 'AbortError' ? 408 : 0,
-        message: errMsg,
+        message: `[req=${syncRequestId}] ${errMsg}`,
       });
       failedCount++;
       errors.push(errMsg);
@@ -1801,18 +1887,22 @@ async function performDrain(options?: DrainOptions): Promise<DrainResult> {
             actionType: item.actionType,
             status: 'SYNCED',
             httpStatus: 200,
-            message: perItemResult.message || 'Synced successfully',
+            message: `[req=${syncRequestId}] ${perItemResult.message || 'Synced successfully'}`,
           });
           syncedCount++;
         } else {
           const errMsg = perItemResult?.error || 'Server rejected item';
-          await markOutboxItemFailed(clientSyncId, errMsg, 200);
+          const itemHttpStatus = typeof perItemResult?.httpStatus === 'number' ? perItemResult.httpStatus : 200;
+          const isPermanent = perItemResult?.retryable === false;
+          await markOutboxItemFailed(clientSyncId, errMsg, itemHttpStatus, {
+            permanentError: isPermanent,
+          });
           await recordSyncDiagnosticLog({
             clientSyncId,
             actionType: item.actionType,
             status: 'FAILED',
-            httpStatus: 200,
-            message: errMsg,
+            httpStatus: itemHttpStatus,
+            message: `[req=${syncRequestId}] ${errMsg}`,
           });
           failedCount++;
           errors.push(errMsg);
@@ -2002,7 +2092,37 @@ export async function repairOversizedOutboxItems(): Promise<number> {
 }
 
 /**
- * Recovery routine for already-captured, un-uploaded photos stored locally in IndexedDB.
+ * Reset all transient FAILED photos and outbox records (skipping permanently corrupted/rejected items)
+ * so network restoration immediately retries EVERY queued offline record and attachment.
+ */
+export async function resetTransientFailuresOnReconnect(): Promise<number> {
+  if (typeof window === 'undefined') return 0;
+  try {
+    const [pendingPhotos, pendingOutboxItems] = await Promise.all([
+      getPendingQueuedPhotos(),
+      getPendingOutboxItems(),
+    ]);
+    let resetCount = 0;
+    for (const p of pendingPhotos) {
+      if (p.status === 'FAILED' && !p.integrityError) {
+        await resetQueuedPhotoForRetry(p.clientPhotoId);
+        resetCount++;
+      }
+    }
+    for (const item of pendingOutboxItems) {
+      if (item.status === 'FAILED' && !item.permanentError) {
+        await resetOutboxItemForRetry(item.clientSyncId);
+        resetCount++;
+      }
+    }
+    return resetCount;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Recovery routine for already-captured, un-uploaded photos & records stored locally in IndexedDB.
  * Runs automatically on app open & network reconnect.
  * Returns exact counts: { found, uploaded, failed }.
  */
@@ -2029,17 +2149,8 @@ export async function recoverUnsentPhotos(): Promise<{
       return { found, uploaded: 0, failed: 0 };
     }
 
-    // Reset previously failed transient photos (skip permanently corrupted blobs so they don't loop)
-    for (const p of pendingPhotos) {
-      if (p.status === 'FAILED' && !p.integrityError) {
-        await resetQueuedPhotoForRetry(p.clientPhotoId);
-      }
-    }
-    for (const item of pendingOutboxItems) {
-      if (item.status === 'FAILED' && Array.isArray(item.payload?.pendingPhotoIds) && item.payload.pendingPhotoIds.length > 0) {
-        await resetOutboxItemForRetry(item.clientSyncId);
-      }
-    }
+    // Reset ALL previously failed transient photos AND outbox records (skipping permanent errors)
+    await resetTransientFailuresOnReconnect();
 
     const res = await drainOutbox({ force: true });
     console.info(

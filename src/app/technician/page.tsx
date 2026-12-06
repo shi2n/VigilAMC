@@ -102,7 +102,6 @@ import {
   getOutboxCount,
   setLocalCache,
   getLocalCache,
-  drainOutbox,
   recoverUnsentPhotos,
   repairOversizedOutboxItems,
   retryQueuedPhotoUpload,
@@ -116,6 +115,7 @@ import {
   SyncDiagnosticLog,
 } from '@/lib/offline/techOutbox';
 import {
+  clearSyncAuthRequired,
   onBackgroundSyncComplete,
   refreshSyncSnapshot,
   requestBackgroundSync,
@@ -168,6 +168,154 @@ interface StoredPhotoMetadata {
   longitude?: number;
   gpsAccuracy?: number;
   gpsSource: 'LIVE' | 'BASEMENT_CACHED';
+}
+
+/**
+ * Overlay unsynced local outbox mutations onto server/cached task and history arrays.
+ * Prevents an online refresh from overwriting completed or in-progress offline work
+ * before background sync finishes propagating those records to the backend.
+ */
+function applyPendingOutboxOverlay(
+  baseTasks: any[],
+  baseHistory: any[],
+  pendingItems: OutboxItem[],
+  existingHistory: any[] = []
+): { tasks: any[]; history: any[] } {
+  if (!Array.isArray(pendingItems) || pendingItems.length === 0) {
+    return {
+      tasks: Array.isArray(baseTasks) ? baseTasks : [],
+      history: Array.isArray(baseHistory) ? baseHistory : [],
+    };
+  }
+
+  const orderedPending = [...pendingItems].sort((a, b) => a.createdAt - b.createdAt);
+  const taskStatusOverlay = new Map<string, Record<string, any>>();
+  const completedEquipmentOverlay = new Map<string, { completedAt: string }>();
+
+  for (const item of orderedPending) {
+    const p = item.payload || {};
+    if (item.actionType === 'UPDATE_STATUS' && p.workOrderId && p.status) {
+      taskStatusOverlay.set(String(p.workOrderId), {
+        ...(taskStatusOverlay.get(String(p.workOrderId)) || {}),
+        status: p.status,
+        localSyncStatus: item.status,
+      });
+    } else if (item.actionType === 'COMPLETE_WORK_ORDER' && p.workOrderId) {
+      taskStatusOverlay.set(String(p.workOrderId), {
+        ...(taskStatusOverlay.get(String(p.workOrderId)) || {}),
+        status: 'COMPLETED',
+        actionTaken: p.actionTaken ?? null,
+        notes: p.notes ?? null,
+        completedAt: p.completedAt || new Date(item.createdAt).toISOString(),
+        localSyncStatus: item.status,
+      });
+    } else if (item.actionType === 'COMPLETE_INSPECTION' && p.equipmentId) {
+      completedEquipmentOverlay.set(String(p.equipmentId), {
+        completedAt: p.inspectedAt || new Date(item.createdAt).toISOString(),
+      });
+    }
+  }
+
+  const safeTasks = Array.isArray(baseTasks) ? baseTasks : [];
+  const taskById = new Map<string, any>();
+  for (const task of safeTasks) {
+    if (task?.id) taskById.set(String(task.id), task);
+  }
+
+  const mergedTasks = safeTasks.map((task: any) => {
+    const byId = task?.id ? taskStatusOverlay.get(String(task.id)) : undefined;
+    const byEq = task?.equipmentId ? completedEquipmentOverlay.get(String(task.equipmentId)) : undefined;
+    if (!byId && !byEq) return task;
+    return {
+      ...task,
+      ...(byEq ? { status: 'COMPLETED', completedAt: byEq.completedAt } : {}),
+      ...(byId || {}),
+    };
+  });
+
+  const safeBaseHistory = Array.isArray(baseHistory) ? baseHistory : [];
+  const existingById = new Map<string, any>();
+  for (const h of Array.isArray(existingHistory) ? existingHistory : []) {
+    if (h?.id) existingById.set(String(h.id), h);
+    if (h?.workOrderId) existingById.set(`WO:${String(h.workOrderId)}`, h);
+  }
+
+  const syncedIds = new Set<string>();
+  for (const h of safeBaseHistory) {
+    if (h?.id && h.syncStatus !== 'PENDING' && h.syncStatus !== 'FAILED') {
+      syncedIds.add(String(h.id));
+    }
+  }
+
+  const localPendingEntries: any[] = [];
+  for (const item of [...orderedPending].reverse()) {
+    const p = item.payload || {};
+    const itemSyncStatus = item.status === 'FAILED' ? 'FAILED' : 'PENDING';
+
+    if (item.actionType === 'COMPLETE_WORK_ORDER' && p.workOrderId) {
+      const woId = String(p.workOrderId);
+      if (syncedIds.has(woId)) continue;
+      const existing = existingById.get(item.clientSyncId) || existingById.get(`WO:${woId}`);
+      const matchedTask = taskById.get(woId);
+      localPendingEntries.push({
+        ...(existing || {}),
+        id: item.clientSyncId,
+        workOrderId: woId,
+        source: 'WORK_ORDER',
+        date: p.completedAt || existing?.date || new Date(item.createdAt).toISOString(),
+        building: existing?.building || {
+          id: matchedTask?.building?.id || matchedTask?.buildingId || '',
+          name: matchedTask?.building?.name || matchedTask?.buildingName || 'Assigned Site',
+          address: matchedTask?.building?.address || '',
+        },
+        assetTag: existing?.assetTag || matchedTask?.equipment?.qrCode || matchedTask?.equipmentId || 'Work Order',
+        equipmentType: existing?.equipmentType || matchedTask?.title || 'Work Order',
+        floorZone: existing?.floorZone || matchedTask?.equipment?.floor || matchedTask?.equipment?.location || 'General',
+        result: 'COMPLETED',
+        actionTaken: p.actionTaken ?? existing?.actionTaken ?? null,
+        remarks: p.notes ?? existing?.remarks ?? '',
+        photos: Array.isArray(existing?.photos) ? existing.photos : [],
+        syncStatus: itemSyncStatus,
+        syncError: item.lastError || null,
+      });
+    } else if (item.actionType === 'COMPLETE_INSPECTION' && !syncedIds.has(item.clientSyncId)) {
+      const existing = existingById.get(item.clientSyncId);
+      if (existing) {
+        localPendingEntries.push({
+          ...existing,
+          syncStatus: itemSyncStatus,
+          syncError: item.lastError || null,
+        });
+      } else if (p.buildingId) {
+        localPendingEntries.push({
+          id: item.clientSyncId,
+          source: 'INSPECTION',
+          date: p.inspectedAt || new Date(item.createdAt).toISOString(),
+          building: {
+            id: p.buildingId,
+            name: p.buildingName || 'Assigned Site',
+            address: '',
+          },
+          assetTag: p.equipmentId || 'General Inspection',
+          equipmentType: 'Fire Safety Equipment',
+          floorZone: 'Main Zone',
+          result: p.status || 'PASSED',
+          remarks: p.remarks || '',
+          photos: [],
+          syncStatus: itemSyncStatus,
+          syncError: item.lastError || null,
+        });
+      }
+    }
+  }
+
+  const localEntryIds = new Set(localPendingEntries.map((e) => String(e.id)));
+  const mergedHistory = [
+    ...localPendingEntries,
+    ...safeBaseHistory.filter((h: any) => !localEntryIds.has(String(h?.id))),
+  ];
+
+  return { tasks: mergedTasks, history: mergedHistory };
 }
 
 const COMMON_DEFECT_CHIPS = [
@@ -599,8 +747,8 @@ export default function TechnicianPWA() {
         });
         sessionStorage.setItem(cacheKey, String(now));
         await refreshOutboxCounts();
-        // Silent background trigger
-        drainOutbox().catch(() => {});
+        // Route through AutoSyncEngine so visit stamps never race active drains
+        requestBackgroundSync({ force: false, debounceMs: 250 });
       } catch (err) {
         console.warn('Failed to record visit stamp:', err);
       }
@@ -795,11 +943,20 @@ export default function TechnicianPWA() {
         cachedDashboard.data.profile?.role === 'SUPER_ADMIN'
       );
     }
-    if (cachedTasks?.data) {
-      setTaskList(cachedTasks.data);
-    }
-    if (cachedHistory?.data) {
-      setHistoryList(cachedHistory.data);
+    const pendingBeforeFetch = await getPendingOutboxItems().catch(() => []);
+    if (cachedTasks?.data || cachedHistory?.data) {
+      const hydrated = applyPendingOutboxOverlay(
+        cachedTasks?.data || [],
+        cachedHistory?.data || [],
+        pendingBeforeFetch,
+        cachedHistory?.data || []
+      );
+      if (cachedTasks?.data) {
+        setTaskList(hydrated.tasks);
+      }
+      if (cachedHistory?.data) {
+        setHistoryList(hydrated.history);
+      }
     }
     if (Array.isArray(cachedNotifs?.data)) {
       setNotifications(cachedNotifs.data);
@@ -881,10 +1038,20 @@ export default function TechnicianPWA() {
         }
       }
 
+      const pendingAfterFetch = await getPendingOutboxItems().catch(() => []);
+
+      let incomingTasksOverlaySource: any[] | null = null;
       if (tasksRes && tasksRes.ok) {
         setTasksFetchError(null);
         const tasksJson = await tasksRes.json();
-        const incomingTasks: any[] = tasksJson.tasks || [];
+        const rawIncomingTasks: any[] = tasksJson.tasks || [];
+        const { tasks: incomingTasks } = applyPendingOutboxOverlay(
+          rawIncomingTasks,
+          [],
+          pendingAfterFetch,
+          cachedHistory?.data || []
+        );
+        incomingTasksOverlaySource = incomingTasks;
 
         // Check for newly assigned tasks (both live refresh and cache diff)
         const prevIds =
@@ -940,8 +1107,14 @@ export default function TechnicianPWA() {
 
       if (historyRes && historyRes.ok) {
         const historyJson = await historyRes.json();
-        setHistoryList(historyJson.history || []);
-        await setLocalCache('technician_history', historyJson.history || []);
+        const { history: mergedHistory } = applyPendingOutboxOverlay(
+          incomingTasksOverlaySource || cachedTasks?.data || [],
+          historyJson.history || [],
+          pendingAfterFetch,
+          cachedHistory?.data || []
+        );
+        setHistoryList(mergedHistory);
+        await setLocalCache('technician_history', mergedHistory);
       }
 
       if (notifsRes && notifsRes.ok) {
@@ -1040,7 +1213,7 @@ export default function TechnicianPWA() {
   // 4. AUTOMATIC OFFLINE-FIRST BACKGROUND SYNC ENGINE (Zero Manual Sync Button)
   // ----------------------------------------------------------------------------------
   const handleTriggerSync = useCallback(
-    async (opts?: { force?: boolean; targetSyncId?: string; targetPhotoId?: string }) => {
+    async (opts?: { force?: boolean; recoverFirst?: boolean; targetSyncId?: string; targetPhotoId?: string }) => {
       if (!navigator.onLine) {
         await refreshSyncSnapshot();
         return;
@@ -1048,6 +1221,7 @@ export default function TechnicianPWA() {
 
       const result = await runBackgroundSync({
         force: opts?.force ?? false,
+        recoverFirst: opts?.recoverFirst ?? false,
         targetSyncId: opts?.targetSyncId,
         targetPhotoId: opts?.targetPhotoId,
       });
@@ -1164,7 +1338,19 @@ export default function TechnicianPWA() {
 
     const onOnline = () => {
       triggerToast(t.networkRestoredToast);
-      void loadDashboardData();
+      // Avoid racing dashboard GETs ahead of pending outbox uploads; when items exist,
+      // AutoSyncEngine drains them first and onBackgroundSyncComplete refreshes the dashboard.
+      getOutboxCount()
+        .then((counts) => {
+          const totalQueued =
+            counts.pending + counts.failed + counts.pendingPhotos + counts.failedPhotos;
+          if (totalQueued === 0) {
+            void loadDashboardData();
+          }
+        })
+        .catch(() => {
+          void loadDashboardData();
+        });
     };
     const onOffline = () => {
       triggerToast(t.offlineBannerMsg);
@@ -1248,7 +1434,7 @@ export default function TechnicianPWA() {
           const counts = await getOutboxCount();
           if (counts.pending > 0) {
             setWrongOriginPreserving(true);
-            await drainOutbox({ force: true });
+            await runBackgroundSync({ force: true, recoverFirst: true });
           }
         } catch (err) {
           console.warn('[WrongOrigin] Outbox preservation warning:', err);
@@ -1334,10 +1520,11 @@ export default function TechnicianPWA() {
           await setLocalCache('technician_profile', techData.profile).catch(() => {});
         }
         setSessionExpiredAlert(false);
+        clearSyncAuthRequired();
         triggerToast('✅ Signed in successfully!');
         syncNativePushToken().catch(() => null);
         await loadDashboardData();
-        handleTriggerSync({ force: true });
+        handleTriggerSync({ force: true, recoverFirst: true });
         return;
       } else if (techRes.status === 403) {
         throw new Error(techData.error || 'This staff account has been deactivated.');
@@ -1369,10 +1556,11 @@ export default function TechnicianPWA() {
 
       if (authData.session) {
         setSessionExpiredAlert(false);
+        clearSyncAuthRequired();
         triggerToast('✅ Signed in successfully!');
         syncNativePushToken().catch(() => null);
         await loadDashboardData();
-        handleTriggerSync({ force: true });
+        handleTriggerSync({ force: true, recoverFirst: true });
       }
     } catch (err: any) {
       setLoginError(err.message || 'Login failed. Please check your credentials.');
@@ -2040,7 +2228,7 @@ export default function TechnicianPWA() {
         await refreshSyncSnapshot();
         await refreshOutboxCounts();
 
-        // Offline-first: immediately persist local task completion & close modal; background sync drains automatically
+        // Offline-first: immediately persist local task completion & pending history entry; background sync drains automatically
         const nextTasks = prevTasks.map((item: any) =>
           item.id === activeTaskDetail.id
             ? {
@@ -2049,11 +2237,58 @@ export default function TechnicianPWA() {
                 actionTaken: payload.actionTaken,
                 notes: payload.notes.trim() || item.notes || null,
                 completedAt: completedAtIso,
+                localSyncStatus: 'PENDING',
               }
             : item
         );
         setTaskList(nextTasks);
         await setLocalCache('technician_tasks_v2', nextTasks).catch(() => {});
+
+        const localTaskHistoryEntry = {
+          id: clientSyncId,
+          workOrderId: activeTaskDetail.id,
+          source: 'WORK_ORDER',
+          date: completedAtIso,
+          building: {
+            id: activeTaskDetail.building?.id || activeTaskDetail.buildingId || '',
+            name: activeTaskDetail.building?.name || activeTaskDetail.buildingName || 'Assigned Site',
+            address: activeTaskDetail.building?.address || '',
+          },
+          assetTag: activeTaskDetail.equipment?.qrCode || activeTaskDetail.equipmentId || 'Work Order',
+          equipmentType: activeTaskDetail.title || 'Work Order',
+          floorZone:
+            activeTaskDetail.equipment?.floor ||
+            activeTaskDetail.equipment?.location ||
+            'General',
+          result: 'COMPLETED',
+          actionTaken: payload.actionTaken,
+          remarks: payload.notes.trim(),
+          photos: payload.stampedPhoto
+            ? [
+                {
+                  id: `local-photo-${payload.stampedPhoto.clientPhotoId}`,
+                  photoUrl: payload.stampedPhoto.previewUrl,
+                  caption: payload.notes.trim() || activeTaskDetail.title || 'Task Photo',
+                  capturedAt: completedAtIso,
+                  dayOfWeek: payload.stampedPhoto.dayOfWeek,
+                  latitude: payload.stampedPhoto.latitude,
+                  longitude: payload.stampedPhoto.longitude,
+                  gpsAccuracy: payload.stampedPhoto.gpsAccuracy,
+                  gpsSource: payload.stampedPhoto.gpsSource,
+                },
+              ]
+            : [],
+          syncStatus: 'PENDING',
+        };
+        const nextHistory = [
+          localTaskHistoryEntry,
+          ...historyList.filter(
+            (h: any) => h.id !== clientSyncId && h.workOrderId !== activeTaskDetail.id
+          ),
+        ];
+        setHistoryList(nextHistory);
+        await setLocalCache('technician_history', nextHistory).catch(() => {});
+
         activeTaskPendingSyncIdRef.current = null;
         setTaskPhotoUploadError(null);
         setShowTaskSubmitModal(false);
@@ -2079,6 +2314,7 @@ export default function TechnicianPWA() {
       activeTaskDetail,
       submittingTaskCompletion,
       taskList,
+      historyList,
       gpsLocation,
       gpsStatus,
       userProfile?.id,

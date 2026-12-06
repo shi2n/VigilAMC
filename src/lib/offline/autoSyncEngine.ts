@@ -5,11 +5,12 @@
  *
  * Coordinates all local IndexedDB outbox & photo queue synchronization automatically:
  * - Reacts immediately when new records/photos are enqueued (`vigil:outbox-changed`)
+ * - Never drops triggers while a drain is in flight (queues a follow-up pass cleanly)
  * - Automatically drains on network reconnect (`online`), app foreground (`visibilitychange`),
  *   window focus (`focus`), and Service Worker Background Sync messages (`TRIGGER_OUTBOX_SYNC`)
+ * - Resets all transient failed items (photos + records) on reconnect so nothing stalls silently
  * - Schedules exact exponential-backoff retries when transient failures occur
  * - Broadcasts live reactive state snapshots to any mounted UI (Technician Shell, Messages, Header)
- * - Zero manual "Sync Now" button required.
  */
 
 import {
@@ -21,8 +22,9 @@ import {
   getPendingOutboxItems,
   OutboxItem,
   QueuedPhotoItem,
-  recoverUnsentPhotos,
   registerServiceWorkerBackgroundSync,
+  repairOversizedOutboxItems,
+  resetTransientFailuresOnReconnect,
 } from '@/lib/offline/techOutbox';
 
 export interface AutoSyncSnapshot {
@@ -52,6 +54,8 @@ let started = false;
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 let backoffTimer: ReturnType<typeof setTimeout> | null = null;
 let runningSync = false;
+let pendingFollowUp = false;
+let pendingFollowUpForce = false;
 
 let snapshot: AutoSyncSnapshot = {
   isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
@@ -87,6 +91,10 @@ function updateSnapshot(patch: Partial<AutoSyncSnapshot>) {
 
 export function getSyncEngineSnapshot(): AutoSyncSnapshot {
   return snapshot;
+}
+
+export function clearSyncAuthRequired(): void {
+  updateSnapshot({ authRequired: false });
 }
 
 export function subscribeSyncEngine(listener: SyncListener): () => void {
@@ -155,6 +163,9 @@ async function scheduleNextBackoffIfNeeded() {
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     return;
   }
+  if (snapshot.authRequired) {
+    return;
+  }
   const delayMs = await getNextRetryDelayMs();
   if (delayMs === null) return;
 
@@ -184,58 +195,90 @@ export async function runBackgroundSync(opts?: {
     return null;
   }
 
+  // Never drop a sync trigger while one is already active — record a follow-up pass cleanly!
   if (runningSync && !opts?.targetSyncId && !opts?.targetPhotoId) {
+    pendingFollowUp = true;
+    if (opts?.force) pendingFollowUpForce = true;
     return null;
   }
 
   runningSync = true;
   updateSnapshot({ isOnline: true, isSyncing: true });
 
+  let lastDrainResult: DrainResult | null = null;
+  let currentForce = Boolean(opts?.force);
+  let currentRecover = Boolean(opts?.recoverFirst);
+  let currentTargetSyncId = opts?.targetSyncId;
+  let currentTargetPhotoId = opts?.targetPhotoId;
+
   try {
-    if (opts?.recoverFirst) {
-      await recoverUnsentPhotos().catch(() => null);
-    }
-
-    const result = await drainOutbox({
-      force: opts?.force ?? false,
-      targetSyncId: opts?.targetSyncId,
-      targetPhotoId: opts?.targetPhotoId,
-    });
-
-    const syncedSomething = result.syncedCount > 0 || result.uploadedPhotosCount > 0;
-    updateSnapshot({
-      isSyncing: false,
-      authRequired: Boolean(result.authRequired),
-      lastSyncedAt: syncedSomething || result.success ? Date.now() : snapshot.lastSyncedAt,
-      lastError: result.errors?.[0] || null,
-      lastResult: result,
-    });
-
-    await refreshSyncSnapshot();
-
-    if (!result.authRequired) {
-      await scheduleNextBackoffIfNeeded();
-    }
-
-    if (syncedSomething || result.authRequired || result.failedCount > 0 || result.failedPhotosCount > 0) {
-      for (const hook of completeHooks) {
-        try {
-          hook(result);
-        } catch {}
+    // Loop cleanly if new items arrived while this drain pass was executing (max 5 chained passes)
+    for (let pass = 0; pass < 5; pass++) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        updateSnapshot({ isOnline: false });
+        break;
       }
+
+      if (currentRecover) {
+        await repairOversizedOutboxItems().catch(() => 0);
+        await resetTransientFailuresOnReconnect().catch(() => 0);
+      }
+
+      const result = await drainOutbox({
+        force: currentForce,
+        targetSyncId: currentTargetSyncId,
+        targetPhotoId: currentTargetPhotoId,
+      });
+      lastDrainResult = result;
+
+      const syncedSomething = result.syncedCount > 0 || result.uploadedPhotosCount > 0;
+      updateSnapshot({
+        authRequired: Boolean(result.authRequired),
+        lastSyncedAt: syncedSomething || result.success ? Date.now() : snapshot.lastSyncedAt,
+        lastError: result.errors?.[0] || null,
+        lastResult: result,
+      });
+
+      if (syncedSomething || result.authRequired || result.failedCount > 0 || result.failedPhotosCount > 0) {
+        for (const hook of completeHooks) {
+          try {
+            hook(result);
+          } catch {}
+        }
+      }
+
+      if (result.authRequired) {
+        pendingFollowUp = false;
+        pendingFollowUpForce = false;
+        break;
+      }
+
+      if (pendingFollowUp) {
+        currentForce = pendingFollowUpForce;
+        currentRecover = false;
+        currentTargetSyncId = undefined;
+        currentTargetPhotoId = undefined;
+        pendingFollowUp = false;
+        pendingFollowUpForce = false;
+        continue;
+      }
+
+      break;
     }
 
-    return result;
+    return lastDrainResult;
   } catch (err: any) {
     updateSnapshot({
-      isSyncing: false,
       lastError: err?.message || 'Background sync error',
     });
-    await refreshSyncSnapshot();
-    await scheduleNextBackoffIfNeeded();
-    return null;
+    return lastDrainResult;
   } finally {
     runningSync = false;
+    updateSnapshot({ isSyncing: false });
+    await refreshSyncSnapshot();
+    if (!snapshot.authRequired) {
+      await scheduleNextBackoffIfNeeded();
+    }
   }
 }
 
@@ -244,6 +287,7 @@ export function requestBackgroundSync(opts?: {
   debounceMs?: number;
   targetSyncId?: string;
   targetPhotoId?: string;
+  recoverFirst?: boolean;
 }): void {
   if (typeof window === 'undefined') return;
   const delay = opts?.debounceMs ?? 150;
@@ -252,13 +296,17 @@ export function requestBackgroundSync(opts?: {
       force: opts?.force ?? false,
       targetSyncId: opts?.targetSyncId,
       targetPhotoId: opts?.targetPhotoId,
+      recoverFirst: opts?.recoverFirst,
     });
     return;
   }
   if (debounceTimer) clearTimeout(debounceTimer);
   debounceTimer = setTimeout(() => {
     debounceTimer = null;
-    void runBackgroundSync({ force: opts?.force ?? false });
+    void runBackgroundSync({
+      force: opts?.force ?? false,
+      recoverFirst: opts?.recoverFirst,
+    });
   }, delay);
 }
 
@@ -269,7 +317,7 @@ export function startAutoSyncEngine(): void {
   updateSnapshot({ isOnline: navigator.onLine });
   void refreshSyncSnapshot().then(() => {
     if (navigator.onLine) {
-      requestBackgroundSync({ force: false, debounceMs: 300 });
+      requestBackgroundSync({ force: false, debounceMs: 300, recoverFirst: true });
     }
   });
 
@@ -314,7 +362,7 @@ export function startAutoSyncEngine(): void {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', (event: MessageEvent) => {
       if (event.data?.type === 'TRIGGER_OUTBOX_SYNC' && navigator.onLine) {
-        void runBackgroundSync({ force: true });
+        void runBackgroundSync({ force: true, recoverFirst: true });
       }
     });
   }

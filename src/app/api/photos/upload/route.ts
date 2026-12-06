@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { getAuthenticatedActor } from '@/lib/techSession';
 import {
@@ -22,32 +23,86 @@ const MAX_REQUEST_ENVELOPE_BYTES = Math.floor(4.4 * 1024 * 1024);
  * Returns confirmed canonical `storageUrl` (https://...) + short-lived `signedUrl` + `sha256`.
  */
 export async function POST(request: Request) {
+  const startedAt = Date.now();
+  const requestId = (
+    request.headers.get('x-request-id') || `pho-${crypto.randomUUID().slice(0, 12)}`
+  )
+    .trim()
+    .slice(0, 64);
+  const attemptHeader = request.headers.get('x-sync-attempt') || null;
+  const responseHeaders = {
+    ...EVIDENCE_NO_STORE_HEADERS,
+    'X-Request-Id': requestId,
+  };
+  let telemetryClientPhotoId = (request.headers.get('x-client-photo-id') || '').trim();
+  let telemetrySizeBytes = Number(request.headers.get('content-length') || 0);
+
   try {
     const auth = await getAuthenticatedActor(request);
     const organizationId = auth?.profile?.organizationId || auth?.organization?.id;
 
     if (!auth || !auth.user || !organizationId) {
+      console.warn(
+        '[PHOTO_TX_REJECT]',
+        JSON.stringify({
+          requestId,
+          clientPhotoId: telemetryClientPhotoId || null,
+          status: 401,
+          code: 'UNAUTHORIZED',
+          attempt: attemptHeader,
+          durationMs: Date.now() - startedAt,
+        })
+      );
       return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401, headers: EVIDENCE_NO_STORE_HEADERS }
+        { error: 'Unauthorized', requestId },
+        { status: 401, headers: responseHeaders }
       );
     }
 
     const contentLength = Number(request.headers.get('content-length') || 0);
     if (contentLength > MAX_REQUEST_ENVELOPE_BYTES) {
+      console.warn(
+        '[PHOTO_TX_REJECT]',
+        JSON.stringify({
+          requestId,
+          userId: auth.user.id,
+          organizationId,
+          clientPhotoId: telemetryClientPhotoId || null,
+          status: 413,
+          code: 'PAYLOAD_TOO_LARGE',
+          receivedBytes: contentLength,
+          maxBytes: MAX_EVIDENCE_PHOTO_BYTES,
+          attempt: attemptHeader,
+          durationMs: Date.now() - startedAt,
+        })
+      );
       return NextResponse.json(
         {
           error: `Upload payload exceeds ${(MAX_EVIDENCE_PHOTO_BYTES / (1024 * 1024)).toFixed(1)} MB limit.`,
           code: 'PAYLOAD_TOO_LARGE',
+          requestId,
           maxBytes: MAX_EVIDENCE_PHOTO_BYTES,
           receivedBytes: contentLength,
         },
-        { status: 413, headers: EVIDENCE_NO_STORE_HEADERS }
+        { status: 413, headers: responseHeaders }
       );
     }
 
     const contentTypeHeader = (request.headers.get('content-type') || '').toLowerCase();
     const headerSha256 = (request.headers.get('x-content-sha256') || '').trim();
+
+    console.info(
+      '[PHOTO_TX_START]',
+      JSON.stringify({
+        requestId,
+        userId: auth.user.id,
+        organizationId,
+        clientPhotoId: telemetryClientPhotoId || null,
+        contentTypeHeader: contentTypeHeader.split(';')[0] || 'unknown',
+        contentLength,
+        attempt: attemptHeader,
+      })
+    );
 
     let buffer: Buffer;
     let declaredMimeType = '';
@@ -108,9 +163,20 @@ export async function POST(request: Request) {
       }
 
       if (!file || typeof (file as any).arrayBuffer !== 'function') {
+        console.warn(
+          '[PHOTO_TX_REJECT]',
+          JSON.stringify({
+            requestId,
+            userId: auth.user.id,
+            clientPhotoId: clientPhotoId || null,
+            status: 400,
+            code: 'MISSING_FILE',
+            durationMs: Date.now() - startedAt,
+          })
+        );
         return NextResponse.json(
-          { error: 'File field is required in multipart/form-data.', code: 'MISSING_FILE' },
-          { status: 400, headers: EVIDENCE_NO_STORE_HEADERS }
+          { error: 'File field is required in multipart/form-data.', code: 'MISSING_FILE', requestId },
+          { status: 400, headers: responseHeaders }
         );
       }
 
@@ -128,9 +194,24 @@ export async function POST(request: Request) {
     } else {
       const body = await request.json().catch(() => null);
       if (!body || typeof body.dataUrl !== 'string') {
+        console.warn(
+          '[PHOTO_TX_REJECT]',
+          JSON.stringify({
+            requestId,
+            userId: auth.user.id,
+            clientPhotoId: clientPhotoId || null,
+            status: 400,
+            code: 'BAD_PAYLOAD',
+            durationMs: Date.now() - startedAt,
+          })
+        );
         return NextResponse.json(
-          { error: 'Provide multipart/form-data with "file", raw image bytes, or JSON with "dataUrl".', code: 'BAD_PAYLOAD' },
-          { status: 400, headers: EVIDENCE_NO_STORE_HEADERS }
+          {
+            error: 'Provide multipart/form-data with "file", raw image bytes, or JSON with "dataUrl".',
+            code: 'BAD_PAYLOAD',
+            requestId,
+          },
+          { status: 400, headers: responseHeaders }
         );
       }
       if (typeof body.folder === 'string' && body.folder.trim()) {
@@ -150,23 +231,61 @@ export async function POST(request: Request) {
 
       const match = body.dataUrl.trim().match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/);
       if (!match) {
+        console.warn(
+          '[PHOTO_TX_REJECT]',
+          JSON.stringify({
+            requestId,
+            userId: auth.user.id,
+            clientPhotoId: clientPhotoId || null,
+            status: 400,
+            code: 'INVALID_DATA_URL',
+            durationMs: Date.now() - startedAt,
+          })
+        );
         return NextResponse.json(
-          { error: 'Invalid base64 image dataUrl format.', code: 'INVALID_DATA_URL' },
-          { status: 400, headers: EVIDENCE_NO_STORE_HEADERS }
+          { error: 'Invalid base64 image dataUrl format.', code: 'INVALID_DATA_URL', requestId },
+          { status: 400, headers: responseHeaders }
         );
       }
       declaredMimeType = match[1].toLowerCase();
       buffer = Buffer.from(match[2], 'base64');
     }
 
+    telemetryClientPhotoId = clientPhotoId || telemetryClientPhotoId;
+    telemetrySizeBytes = buffer.byteLength;
+
     if (buffer.byteLength === 0) {
+      console.warn(
+        '[PHOTO_TX_REJECT]',
+        JSON.stringify({
+          requestId,
+          userId: auth.user.id,
+          clientPhotoId: telemetryClientPhotoId || null,
+          status: 400,
+          code: 'EMPTY_FILE',
+          durationMs: Date.now() - startedAt,
+        })
+      );
       return NextResponse.json(
-        { error: 'Uploaded photo is empty.', code: 'EMPTY_FILE' },
-        { status: 400, headers: EVIDENCE_NO_STORE_HEADERS }
+        { error: 'Uploaded photo is empty.', code: 'EMPTY_FILE', requestId },
+        { status: 400, headers: responseHeaders }
       );
     }
 
     if (buffer.byteLength > MAX_EVIDENCE_PHOTO_BYTES) {
+      console.warn(
+        '[PHOTO_TX_REJECT]',
+        JSON.stringify({
+          requestId,
+          userId: auth.user.id,
+          clientPhotoId: telemetryClientPhotoId || null,
+          status: 413,
+          code: 'PAYLOAD_TOO_LARGE',
+          receivedBytes: buffer.byteLength,
+          maxBytes: MAX_EVIDENCE_PHOTO_BYTES,
+          durationMs: Date.now() - startedAt,
+        })
+      );
       return NextResponse.json(
         {
           error: `Photo exceeds ${(MAX_EVIDENCE_PHOTO_BYTES / (1024 * 1024)).toFixed(1)} MB limit (${(
@@ -174,10 +293,11 @@ export async function POST(request: Request) {
             (1024 * 1024)
           ).toFixed(2)} MB received).`,
           code: 'PAYLOAD_TOO_LARGE',
+          requestId,
           maxBytes: MAX_EVIDENCE_PHOTO_BYTES,
           receivedBytes: buffer.byteLength,
         },
-        { status: 413, headers: EVIDENCE_NO_STORE_HEADERS }
+        { status: 413, headers: responseHeaders }
       );
     }
 
@@ -200,10 +320,27 @@ export async function POST(request: Request) {
       }
     }
 
+    console.info(
+      '[PHOTO_TX_DONE]',
+      JSON.stringify({
+        requestId,
+        userId: auth.user.id,
+        organizationId,
+        clientPhotoId: uploaded.clientPhotoId,
+        folder,
+        contentType: uploaded.contentType,
+        sizeBytes: uploaded.sizeBytes,
+        sha256Prefix: uploaded.sha256.slice(0, 12),
+        attempt: attemptHeader,
+        durationMs: Date.now() - startedAt,
+      })
+    );
+
     return NextResponse.json(
       {
         ok: true,
         success: true,
+        requestId,
         clientPhotoId: uploaded.clientPhotoId,
         storagePath: uploaded.storagePath,
         storageUrl: uploaded.storageUrl,
@@ -221,21 +358,41 @@ export async function POST(request: Request) {
           exif,
         },
       },
-      { status: 200, headers: EVIDENCE_NO_STORE_HEADERS }
+      { status: 200, headers: responseHeaders }
     );
   } catch (error: any) {
-    console.error('[POST /api/photos/upload] Error:', error);
+    const status =
+      error instanceof PhotoUploadError
+        ? error.status
+        : /invalid image|unsupported image|empty|exceeds|required|corrupt|truncated/i.test(
+            error?.message || ''
+          )
+        ? 400
+        : 500;
+    const code = error instanceof PhotoUploadError ? error.code : 'PHOTO_UPLOAD_ERROR';
+    console.error(
+      '[PHOTO_TX_REJECT]',
+      JSON.stringify({
+        requestId,
+        clientPhotoId: telemetryClientPhotoId || null,
+        status,
+        code,
+        sizeBytes: telemetrySizeBytes,
+        attempt: attemptHeader,
+        error: error?.message || 'Photo upload failed',
+        durationMs: Date.now() - startedAt,
+      })
+    );
     if (error instanceof PhotoUploadError) {
       return NextResponse.json(
-        { error: error.message, code: error.code },
-        { status: error.status, headers: EVIDENCE_NO_STORE_HEADERS }
+        { error: error.message, code: error.code, requestId },
+        { status: error.status, headers: responseHeaders }
       );
     }
     const msg = error?.message || 'Photo upload failed';
-    const isClientErr = /invalid image|unsupported image|empty|exceeds|required|corrupt|truncated/i.test(msg);
     return NextResponse.json(
-      { error: msg },
-      { status: isClientErr ? 400 : 500, headers: EVIDENCE_NO_STORE_HEADERS }
+      { error: msg, code, requestId },
+      { status, headers: responseHeaders }
     );
   }
 }

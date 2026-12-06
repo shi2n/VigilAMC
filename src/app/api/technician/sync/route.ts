@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getAuthenticatedActor } from '@/lib/techSession';
@@ -29,6 +30,62 @@ interface NormalizedPhotoInput {
 }
 
 const DAY_NAMES = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+
+class SyncItemError extends Error {
+  httpStatus: number;
+  code: string;
+  retryable: boolean;
+
+  constructor(
+    message: string,
+    opts: { httpStatus: number; code: string; retryable?: boolean }
+  ) {
+    super(message);
+    this.name = 'SyncItemError';
+    this.httpStatus = opts.httpStatus;
+    this.code = opts.code;
+    this.retryable = opts.retryable ?? opts.httpStatus >= 500;
+  }
+}
+
+function classifySyncError(err: any): {
+  httpStatus: number;
+  code: string;
+  retryable: boolean;
+  message: string;
+} {
+  if (err instanceof SyncItemError) {
+    return {
+      httpStatus: err.httpStatus,
+      code: err.code,
+      retryable: err.retryable,
+      message: err.message,
+    };
+  }
+  const msg = String(err?.message || 'Processing failed');
+  const isValidation =
+    /required|invalid|unknown actiontype|blob: url|cross-organization|cannot be synced|malformed|empty photo url|unsupported image|corrupt|truncated/i.test(
+      msg
+    );
+  const isNotFound = /not found/i.test(msg);
+  const isForbidden = /forbidden|not assigned|unauthorized/i.test(msg);
+
+  if (isForbidden) {
+    return { httpStatus: 403, code: 'FORBIDDEN', retryable: false, message: msg };
+  }
+  if (isNotFound) {
+    return { httpStatus: 404, code: 'NOT_FOUND', retryable: false, message: msg };
+  }
+  if (isValidation) {
+    return { httpStatus: 400, code: 'VALIDATION_ERROR', retryable: false, message: msg };
+  }
+  return {
+    httpStatus: 500,
+    code: String(err?.code || 'TRANSIENT_BACKEND_ERROR'),
+    retryable: true,
+    message: msg,
+  };
+}
 
 function parseAuthoritativeDate(raw: unknown, fallback: Date): Date {
   if (!raw) return fallback;
@@ -77,37 +134,85 @@ async function resolveConfirmedPhotoUrl(params: {
 }
 
 export async function POST(request: Request) {
+  const startedAt = Date.now();
+  const requestId = (
+    request.headers.get('x-request-id') || `srv-${crypto.randomUUID().slice(0, 12)}`
+  )
+    .trim()
+    .slice(0, 64);
+  const attemptHeader = request.headers.get('x-sync-attempt') || null;
+  const clientSyncHeader = request.headers.get('x-client-sync-id') || null;
+  const responseHeaders = {
+    ...EVIDENCE_NO_STORE_HEADERS,
+    'X-Request-Id': requestId,
+  };
+
   try {
     // 1. Session Verification
     const auth = await getAuthenticatedActor(request);
     if (!auth || !auth.user) {
+      console.warn(
+        '[SYNC_TX_REJECT]',
+        JSON.stringify({
+          requestId,
+          status: 401,
+          code: 'UNAUTHORIZED',
+          clientSyncHeader,
+          attempt: attemptHeader,
+          durationMs: Date.now() - startedAt,
+        })
+      );
       return NextResponse.json(
-        { error: 'UNAUTHORIZED: Authentication required' },
-        { status: 401, headers: EVIDENCE_NO_STORE_HEADERS }
+        { error: 'UNAUTHORIZED: Authentication required', requestId },
+        { status: 401, headers: responseHeaders }
       );
     }
     const userId = auth.user.id;
     const organizationId = auth.organization?.id;
     const isSyncAdmin = auth.profile?.role === 'ORG_ADMIN' || auth.profile?.role === 'SUPER_ADMIN';
     if (!organizationId) {
+      console.warn(
+        '[SYNC_TX_REJECT]',
+        JSON.stringify({
+          requestId,
+          userId,
+          status: 403,
+          code: 'NO_ORGANIZATION',
+          durationMs: Date.now() - startedAt,
+        })
+      );
       return NextResponse.json(
-        { error: 'No associated organization found' },
-        { status: 403, headers: EVIDENCE_NO_STORE_HEADERS }
+        { error: 'No associated organization found', requestId },
+        { status: 403, headers: responseHeaders }
       );
     }
 
     // 2. Size Guard: reject oversize request bodies (>3.5MB, safe headroom under Vercel 4.5MB limit)
     const contentLength = Number(request.headers.get('content-length') || 0);
     if (contentLength > MAX_SYNC_JSON_BYTES) {
+      console.warn(
+        '[SYNC_TX_REJECT]',
+        JSON.stringify({
+          requestId,
+          userId,
+          organizationId,
+          status: 413,
+          code: 'PAYLOAD_TOO_LARGE',
+          contentLength,
+          maxBytes: MAX_SYNC_JSON_BYTES,
+          durationMs: Date.now() - startedAt,
+        })
+      );
       return NextResponse.json(
         {
           status: 'FAILED',
           code: 'PAYLOAD_TOO_LARGE',
+          requestId,
           maxBytes: MAX_SYNC_JSON_BYTES,
           receivedBytes: contentLength,
           error: `Payload too large (>${(MAX_SYNC_JSON_BYTES / (1024 * 1024)).toFixed(1)} MB limit). Please upload photos via /api/photos/upload first.`,
         },
-        { status: 413, headers: EVIDENCE_NO_STORE_HEADERS }
+        { status: 413, headers: responseHeaders }
       );
     }
 
@@ -115,9 +220,21 @@ export async function POST(request: Request) {
     try {
       body = await request.json();
     } catch {
+      console.warn(
+        '[SYNC_TX_REJECT]',
+        JSON.stringify({
+          requestId,
+          userId,
+          organizationId,
+          status: 400,
+          code: 'MALFORMED_JSON',
+          contentLength,
+          durationMs: Date.now() - startedAt,
+        })
+      );
       return NextResponse.json(
-        { error: 'Malformed JSON payload' },
-        { status: 400, headers: EVIDENCE_NO_STORE_HEADERS }
+        { error: 'Malformed JSON payload', requestId },
+        { status: 400, headers: responseHeaders }
       );
     }
 
@@ -129,11 +246,37 @@ export async function POST(request: Request) {
       : [];
 
     if (items.length === 0) {
+      console.warn(
+        '[SYNC_TX_REJECT]',
+        JSON.stringify({
+          requestId,
+          userId,
+          organizationId,
+          status: 400,
+          code: 'EMPTY_SYNC_BATCH',
+          durationMs: Date.now() - startedAt,
+        })
+      );
       return NextResponse.json(
-        { error: 'No sync items provided' },
-        { status: 400, headers: EVIDENCE_NO_STORE_HEADERS }
+        { error: 'No sync items provided', requestId },
+        { status: 400, headers: responseHeaders }
       );
     }
+
+    console.info(
+      '[SYNC_TX_START]',
+      JSON.stringify({
+        requestId,
+        userId,
+        organizationId,
+        role: auth.profile?.role || 'TECHNICIAN',
+        itemCount: items.length,
+        actionTypes: items.map((i) => i?.actionType || 'COMPLETE_INSPECTION'),
+        clientSyncIds: items.map((i) => i?.clientSyncId || null),
+        contentLength,
+        attempt: attemptHeader,
+      })
+    );
 
     const results: any[] = [];
 
@@ -141,7 +284,13 @@ export async function POST(request: Request) {
     for (const item of items) {
       const clientSyncId = item?.clientSyncId;
       if (!clientSyncId) {
-        results.push({ status: 'FAILED', error: 'Missing clientSyncId' });
+        results.push({
+          status: 'FAILED',
+          code: 'MISSING_CLIENT_SYNC_ID',
+          httpStatus: 400,
+          retryable: false,
+          error: 'Missing clientSyncId',
+        });
         continue;
       }
 
@@ -157,7 +306,26 @@ export async function POST(request: Request) {
           where: { clientSyncId },
         });
         if (existingQueueItem && existingQueueItem.technicianId !== userId && !isSyncAdmin) {
-          results.push({ clientSyncId, status: 'FAILED', error: 'Sync ID conflict' });
+          console.warn(
+            '[SYNC_TX_REJECT]',
+            JSON.stringify({
+              requestId,
+              userId,
+              clientSyncId,
+              actionType,
+              httpStatus: 409,
+              code: 'SYNC_ID_CONFLICT',
+              retryable: false,
+            })
+          );
+          results.push({
+            clientSyncId,
+            status: 'FAILED',
+            code: 'SYNC_ID_CONFLICT',
+            httpStatus: 409,
+            retryable: false,
+            error: 'Sync ID conflict',
+          });
           continue;
         }
 
@@ -544,13 +712,13 @@ export async function POST(request: Request) {
               where: {
                 id: workOrderId,
                 organizationId,
-                ...(!isSyncAdmin ? { assignedToId: userId } : {}),
               },
               select: {
                 id: true,
                 title: true,
                 buildingId: true,
                 equipmentId: true,
+                assignedToId: true,
                 notes: true,
                 photoUrl: true,
                 building: { select: { name: true } },
@@ -558,11 +726,43 @@ export async function POST(request: Request) {
             });
 
             if (!existingWo) {
-              throw new Error(`Work order '${workOrderId}' not found in database`);
+              throw new SyncItemError(`Work order '${workOrderId}' not found in database`, {
+                httpStatus: 404,
+                code: 'WORK_ORDER_NOT_FOUND',
+                retryable: false,
+              });
+            }
+
+            if (!isSyncAdmin && existingWo.assignedToId !== userId) {
+              // Allow claiming an unassigned work order ONLY if the technician is assigned to its building
+              let allowedByBuilding = false;
+              if (!existingWo.assignedToId && existingWo.buildingId) {
+                const buildingAssignment = await (db as any).technicianBuildingAssignment.findFirst({
+                  where: {
+                    technicianId: userId,
+                    buildingId: existingWo.buildingId,
+                  },
+                  select: { id: true },
+                });
+                allowedByBuilding = Boolean(buildingAssignment);
+              }
+              if (!allowedByBuilding) {
+                throw new SyncItemError(
+                  `Work order '${workOrderId}' is assigned to another technician and cannot be modified`,
+                  {
+                    httpStatus: 403,
+                    code: 'WORK_ORDER_FORBIDDEN',
+                    retryable: false,
+                  }
+                );
+              }
             }
 
             const isCompleting = woStatus === 'COMPLETED' || actionType === 'COMPLETE_WORK_ORDER';
             const updateData: any = {};
+            if (!isSyncAdmin && !existingWo.assignedToId) {
+              updateData.assignedToId = userId;
+            }
             if (woStatus) {
               const validWoStatuses = ['OPEN', 'ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'];
               if (validWoStatuses.includes(woStatus)) {
@@ -1025,9 +1225,20 @@ export async function POST(request: Request) {
           syncedAt: now.toISOString(),
         });
       } catch (applyErr: any) {
+        const classified = classifySyncError(applyErr);
         console.error(
-          `Sync application error for ${clientSyncId} [Code: ${applyErr?.code || 'NONE'}]:`,
-          applyErr?.message || applyErr
+          '[SYNC_TX_REJECT]',
+          JSON.stringify({
+            requestId,
+            userId,
+            organizationId,
+            clientSyncId,
+            actionType,
+            httpStatus: classified.httpStatus,
+            code: classified.code,
+            retryable: classified.retryable,
+            error: classified.message,
+          })
         );
 
         if (ledgerId) {
@@ -1036,7 +1247,7 @@ export async function POST(request: Request) {
               where: { id: ledgerId },
               data: {
                 status: 'FAILED',
-                errorMessage: applyErr.message || 'Unknown processing error',
+                errorMessage: classified.message,
               },
             })
             .catch(() => {});
@@ -1045,23 +1256,52 @@ export async function POST(request: Request) {
         results.push({
           clientSyncId,
           status: 'FAILED',
-          error: applyErr.message || 'Processing failed',
+          code: classified.code,
+          httpStatus: classified.httpStatus,
+          retryable: classified.retryable,
+          error: classified.message,
         });
       }
     }
 
+    const syncedCount = results.filter((r) => r.status === 'SYNCED' && !r.deduplicated).length;
+    const deduplicatedCount = results.filter((r) => r.status === 'SYNCED' && r.deduplicated).length;
+    const failedCount = results.filter((r) => r.status === 'FAILED').length;
+    console.info(
+      '[SYNC_TX_DONE]',
+      JSON.stringify({
+        requestId,
+        userId,
+        organizationId,
+        syncedCount,
+        deduplicatedCount,
+        failedCount,
+        durationMs: Date.now() - startedAt,
+      })
+    );
+
     return NextResponse.json(
       {
         success: true,
+        requestId,
         results,
       },
-      { status: 200, headers: EVIDENCE_NO_STORE_HEADERS }
+      { status: 200, headers: responseHeaders }
     );
   } catch (error: any) {
-    console.error('Fatal technician sync batch endpoint error:', error);
+    console.error(
+      '[SYNC_TX_REJECT]',
+      JSON.stringify({
+        requestId,
+        status: 500,
+        code: 'FATAL_SYNC_ERROR',
+        error: error?.message || 'Sync endpoint error',
+        durationMs: Date.now() - startedAt,
+      })
+    );
     return NextResponse.json(
-      { error: error.message || 'Sync endpoint error' },
-      { status: 500, headers: EVIDENCE_NO_STORE_HEADERS }
+      { error: error.message || 'Sync endpoint error', requestId },
+      { status: 500, headers: responseHeaders }
     );
   }
 }
