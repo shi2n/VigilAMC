@@ -27,11 +27,14 @@ import {
   Users,
   Wrench,
   X,
+  ZoomIn,
+  Monitor,
 } from 'lucide-react';
 import {
   AGENCY_ADMIN_ITEMS,
   ALL_HELP_ITEMS,
   HelpAccordionItem,
+  HelpScreenshot,
   TECHNICIAN_ITEMS,
   TROUBLESHOOTING_ITEMS,
   WORKFLOW_STEPS,
@@ -98,6 +101,18 @@ export function HelpGuideClient() {
     'tech-profile-skills': true,
     'faq-not-receiving-jobs': true,
   });
+  const [lightboxImage, setLightboxImage] = useState<HelpScreenshot | null>(null);
+
+  useEffect(() => {
+    if (!lightboxImage) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setLightboxImage(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxImage]);
 
   const fromParam = (searchParams.get('from') || '').toLowerCase();
   const sectionParam = (searchParams.get('section') || '').toLowerCase();
@@ -324,35 +339,94 @@ export function HelpGuideClient() {
                 id={panelId}
                 role="region"
                 aria-labelledby={buttonId}
-                className="px-5 pb-5 sm:px-6 sm:pb-6 pt-1 border-t border-[#FED7AA]/50 space-y-4"
+                className="px-5 pb-5 sm:px-6 sm:pb-6 pt-1 border-t border-[#FED7AA]/50 space-y-5"
               >
-                <ul className="space-y-2.5 pt-3">
-                  {item.details.map((detail, idx) => (
-                    <li
-                      key={idx}
-                      className="flex items-start gap-2.5 text-sm text-[#44403C] leading-relaxed"
-                    >
-                      <CheckCircle2
-                        className="w-4 h-4 text-[#EA580C] shrink-0 mt-1"
-                        aria-hidden="true"
-                      />
-                      <span>{detail}</span>
-                    </li>
-                  ))}
-                </ul>
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-3 items-start">
+                  {/* Text guidance */}
+                  <div className="lg:col-span-7 space-y-4">
+                    <ul className="space-y-2.5">
+                      {item.details.map((detail, idx) => (
+                        <li
+                          key={idx}
+                          className="flex items-start gap-2.5 text-sm text-[#44403C] leading-relaxed"
+                        >
+                          <CheckCircle2
+                            className="w-4 h-4 text-[#EA580C] shrink-0 mt-1"
+                            aria-hidden="true"
+                          />
+                          <span>{detail}</span>
+                        </li>
+                      ))}
+                    </ul>
 
-                {item.tip && (
-                  <div className="p-3.5 rounded-xl bg-[#FFF8F2] border border-[#FED7AA] flex items-start gap-2.5 text-xs sm:text-sm text-[#1C1917]">
-                    <Lightbulb
-                      className="w-4 h-4 text-[#C2410C] shrink-0 mt-0.5"
-                      aria-hidden="true"
-                    />
-                    <div>
-                      <span className="font-bold text-[#9A3412]">Quick tip: </span>
-                      <span className="text-[#44403C]">{item.tip}</span>
-                    </div>
+                    {item.tip && (
+                      <div className="p-3.5 rounded-xl bg-[#FFF8F2] border border-[#FED7AA] flex items-start gap-2.5 text-xs sm:text-sm text-[#1C1917]">
+                        <Lightbulb
+                          className="w-4 h-4 text-[#C2410C] shrink-0 mt-0.5"
+                          aria-hidden="true"
+                        />
+                        <div>
+                          <span className="font-bold text-[#9A3412]">Quick tip: </span>
+                          <span className="text-[#44403C]">{item.tip}</span>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                )}
+
+                  {/* Real Product Screenshot Preview */}
+                  <div className="lg:col-span-5">
+                    <figure
+                      data-testid={`help-screenshot-${item.id}`}
+                      className="rounded-2xl bg-[#FFF8F2] border border-[#FED7AA] overflow-hidden shadow-xs group"
+                    >
+                      <div className="px-3 py-2 border-b border-[#FED7AA]/70 bg-white/80 flex items-center justify-between gap-2 text-[11px] font-bold text-[#57534E]">
+                        <span className="inline-flex items-center gap-1.5 truncate">
+                          {item.screenshot.orientation === 'mobile' ? (
+                            <Smartphone className="w-3.5 h-3.5 text-[#EA580C] shrink-0" aria-hidden="true" />
+                          ) : (
+                            <Monitor className="w-3.5 h-3.5 text-[#EA580C] shrink-0" aria-hidden="true" />
+                          )}
+                          <span className="truncate">Real Screen Preview</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setLightboxImage(item.screenshot)}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FFF4EC] hover:bg-[#FED7AA]/70 text-[#9A3412] transition-colors shrink-0"
+                        >
+                          <ZoomIn className="w-3 h-3" aria-hidden="true" />
+                          <span>Enlarge</span>
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setLightboxImage(item.screenshot)}
+                        aria-label={`Enlarge screenshot: ${item.screenshot.caption}`}
+                        className={`block w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#EA580C] ${
+                          item.screenshot.orientation === 'mobile'
+                            ? 'p-4 flex justify-center bg-[#FFF8F2]'
+                            : 'bg-white'
+                        }`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={item.screenshot.src}
+                          alt={item.screenshot.alt}
+                          loading="lazy"
+                          className={
+                            item.screenshot.orientation === 'mobile'
+                              ? 'w-full max-w-[215px] h-auto rounded-2xl border border-[#FED7AA] shadow-md transition-transform duration-200 group-hover:scale-[1.01]'
+                              : 'w-full h-auto object-cover object-top transition-transform duration-200 group-hover:scale-[1.01]'
+                          }
+                        />
+                      </button>
+
+                      <figcaption className="px-3.5 py-2.5 text-[11px] text-[#57534E] leading-snug border-t border-[#FED7AA]/70 bg-white/85">
+                        {item.screenshot.caption}
+                      </figcaption>
+                    </figure>
+                  </div>
+                </div>
               </div>
             )}
           </article>
@@ -755,6 +829,21 @@ export function HelpGuideClient() {
                         <p className="text-sm text-[#44403C] leading-relaxed">
                           {step.description}
                         </p>
+
+                        <button
+                          type="button"
+                          onClick={() => setLightboxImage(step.screenshot)}
+                          aria-label={`Enlarge screenshot: ${step.screenshot.caption}`}
+                          className="block w-full rounded-xl overflow-hidden border border-[#FED7AA] bg-[#FFF8F2] group focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C]"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={step.screenshot.src}
+                            alt={step.screenshot.alt}
+                            loading="lazy"
+                            className="w-full aspect-[16/10] object-cover object-top transition-transform duration-200 group-hover:scale-[1.02]"
+                          />
+                        </button>
                       </div>
 
                       <ul className="space-y-2 pt-3 border-t border-[#FED7AA]/60">
@@ -878,6 +967,57 @@ export function HelpGuideClient() {
           </div>
         </section>
       </div>
+
+      {/* Screenshot Lightbox Modal */}
+      {lightboxImage && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={lightboxImage.caption}
+          data-testid="help-screenshot-lightbox"
+          onClick={() => setLightboxImage(null)}
+          className="fixed inset-0 z-[100] bg-[#1C1917]/75 backdrop-blur-xs p-4 sm:p-6 flex items-center justify-center overflow-y-auto"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-4xl rounded-3xl bg-white border border-[#FED7AA] shadow-2xl overflow-hidden my-auto"
+          >
+            <div className="px-5 py-3.5 border-b border-[#FED7AA]/70 bg-[#FFF8F2] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 min-w-0">
+                {lightboxImage.orientation === 'mobile' ? (
+                  <Smartphone className="w-4 h-4 text-[#EA580C] shrink-0" aria-hidden="true" />
+                ) : (
+                  <Monitor className="w-4 h-4 text-[#EA580C] shrink-0" aria-hidden="true" />
+                )}
+                <p className="text-xs sm:text-sm font-bold text-[#1C1917] truncate">
+                  {lightboxImage.caption}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLightboxImage(null)}
+                aria-label="Close screenshot preview"
+                className="w-9 h-9 rounded-xl bg-white hover:bg-[#FFF0E6] border border-[#FED7AA] text-[#1C1917] flex items-center justify-center shrink-0 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-6 bg-[#FFF8F2]/60 flex justify-center max-h-[80vh] overflow-y-auto">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={lightboxImage.src}
+                alt={lightboxImage.alt}
+                className={
+                  lightboxImage.orientation === 'mobile'
+                    ? 'max-h-[72vh] w-auto rounded-2xl border border-[#FED7AA] shadow-lg'
+                    : 'w-full h-auto rounded-xl border border-[#FED7AA] shadow-md'
+                }
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

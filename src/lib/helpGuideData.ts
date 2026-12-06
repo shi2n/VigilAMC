@@ -1,3 +1,10 @@
+export interface HelpScreenshot {
+  src: string;
+  alt: string;
+  caption: string;
+  orientation: 'desktop' | 'mobile';
+}
+
 export interface HelpAccordionItem {
   id: string;
   section: 'agency-admin' | 'technician' | 'troubleshooting';
@@ -8,6 +15,7 @@ export interface HelpAccordionItem {
   details: string[];
   tip?: string;
   keywords: string[];
+  screenshot: HelpScreenshot;
 }
 
 export interface WorkflowStep {
@@ -16,6 +24,7 @@ export interface WorkflowStep {
   title: string;
   description: string;
   highlights: string[];
+  screenshot: HelpScreenshot;
 }
 
 export const AGENCY_ADMIN_ITEMS: HelpAccordionItem[] = [
@@ -49,6 +58,12 @@ export const AGENCY_ADMIN_ITEMS: HelpAccordionItem[] = [
       'client portal',
       'support contact',
     ],
+    screenshot: {
+      src: '/images/help/admin-profile-branding.png',
+      alt: 'VigilAMC Agency Settings screen showing White-Label Report Branding with logo upload, authorized signatory name, designation, and footer line preview',
+      caption: 'Agency Settings: Logo upload, signatory fields, and live certificate footer preview',
+      orientation: 'desktop',
+    },
   },
   {
     id: 'admin-team-roles',
@@ -79,6 +94,12 @@ export const AGENCY_ADMIN_ITEMS: HelpAccordionItem[] = [
       'open tickets',
       'seats',
     ],
+    screenshot: {
+      src: '/images/help/admin-team-roles.png',
+      alt: 'VigilAMC Technicians workspace showing Team, Assignments, and Activity tabs with technician updates and building assignment audit events',
+      caption: 'Technicians workspace: Team roster, site assignments, and live activity audit trail',
+      orientation: 'desktop',
+    },
   },
   {
     id: 'admin-categories-pricing-slas',
@@ -110,6 +131,12 @@ export const AGENCY_ADMIN_ITEMS: HelpAccordionItem[] = [
       'compliance cycle',
       'lead time',
     ],
+    screenshot: {
+      src: '/images/help/admin-compliance-cycles.png',
+      alt: 'VigilAMC Compliance Cycles and Lead-Time Auto-Scheduler table with per-building inspection frequencies, lead-time windows, and extinguisher or hydrant overrides',
+      caption: 'Compliance Cycles & SLAs: Per-building schedules, lead-time windows, and asset overrides',
+      orientation: 'desktop',
+    },
   },
   {
     id: 'admin-dispatch-automation',
@@ -139,6 +166,12 @@ export const AGENCY_ADMIN_ITEMS: HelpAccordionItem[] = [
       'scheduler',
       'work orders',
     ],
+    screenshot: {
+      src: '/images/help/admin-dispatch-automation.png',
+      alt: 'VigilAMC Repairs and Work Orders dispatch screen showing Run scheduling now button, status filter pills, and assigned overdue service jobs',
+      caption: 'Work Orders & Dispatch: Auto-scheduling trigger, status queues, and technician assignments',
+      orientation: 'desktop',
+    },
   },
   {
     id: 'admin-billing-payouts-integrations',
@@ -170,6 +203,12 @@ export const AGENCY_ADMIN_ITEMS: HelpAccordionItem[] = [
       'export',
       'import',
     ],
+    screenshot: {
+      src: '/images/help/admin-import-export.png',
+      alt: 'VigilAMC Excel Data Import Engine showing 6-step template import guide and accepted column formats for Clients, Buildings, Fire Assets, and Technicians',
+      caption: 'Excel Import & Export Center: Bulk spreadsheet onboarding and accounting-ready .xlsx records',
+      orientation: 'desktop',
+    },
   },
 ];
 
@@ -200,6 +239,12 @@ export const TECHNICIAN_ITEMS: HelpAccordionItem[] = [
       'hydrant',
       'alarm',
     ],
+    screenshot: {
+      src: '/images/help/tech-profile.png',
+      alt: 'VigilAMC Technician Profile mobile screen displaying technician name, Staff ID, assigned agency, inspections count, sites count, sync health, and account options',
+      caption: 'Technician Profile: Staff ID, agency identity, inspection stats, and GPS/account controls',
+      orientation: 'mobile',
+    },
   },
   {
     id: 'tech-availability-schedule',
@@ -229,6 +274,12 @@ export const TECHNICIAN_ITEMS: HelpAccordionItem[] = [
       'on-job',
       'offline',
     ],
+    screenshot: {
+      src: '/images/help/tech-tasks-schedule.png',
+      alt: 'VigilAMC Technician Tasks view showing Overdue, Due Soon, and Upcoming counts along with IN_PROGRESS and OPEN dispatched jobs and Navigate actions',
+      caption: 'Technician Schedule & Active Tasks: Live status cards, due dates, and site navigation',
+      orientation: 'desktop',
+    },
   },
   {
     id: 'tech-notifications',
@@ -257,6 +308,12 @@ export const TECHNICIAN_ITEMS: HelpAccordionItem[] = [
       'message sound',
       'chime',
     ],
+    screenshot: {
+      src: '/images/help/tech-notifications.png',
+      alt: 'VigilAMC Technician Task Notifications drawer with Enable Push Alerts button and New Task Assigned alert cards showing timestamps and due dates',
+      caption: 'Task Notifications Drawer: Enable Push Alerts and track real-time job dispatch alerts',
+      orientation: 'desktop',
+    },
   },
   {
     id: 'tech-security-device',
@@ -288,6 +345,12 @@ export const TECHNICIAN_ITEMS: HelpAccordionItem[] = [
       'camera',
       'sync',
     ],
+    screenshot: {
+      src: '/images/help/tech-field-settings.png',
+      alt: 'VigilAMC Technician Field Settings sheet showing Recalibrate GPS, Offline Outbox and Diagnostics, and Refresh App Data options',
+      caption: 'Field Settings Sheet: Recalibrate GPS, inspect offline outbox, and refresh device data',
+      orientation: 'mobile',
+    },
   },
 ];
 
@@ -303,6 +366,12 @@ export const WORKFLOW_STEPS: WorkflowStep[] = [
       'Default AMC & refill rate cards',
       'SLA response targets & approval rules',
     ],
+    screenshot: {
+      src: '/images/help/admin-compliance-cycles.png',
+      alt: 'Agency Admin configuring compliance cycles and SLA lead times per building',
+      caption: 'Step 1: Admin configures cycles, rate cards, and SLA rules',
+      orientation: 'desktop',
+    },
   },
   {
     stepNumber: '02',
@@ -315,6 +384,12 @@ export const WORKFLOW_STEPS: WorkflowStep[] = [
       'Shift schedule & Available status toggle',
       'Push, SMS & 30-min SLA warning alerts',
     ],
+    screenshot: {
+      src: '/images/help/tech-notifications.png',
+      alt: 'Technician enabling push alerts and viewing assigned tasks',
+      caption: 'Step 2: Technician enables push alerts and keeps profile ready',
+      orientation: 'desktop',
+    },
   },
   {
     stepNumber: '03',
@@ -327,6 +402,12 @@ export const WORKFLOW_STEPS: WorkflowStep[] = [
       'Applies agency rate card & SLA clock',
       'Logs GPS photo proof back to Form-B report',
     ],
+    screenshot: {
+      src: '/images/help/workflow-matching-lifecycle.png',
+      alt: 'VigilAMC Work Order Status and Lifecycle Guide showing OPEN, ASSIGNED, IN_PROGRESS, and COMPLETED stages',
+      caption: 'Step 3: Work orders progress cleanly from OPEN to ASSIGNED and COMPLETED',
+      orientation: 'desktop',
+    },
   },
 ];
 
@@ -357,6 +438,12 @@ export const TROUBLESHOOTING_ITEMS: HelpAccordionItem[] = [
       'skill tags',
       'service categories',
     ],
+    screenshot: {
+      src: '/images/help/tech-notifications.png',
+      alt: 'Task Notifications drawer showing the Allow button for Push Alerts and incoming work order notifications',
+      caption: 'Check the Allow Push Alerts banner inside Task Notifications if new dispatches are silent',
+      orientation: 'desktop',
+    },
   },
   {
     id: 'faq-settings-locked',
@@ -386,6 +473,12 @@ export const TROUBLESHOOTING_ITEMS: HelpAccordionItem[] = [
       'taxes',
       'slas',
     ],
+    screenshot: {
+      src: '/images/help/admin-dashboard-overview.png',
+      alt: 'VigilAMC Agency Admin Dashboard overview showing organization-level controls restricted to Agency Admins',
+      caption: 'Organization-level controls and Settings live in the Agency Admin dashboard',
+      orientation: 'desktop',
+    },
   },
   {
     id: 'faq-changes-not-saving',
@@ -412,6 +505,12 @@ export const TROUBLESHOOTING_ITEMS: HelpAccordionItem[] = [
       'lost changes',
       'toast',
     ],
+    screenshot: {
+      src: '/images/help/admin-save-changes.png',
+      alt: 'Agency Settings branding form showing the orange Save Report Branding confirmation button at the bottom right',
+      caption: 'Click the primary Save button at the bottom of each settings panel to commit changes',
+      orientation: 'desktop',
+    },
   },
   {
     id: 'faq-offline-sync-gps',
@@ -440,6 +539,12 @@ export const TROUBLESHOOTING_ITEMS: HelpAccordionItem[] = [
       'recalibrate',
       'outbox',
     ],
+    screenshot: {
+      src: '/images/help/tech-sync-diagnostics.png',
+      alt: 'VigilAMC Sync Diagnostics mobile sheet showing outbox drain audit trail and Copy Logs action',
+      caption: 'Sync Diagnostics: Inspect queued offline records and copy logs if support needs them',
+      orientation: 'mobile',
+    },
   },
 ];
 
