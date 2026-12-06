@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import {
   WifiOff,
   MapPin,
@@ -16,25 +15,20 @@ import {
 import { GooglePlayBadge } from '@/components/GooglePlayBadge';
 import { AppleReveal } from './AppleReveal';
 import { LightPhoneFrame } from './DeviceFrames';
+import { TechnicianAppMockup } from './mockups/TechnicianAppMockup';
 
 const APP_SCREENS = [
   {
     id: 'home',
-    label: 'Home & Outbox',
-    src: '/screenshots/tech-home.png',
-    alt: 'VigilAMC Field Android app home dashboard showing offline sync status and daily tasks',
+    label: 'My Sites & Outbox',
   },
   {
     id: 'checklist',
     label: 'Floor Checklists',
-    src: '/screenshots/tech-checklist-detail.png',
-    alt: 'VigilAMC Field floor-by-floor extinguisher checklist and guard sign-off screen',
   },
   {
     id: 'capture',
     label: 'GPS Photo & Voice',
-    src: '/screenshots/tech-inspection-modal.png',
-    alt: 'VigilAMC Field camera photo stamp and voice-to-text remarks inspection screen',
   },
 ];
 
@@ -71,7 +65,6 @@ const RIGHT_CALLOUTS = [
 
 export function TechnicianAppSection({ showDemoCta = false }: { showDemoCta?: boolean }) {
   const [activeScreen, setActiveScreen] = useState(0);
-  const current = APP_SCREENS[activeScreen];
 
   return (
     <section
@@ -141,19 +134,15 @@ export function TechnicianAppSection({ showDemoCta = false }: { showDemoCta?: bo
             })}
           </div>
 
-          {/* Center Big Play-Store-Quality Phone Mockup */}
+          {/* Center Interactive High-Fidelity Phone Mockup */}
           <div className="lg:col-span-4 flex flex-col items-center order-1 lg:order-2">
-            <div className="w-full max-w-[290px] sm:max-w-[310px]">
+            <div className="w-full max-w-[295px] sm:max-w-[315px]">
               <LightPhoneFrame>
-                <div className="relative aspect-[9/19] w-full bg-[#FFF8F2]">
-                  <Image
-                    src={current.src}
-                    alt={current.alt}
-                    fill
-                    sizes="(min-width: 1024px) 310px, 82vw"
-                    className="object-cover object-top"
-                  />
-                </div>
+                <TechnicianAppMockup
+                  variant="full"
+                  activeScreen={activeScreen}
+                  onSelectScreen={setActiveScreen}
+                />
               </LightPhoneFrame>
             </div>
 

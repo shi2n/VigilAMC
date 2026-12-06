@@ -1,10 +1,11 @@
 import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import Image from 'next/image';
 import { ArrowRight, Flame, Smartphone, Monitor, Building2 } from 'lucide-react';
 import { SITE_CONFIG } from '@/lib/siteConfig';
 import { LightBrowserFrame, LightPhoneFrame } from '@/components/home/DeviceFrames';
+import { AdminDashboardMockup } from '@/components/home/mockups/AdminDashboardMockup';
+import { TechnicianAppMockup } from '@/components/home/mockups/TechnicianAppMockup';
 import { TechnicianAppSection } from '@/components/home/TechnicianAppSection';
 import { AdminDashboardSection } from '@/components/home/AdminDashboardSection';
 import { ClientPortalSection } from '@/components/home/ClientPortalSection';
@@ -108,35 +109,17 @@ export default function ProductsPage() {
           </div>
 
           {/* Dashboard + Phone Combo Visual */}
-          <div className="mt-8 sm:mt-10 max-w-[1000px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 items-end">
+          <div className="mt-8 sm:mt-10 max-w-[1120px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 items-end">
             <div className="lg:col-span-9">
               <LightBrowserFrame url="vigilamc.com/dashboard · Admin Control">
-                <div className="relative aspect-[16/10] w-full bg-[#FFF8F2]">
-                  <Image
-                    src="/screenshots/dashboard-fire-1440x900.png"
-                    alt="VigilAMC Admin Dashboard browser interface showing AMC schedules and live equipment readiness"
-                    fill
-                    priority
-                    sizes="(min-width: 1024px) 740px, 100vw"
-                    className="object-cover object-top"
-                  />
-                </div>
+                <AdminDashboardMockup variant="hero" />
               </LightBrowserFrame>
             </div>
 
             <div className="lg:col-span-3 flex justify-center">
-              <div className="w-[180px] sm:w-[205px]">
+              <div className="w-[215px] sm:w-[226px]">
                 <LightPhoneFrame>
-                  <div className="relative aspect-[9/19] w-full bg-[#FFF8F2]">
-                    <Image
-                      src="/screenshots/tech-home.png"
-                      alt="VigilAMC Field Android Technician App home screen with offline sync outbox"
-                      fill
-                      priority
-                      sizes="(min-width: 1024px) 205px, 180px"
-                      className="object-cover object-top"
-                    />
-                  </div>
+                  <TechnicianAppMockup variant="hero" />
                 </LightPhoneFrame>
               </div>
             </div>

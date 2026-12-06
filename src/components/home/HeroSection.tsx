@@ -1,11 +1,23 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowRight, Flame, MapPin, CheckCircle2 } from 'lucide-react';
+import {
+  ArrowRight,
+  Flame,
+  MapPin,
+  CheckCircle2,
+  LayoutDashboard,
+  ShieldCheck,
+} from 'lucide-react';
 import heroTechnician from '../../../public/images/hero-technician-v2.jpg';
 import { LightBrowserFrame, LightPhoneFrame } from './DeviceFrames';
+import {
+  AdminDashboardMockup,
+  type AdminMockupView,
+} from './mockups/AdminDashboardMockup';
+import { TechnicianAppMockup } from './mockups/TechnicianAppMockup';
 
 const HERO_TRUTHS = [
   '10 technician languages',
@@ -15,7 +27,36 @@ const HERO_TRUTHS = [
   '5-page Form B in minutes',
 ];
 
+const HERO_VIEWS: {
+  id: AdminMockupView;
+  label: string;
+  urlSuffix: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  {
+    id: 'OVERVIEW',
+    label: 'Overview Summary',
+    urlSuffix: 'Overview',
+    icon: LayoutDashboard,
+  },
+  {
+    id: 'CLIENT_INSIGHTS',
+    label: 'Client Insights Portal',
+    urlSuffix: 'Client Insights',
+    icon: ShieldCheck,
+  },
+  {
+    id: 'FIRE_EQUIPMENT',
+    label: 'Fire Equipment Registry',
+    urlSuffix: 'Fire Equipment',
+    icon: Flame,
+  },
+];
+
 export function HeroSection() {
+  const [heroView, setHeroView] = useState<AdminMockupView>('OVERVIEW');
+  const activeMeta = HERO_VIEWS.find((v) => v.id === heroView) ?? HERO_VIEWS[0];
+
   return (
     <section
       id="hero-screen"
@@ -94,43 +135,65 @@ export function HeroSection() {
           </div>
         </div>
 
-        {/* Hero Product Visual Stage: Dashboard + Phone App + Field Photo (CLS 0 fixed aspect boxes) */}
-        <div className="mt-7 sm:mt-9 relative max-w-[1100px] mx-auto">
+        {/* Hero Product Visual Stage: Interactive Dashboard + Field Technician App + On-Site Proof */}
+        <div className="mt-8 sm:mt-10 relative max-w-[1180px] mx-auto">
+          {/* Interactive Module Switcher above Hero Stage */}
+          <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2 mb-4">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#78716C] mr-1">
+              Explore live workspace:
+            </span>
+            <div
+              role="tablist"
+              aria-label="Hero admin dashboard preview views"
+              className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-white border border-[#FED7AA] shadow-2xs"
+            >
+              {HERO_VIEWS.map((view) => {
+                const Icon = view.icon;
+                const selected = heroView === view.id;
+                return (
+                  <button
+                    key={view.id}
+                    type="button"
+                    role="tab"
+                    data-testid={`hero-view-tab-${view.id.toLowerCase()}`}
+                    aria-selected={selected}
+                    onClick={() => setHeroView(view.id)}
+                    className={`min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                      selected
+                        ? 'bg-[#C2410C] text-white shadow-2xs'
+                        : 'text-[#44403C] hover:text-[#1C1917] hover:bg-[#FFF8F2]'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{view.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-end">
-            {/* Admin Dashboard Browser Chrome */}
+            {/* Admin Dashboard Browser Chrome (Interactive Overview, Client Insights, Fire Equipment) */}
             <div className="lg:col-span-7">
-              <LightBrowserFrame url="vigilamc.com/dashboard · Agency Control">
-                <div className="relative aspect-[16/10] w-full bg-[#FFF8F2]">
-                  <Image
-                    src="/screenshots/dashboard-fire-1440x900.png"
-                    alt="VigilAMC Admin Dashboard showing agency compliance summary, overdue equipment alerts, and scheduled inspections"
-                    fill
-                    priority
-                    sizes="(min-width: 1024px) 640px, 100vw"
-                    className="object-cover object-top"
-                  />
-                </div>
+              <LightBrowserFrame url={`vigilamc.com/dashboard · ${activeMeta.urlSuffix}`}>
+                <AdminDashboardMockup
+                  variant="hero"
+                  activeView={heroView}
+                  onViewChange={setHeroView}
+                  hideMobileTabs
+                />
               </LightBrowserFrame>
             </div>
 
-            {/* Right Column: Field Technician Phone + On-site Proof Photo side-by-side */}
-            <div className="lg:col-span-5 grid grid-cols-2 gap-4 items-end">
-              <div className="max-w-[205px] mx-auto w-full">
+            {/* Right Column: Live Field Technician Phone App + On-Site GPS Proof Photo */}
+            <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+              <div className="max-w-[226px] mx-auto w-full">
                 <LightPhoneFrame>
-                  <div className="relative aspect-[9/19] w-full bg-[#FFF8F2]">
-                    <Image
-                      src="/screenshots/tech-home.png"
-                      alt="VigilAMC Field Android app home screen with offline sync status and daily tasks"
-                      fill
-                      priority
-                      sizes="(min-width: 1024px) 205px, 45vw"
-                      className="object-cover object-top"
-                    />
-                  </div>
+                  <TechnicianAppMockup variant="hero" />
                 </LightPhoneFrame>
               </div>
 
-              <div className="rounded-2xl bg-white p-2.5 border border-[#E7E5E4] shadow-[0_18px_40px_-20px_rgba(28,25,23,0.20)]">
+              <div className="max-w-[240px] sm:max-w-none mx-auto w-full rounded-2xl bg-white p-2.5 border border-[#E7E5E4] shadow-[0_18px_40px_-20px_rgba(28,25,23,0.20)]">
                 <div className="relative aspect-[3/4] w-full rounded-xl overflow-hidden bg-[#FFF8F2]">
                   <Image
                     src={heroTechnician}
@@ -140,6 +203,15 @@ export function HeroSection() {
                     sizes="(min-width: 1024px) 220px, 45vw"
                     className="object-cover object-[70%_30%]"
                   />
+                  <div className="absolute inset-x-2 bottom-2 rounded-lg bg-[#1C1917]/80 backdrop-blur-xs px-2.5 py-1.5 text-[10px] font-mono text-white">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-bold">EXT-104</span>
+                      <span className="text-[#6EE7B7] font-bold">±4m GPS</span>
+                    </div>
+                    <div className="text-[9px] text-white/85 truncate">
+                      28.6279° N, 77.3649° E
+                    </div>
+                  </div>
                 </div>
                 <div className="pt-2.5 px-1 flex items-center justify-between gap-2 text-[11px] font-semibold text-[#1C1917]">
                   <span className="inline-flex items-center gap-1">

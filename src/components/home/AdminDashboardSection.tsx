@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import {
   CalendarClock,
@@ -13,11 +13,50 @@ import {
   ArrowRight,
   RotateCw,
   MapPin,
+  LayoutDashboard,
+  ShieldCheck,
+  Flame,
 } from 'lucide-react';
 import { AppleReveal } from './AppleReveal';
 import { LightBrowserFrame } from './DeviceFrames';
+import {
+  AdminDashboardMockup,
+  type AdminMockupView,
+} from './mockups/AdminDashboardMockup';
+
+const DASHBOARD_MODULES: {
+  id: AdminMockupView;
+  label: string;
+  urlSuffix: string;
+  caption: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  {
+    id: 'OVERVIEW',
+    label: 'Overview Summary',
+    urlSuffix: 'Overview',
+    caption: 'Live overdue alerts, 30-day schedule queue, open repairs, and field velocity curve.',
+    icon: LayoutDashboard,
+  },
+  {
+    id: 'CLIENT_INSIGHTS',
+    label: 'Client Insights Portal',
+    urlSuffix: 'Client Insights',
+    caption: 'Portfolio compliance rates, 30-day expiry exposure, and signed Form B delivery receipts.',
+    icon: ShieldCheck,
+  },
+  {
+    id: 'FIRE_EQUIPMENT',
+    label: 'Fire Equipment Registry',
+    urlSuffix: 'Fire Equipment',
+    caption: 'Searchable Asset Tag ID register with live status chips and one-click AMC scheduling.',
+    icon: Flame,
+  },
+];
 
 export function AdminDashboardSection({ showDemoCta = false }: { showDemoCta?: boolean }) {
+  const [activeView, setActiveView] = useState<AdminMockupView>('OVERVIEW');
+  const activeMeta = DASHBOARD_MODULES.find((m) => m.id === activeView) ?? DASHBOARD_MODULES[0];
   return (
     <section
       id="admin-dashboard"
@@ -26,7 +65,7 @@ export function AdminDashboardSection({ showDemoCta = false }: { showDemoCta?: b
     >
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
-        <AppleReveal className="text-center max-w-[760px] mx-auto mb-16 sm:mb-20">
+        <AppleReveal className="text-center max-w-[760px] mx-auto mb-10 sm:mb-12">
           <p className="text-xs sm:text-[13px] font-bold uppercase tracking-[0.12em] text-[#C2410C] mb-3">
             Admin Dashboard · The office, organized
           </p>
@@ -39,6 +78,52 @@ export function AdminDashboardSection({ showDemoCta = false }: { showDemoCta?: b
           <p className="mt-4 text-[17px] sm:text-[18px] text-[#44403C] max-w-[600px] mx-auto leading-relaxed">
             Keep equipment registers, service reminders, repair jobs, and Form B reports in one workspace instead of scattered spreadsheets.
           </p>
+        </AppleReveal>
+
+        {/* Interactive Full-Width Admin Dashboard Explorer */}
+        <AppleReveal className="mb-16 sm:mb-24 max-w-[1060px] mx-auto">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div
+              role="tablist"
+              aria-label="Admin dashboard interactive views"
+              className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#FFF8F2] border border-[#FED7AA]"
+            >
+              {DASHBOARD_MODULES.map((mod) => {
+                const Icon = mod.icon;
+                const selected = activeView === mod.id;
+                return (
+                  <button
+                    key={mod.id}
+                    type="button"
+                    role="tab"
+                    data-testid={`admin-section-tab-${mod.id.toLowerCase()}`}
+                    aria-selected={selected}
+                    onClick={() => setActiveView(mod.id)}
+                    className={`min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                      selected
+                        ? 'bg-[#C2410C] text-white shadow-2xs'
+                        : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{mod.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs text-[#44403C] font-medium sm:text-right max-w-md">
+              {activeMeta.caption}
+            </p>
+          </div>
+
+          <LightBrowserFrame url={`app.vigilamc.com/dashboard · ${activeMeta.urlSuffix}`}>
+            <AdminDashboardMockup
+              variant="full"
+              activeView={activeView}
+              onViewChange={setActiveView}
+              hideMobileTabs
+            />
+          </LightBrowserFrame>
         </AppleReveal>
 
         <div className="space-y-16 sm:space-y-24">

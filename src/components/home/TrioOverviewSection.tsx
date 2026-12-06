@@ -2,10 +2,12 @@
 
 import React from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { ArrowRight, CheckCircle2, Smartphone, LayoutDashboard, Building2 } from 'lucide-react';
 import { AppleReveal } from './AppleReveal';
 import { LightBrowserFrame, LightPhoneFrame } from './DeviceFrames';
+import { TechnicianAppMockup } from './mockups/TechnicianAppMockup';
+import { AdminDashboardMockup } from './mockups/AdminDashboardMockup';
+import { ClientPortalMockup } from './mockups/ClientPortalMockup';
 
 export function TrioOverviewSection() {
   return (
@@ -48,18 +50,10 @@ export function TrioOverviewSection() {
               className="group h-full rounded-3xl bg-[#FFF8F2] border border-[#FED7AA]/80 p-6 sm:p-7 flex flex-col hover:-translate-y-0.5 hover:border-[#EA580C]/50 shadow-[0_16px_40px_-24px_rgba(28,25,23,0.14)] transition-all duration-200"
             >
               <div>
-                <div className="mb-6 flex justify-center bg-white rounded-2xl p-5 border border-[#FED7AA]/60">
-                  <div className="w-[140px]">
+                <div className="mb-6 flex items-center justify-center bg-white rounded-2xl p-4 border border-[#FED7AA]/60 lg:h-[325px]">
+                  <div className="w-[138px]">
                     <LightPhoneFrame>
-                      <div className="relative aspect-[9/19] w-full bg-[#FFF8F2]">
-                        <Image
-                          src="/screenshots/tech-home.png"
-                          alt="VigilAMC Technician App mobile interface"
-                          fill
-                          sizes="140px"
-                          className="object-cover object-top"
-                        />
-                      </div>
+                      <TechnicianAppMockup variant="compact" />
                     </LightPhoneFrame>
                   </div>
                 </div>
@@ -106,17 +100,9 @@ export function TrioOverviewSection() {
               className="group h-full rounded-3xl bg-[#FFF8F2] border border-[#FED7AA]/80 p-6 sm:p-7 flex flex-col hover:-translate-y-0.5 hover:border-[#EA580C]/50 shadow-[0_16px_40px_-24px_rgba(28,25,23,0.14)] transition-all duration-200"
             >
               <div>
-                <div className="mb-6 bg-white rounded-2xl p-4 border border-[#FED7AA]/60 flex items-center justify-center min-h-[270px]">
-                  <LightBrowserFrame url="app.vigilamc.com/dashboard" className="w-full">
-                    <div className="relative aspect-[16/10] w-full bg-[#FFF8F2]">
-                      <Image
-                        src="/screenshots/dashboard-fire-1440x900.png"
-                        alt="VigilAMC Admin Dashboard browser interface"
-                        fill
-                        sizes="(min-width: 1024px) 340px, 90vw"
-                        className="object-cover object-top"
-                      />
-                    </div>
+                <div className="mb-6 bg-white rounded-2xl p-3.5 border border-[#FED7AA]/60 flex items-center justify-center min-h-[270px] lg:h-[325px]">
+                  <LightBrowserFrame url="app.vigilamc.com/dashboard · Overview" className="w-full">
+                    <AdminDashboardMockup variant="compact" />
                   </LightBrowserFrame>
                 </div>
 
@@ -162,37 +148,9 @@ export function TrioOverviewSection() {
               className="group h-full rounded-3xl bg-[#FFF8F2] border border-[#FED7AA]/80 p-6 sm:p-7 flex flex-col hover:-translate-y-0.5 hover:border-[#EA580C]/50 shadow-[0_16px_40px_-24px_rgba(28,25,23,0.14)] transition-all duration-200"
             >
               <div>
-                <div className="mb-6 bg-white rounded-2xl p-4 border border-[#FED7AA]/60 flex items-center justify-center min-h-[270px]">
-                  <LightBrowserFrame url="portal.vigilamc.com" className="w-full">
-                    <div className="aspect-[16/10] w-full bg-[#FFF8F2] p-3.5 flex flex-col justify-between text-left">
-                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#FED7AA]/70">
-                        <div>
-                          <div className="text-[11px] font-bold text-[#1C1917]">Horizon IT Park</div>
-                          <div className="text-[10px] text-[#44403C]">Client Compliance Portal</div>
-                        </div>
-                        <span className="px-2 py-0.5 rounded-full bg-[#D1FAE5] text-[#065F46] text-[10px] font-bold">
-                          98% OK
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-3 gap-1.5 my-2">
-                        <div className="rounded-lg bg-white p-2 border border-[#059669]/40">
-                          <div className="text-[10px] font-semibold text-[#44403C]">OK</div>
-                          <div className="text-xs font-bold text-[#047857]">142</div>
-                        </div>
-                        <div className="rounded-lg bg-white p-2 border border-[#D97706]/40">
-                          <div className="text-[10px] font-semibold text-[#44403C]">Due</div>
-                          <div className="text-xs font-bold text-[#B45309]">4</div>
-                        </div>
-                        <div className="rounded-lg bg-white p-2 border border-[#DC2626]/40">
-                          <div className="text-[10px] font-semibold text-[#44403C]">Expired</div>
-                          <div className="text-xs font-bold text-[#B91C1C]">0</div>
-                        </div>
-                      </div>
-                      <div className="rounded-lg bg-white px-2.5 py-2 border border-[#E7E5E4] flex items-center justify-between">
-                        <span className="text-[10px] font-semibold text-[#1C1917]">Form B · Q3 Report</span>
-                        <span className="text-[10px] font-bold text-[#C2410C]">Receipt Signed</span>
-                      </div>
-                    </div>
+                <div className="mb-6 bg-white rounded-2xl p-3.5 border border-[#FED7AA]/60 flex items-center justify-center min-h-[270px] lg:h-[325px]">
+                  <LightBrowserFrame url="portal.vigilamc.com · Client Insights" className="w-full">
+                    <ClientPortalMockup variant="compact" />
                   </LightBrowserFrame>
                 </div>
 
