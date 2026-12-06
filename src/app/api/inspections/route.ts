@@ -21,6 +21,7 @@ export async function GET(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const buildingId = searchParams.get('buildingId');
+    const approvalStatusParam = (searchParams.get('approvalStatus') || '').trim().toUpperCase();
 
     const isTechnician = auth.profile?.role === 'TECHNICIAN';
     const where: any = {
@@ -28,6 +29,9 @@ export async function GET(request: Request) {
     };
     if (buildingId && buildingId !== 'ALL') {
       where.buildingId = buildingId;
+    }
+    if (approvalStatusParam && ['APPROVED', 'PENDING', 'RETURNED'].includes(approvalStatusParam)) {
+      where.approvalStatus = approvalStatusParam;
     }
     if (isTechnician) {
       where.OR = [
@@ -49,6 +53,7 @@ export async function GET(request: Request) {
         equipment: {
           select: { id: true, qrCode: true, type: true, capacity: true, location: true, status: true },
         },
+        technician: { select: { id: true, fullName: true, email: true, employeeId: true } },
         issues: true,
         partsUsed: true,
         inspectionPhotos: {
@@ -58,7 +63,7 @@ export async function GET(request: Request) {
         defects: true,
       },
       orderBy: { date: 'desc' },
-      take: 50,
+      take: 100,
     });
 
     const inspections = await signInspectionRecords(inspectionsRaw, auth.organization.id);
@@ -194,6 +199,9 @@ export async function POST(request: Request) {
       verifiedEquipmentId = verifiedEq.id;
     }
 
+    const isAdminActor = auth.profile?.role === 'ORG_ADMIN' || auth.profile?.role === 'SUPER_ADMIN';
+    const now = new Date();
+
     const inspection = await (db as any).inspection.create({
       data: {
         organizationId: auth.organization.id,
@@ -202,6 +210,9 @@ export async function POST(request: Request) {
         technicianId: resolvedTechId,
         technicianName: resolvedTechName,
         status: status || 'PASSED',
+        approvalStatus: isAdminActor ? 'APPROVED' : 'PENDING',
+        approvedAt: isAdminActor ? now : null,
+        approvedByUserId: isAdminActor ? auth.user.id : null,
         checklist: typeof checklist === 'string' ? checklist : JSON.stringify(checklist || {}),
         pressureGauge: pressureGauge || (status === 'FAILED' ? 'LOW' : 'NORMAL'),
         overallCondition: overallCondition || (status === 'FAILED' ? 'NEEDS_ATTENTION' : 'GOOD'),
@@ -270,29 +281,33 @@ export async function POST(request: Request) {
       const nextDueStr = addCalendarMonths(todayStr, months);
       const isDefect = status === 'FAILED' || status === 'SERVICE_REQUIRED' || status === 'REPLACEMENT_REQUIRED';
 
-      await (db as any).equipment.updateMany({
-        where: { id: verifiedEquipmentId, organizationId: auth.organization.id },
-        data: {
-          lastServiceDate: toDbDate(todayStr),
-          nextDueDate: toDbDate(isDefect ? todayStr : nextDueStr),
-          status: isDefect ? 'DEFECTIVE' : 'COMPLIANT',
-          ...(primaryPhotoUrl ? { photoUrl: primaryPhotoUrl } : {}),
-        },
-      });
+      // Only publish Equipment compliance status & ServiceLog immediately for admin-logged entries.
+      // Technician submissions remain in PENDING approval until an agency admin clicks Approve.
+      if (isAdminActor) {
+        await (db as any).equipment.updateMany({
+          where: { id: verifiedEquipmentId, organizationId: auth.organization.id },
+          data: {
+            lastServiceDate: toDbDate(todayStr),
+            nextDueDate: toDbDate(isDefect ? todayStr : nextDueStr),
+            status: isDefect ? 'DEFECTIVE' : 'COMPLIANT',
+            ...(primaryPhotoUrl ? { photoUrl: primaryPhotoUrl } : {}),
+          },
+        });
 
-      // Also create a ServiceLog so history is complete everywhere
-      await (db as any).serviceLog.create({
-        data: {
-          equipmentId: verifiedEquipmentId,
-          technicianName: resolvedTechName,
-          servicedAt: toDbDate(todayStr),
-          nextDueDate: toDbDate(isDefect ? todayStr : nextDueStr),
-          actionType: isDefect
-            ? `Defect Flagged: ${Array.isArray(issueChips) && issueChips.length > 0 ? issueChips.join(', ') : 'Refill / Repair Needed'}`
-            : 'GPS Field Inspection Verified (PASS)',
-          notes: remarks || (isDefect ? 'Flagged for repair/refill during field check' : 'Passed field inspection check'),
-        },
-      });
+        // Also create a ServiceLog so history is complete everywhere
+        await (db as any).serviceLog.create({
+          data: {
+            equipmentId: verifiedEquipmentId,
+            technicianName: resolvedTechName,
+            servicedAt: toDbDate(todayStr),
+            nextDueDate: toDbDate(isDefect ? todayStr : nextDueStr),
+            actionType: isDefect
+              ? `Defect Flagged: ${Array.isArray(issueChips) && issueChips.length > 0 ? issueChips.join(', ') : 'Refill / Repair Needed'}`
+              : 'GPS Field Inspection Verified (PASS)',
+            notes: remarks || (isDefect ? 'Flagged for repair/refill during field check' : 'Passed field inspection check'),
+          },
+        });
+      }
 
       // If defect flagged, create Defect + WorkOrder automatically so admin sees it in Repairs & Work Orders!
       if (isDefect) {

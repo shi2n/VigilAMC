@@ -29,6 +29,8 @@ interface InspectionsViewProps {
   showToast: (msg: string) => void;
   onOpenImport?: () => void;
   initialInspections?: any[];
+  pendingApprovalsCount?: number;
+  onOpenApprovalsQueue?: () => void;
   initialTechnicians?: any[];
   buildings?: any[];
   equipments?: any[];
@@ -41,6 +43,8 @@ export function InspectionsView({
   showToast,
   onOpenImport,
   initialInspections,
+  pendingApprovalsCount = 0,
+  onOpenApprovalsQueue,
   initialTechnicians,
   buildings = [],
   equipments = [],
@@ -114,7 +118,7 @@ export function InspectionsView({
       if (onRefreshDashboard) {
         await onRefreshDashboard();
       } else {
-        const res = await fetch('/api/inspections');
+        const res = await fetch('/api/inspections?approvalStatus=APPROVED', { cache: 'no-store' });
         const json = await res.json();
         if (res.ok) {
           setInspections(json.inspections || []);
@@ -218,14 +222,21 @@ export function InspectionsView({
     return null;
   };
 
-  const filteredInspections = inspections.filter((ins) => {
+  // Only approved inspections are published in Field Inspections & Form B certificates
+  const approvedInspections = inspections.filter((ins) => ins.approvalStatus === 'APPROVED');
+
+  const filteredInspections = approvedInspections.filter((ins) => {
     const matchesSearch =
       (ins.building?.name && ins.building.name.toLowerCase().includes(search.toLowerCase())) ||
       (ins.technicianName && ins.technicianName.toLowerCase().includes(search.toLowerCase())) ||
       (ins.equipment?.qrCode && ins.equipment.qrCode.toLowerCase().includes(search.toLowerCase())) ||
       (ins.equipment?.type && ins.equipment.type.toLowerCase().includes(search.toLowerCase()));
 
-    const matchesStatus = statusFilter === 'ALL' || ins.status === statusFilter;
+    const matchesStatus =
+      statusFilter === 'ALL' ||
+      (statusFilter === 'SERVICE_REQUIRED'
+        ? ins.status === 'SERVICE_REQUIRED' || ins.status === 'FAILED'
+        : ins.status === statusFilter);
     return matchesSearch && matchesStatus;
   });
 
@@ -243,14 +254,27 @@ export function InspectionsView({
             {t?.inspectionsSubtitle || 'Every inspection your technicians completed on-site — results, photos, and proof of visit.'}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowHelpModal(true)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#FED7AA] text-slate-700 hover:text-[#C2410C] text-xs font-bold transition-all shadow-xs self-start sm:self-auto"
-        >
-          <HelpCircle className="w-3.5 h-3.5 text-[#C2410C]" />
-          <span>What do these mean?</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {pendingApprovalsCount > 0 && onOpenApprovalsQueue && (
+            <button
+              type="button"
+              onClick={onOpenApprovalsQueue}
+              data-testid="inspections-pending-approvals-cta"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FFF0E6] hover:bg-[#FED7AA] border border-[#EA580C]/30 text-[#C2410C] text-xs font-bold transition-all shadow-xs"
+            >
+              <span>{pendingApprovalsCount} pending approval</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowHelpModal(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#FED7AA] text-slate-700 hover:text-[#C2410C] text-xs font-bold transition-all shadow-xs"
+          >
+            <HelpCircle className="w-3.5 h-3.5 text-[#C2410C]" />
+            <span>What do these mean?</span>
+          </button>
+        </div>
       </div>
 
       {/* Search & Filter Bar */}
@@ -276,7 +300,7 @@ export function InspectionsView({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              {t?.filterAll || 'All'} ({inspections.length})
+              {t?.filterAll || 'All'} ({approvedInspections.length})
             </button>
             <button
               onClick={() => setStatusFilter('PASSED')}
@@ -286,7 +310,7 @@ export function InspectionsView({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              {t?.filterPassed || 'Passed'} ({inspections.filter((i) => i.status === 'PASSED').length})
+              {t?.filterPassed || 'Passed'} ({approvedInspections.filter((i) => i.status === 'PASSED').length})
             </button>
             <button
               onClick={() => setStatusFilter('SERVICE_REQUIRED')}
@@ -296,7 +320,7 @@ export function InspectionsView({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              {t?.filterActionNeeded || 'Action Needed'} ({inspections.filter((i) => i.status === 'SERVICE_REQUIRED' || i.status === 'FAILED').length})
+              {t?.filterActionNeeded || 'Action Needed'} ({approvedInspections.filter((i) => i.status === 'SERVICE_REQUIRED' || i.status === 'FAILED').length})
             </button>
           </div>
         </div>
@@ -404,7 +428,7 @@ export function InspectionsView({
                         )}
                       </td>
                       <td className="py-3.5 px-4 text-right">
-                        {ins.building?.id && (
+                        {ins.building?.id && ins.approvalStatus === 'APPROVED' && (
                           <Link
                             href={`/report/${ins.building.id}`} target="_blank" rel="noopener noreferrer"
                             className="text-[#C2410C] hover:underline font-bold inline-flex items-center gap-1"

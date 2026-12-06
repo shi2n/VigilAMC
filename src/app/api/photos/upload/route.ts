@@ -9,6 +9,7 @@ import {
 } from '@/lib/evidencePhotos';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 // Allow slightly larger Content-Length for multipart boundaries or base64 JSON wrapper
 const MAX_REQUEST_ENVELOPE_BYTES = Math.floor(4.4 * 1024 * 1024);

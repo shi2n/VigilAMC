@@ -23,9 +23,9 @@ import {
   validateImageBytes,
 } from '@/lib/imageIntegrity';
 
-const PHOTO_UPLOAD_TIMEOUT_MS = 30_000;
-const SYNC_REQUEST_TIMEOUT_MS = 25_000;
-const STUCK_UPLOADING_THRESHOLD_MS = 45_000;
+const PHOTO_UPLOAD_TIMEOUT_MS = 90_000;
+const SYNC_REQUEST_TIMEOUT_MS = 45_000;
+const STUCK_UPLOADING_THRESHOLD_MS = 120_000;
 const DEFAULT_PHOTO_CONCURRENCY = 2;
 
 export interface PhotoUploadProgressEvent {
@@ -1646,7 +1646,7 @@ async function performDrain(options?: DrainOptions): Promise<DrainResult> {
       let permanentPhotoBlock = false;
 
       for (const pid of pendingPhotoIds) {
-        const qp = await getQueuedPhoto(pid);
+        let qp = await getQueuedPhoto(pid);
         if (!qp) {
           blockingError = 'Queued photo missing from local storage — please retake photo.';
           permanentPhotoBlock = true;
@@ -1656,6 +1656,40 @@ async function performDrain(options?: DrainOptions): Promise<DrainResult> {
           blockingError = qp.lastError || 'Saved photo is unreadable — please retake photo.';
           permanentPhotoBlock = true;
           break;
+        }
+        // If this linked photo was enqueued after Phase 1 started (still PENDING and ready),
+        // upload it synchronously now and wait for the confirmed storage URL before syncing the inspection.
+        if (qp.status === 'PENDING' && isItemReadyForRetry(qp, options?.force)) {
+          const inlineUp = await uploadSinglePhotoItem(qp, authHeader, {
+            queueIndex: 1,
+            queueTotal: pendingPhotoIds.length,
+            onPhotoProgress: options?.onPhotoProgress,
+          });
+          if (inlineUp.refreshedAuthHeader) {
+            authHeader = inlineUp.refreshedAuthHeader;
+          }
+          if (inlineUp.authRequired) {
+            return {
+              success: false,
+              syncedCount,
+              failedCount,
+              uploadedPhotosCount,
+              failedPhotosCount: failedPhotosCount + 1,
+              errors: [inlineUp.error || 'Session expired. Please sign in to upload saved photos.'],
+              authRequired: true,
+            };
+          }
+          if (inlineUp.ok && inlineUp.storageUrl) {
+            uploadedPhotosCount++;
+          } else {
+            failedPhotosCount++;
+          }
+          qp = await getQueuedPhoto(pid);
+          if (!qp) {
+            blockingError = 'Queued photo missing from local storage — please retake photo.';
+            permanentPhotoBlock = true;
+            break;
+          }
         }
         if (qp.status !== 'UPLOADED' || !qp.uploadedStorageUrl || !qp.uploadedStorageUrl.startsWith('https://')) {
           blockingError = qp.lastError || 'Photo upload pending — waiting for confirmed upload.';

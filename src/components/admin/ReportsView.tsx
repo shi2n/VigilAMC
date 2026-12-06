@@ -91,7 +91,7 @@ export function ReportsView({
             );
 
       const approvedInspections = (inspections || []).filter(
-        (insp: any) => !insp.approvalStatus || insp.approvalStatus === 'APPROVED'
+        (insp: any) => insp.approvalStatus === 'APPROVED'
       );
 
       const rows = allAssets.map((eq: any) => {

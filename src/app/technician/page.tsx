@@ -1903,7 +1903,11 @@ export default function TechnicianPWA() {
   // 9. SUBMIT CHECK SHEET: ENQUEUE PHOTO BLOB FIRST -> CONFIRMED UPLOAD -> SYNC RECORD
   // ----------------------------------------------------------------------------------
   const handleSubmitChecksheet = async () => {
-    if (!selectedBuilding || !activeAssetInspection) return;
+    if (!selectedBuilding || !activeAssetInspection || submittingInspection) return;
+    if (isProcessingPhoto) {
+      triggerToast('Processing photo evidence, please wait a moment...');
+      return;
+    }
     setSubmittingInspection(true);
     setInspPhotoUploadError(null);
 

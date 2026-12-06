@@ -1,17 +1,19 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import {
   CheckCircle2,
   RotateCcw,
   AlertTriangle,
   Building2,
   User,
-  Camera,
   Calendar,
   Flag,
   X,
   ShieldCheck,
+  RefreshCw,
+  ChevronRight,
 } from 'lucide-react';
 import type { AdminDictionary } from '@/lib/i18n/admin';
 import { safeFormatDueDate } from '@/lib/dates';
@@ -86,17 +88,61 @@ export function ApprovalsQueueView({
   const [filter, setFilter] = useState<'PENDING' | 'APPROVED' | 'RETURNED' | 'ALL'>('PENDING');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [loadingQueue, setLoadingQueue] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Return-with-note modal state
   const [returnTarget, setReturnTarget] = useState<any | null>(null);
   const [returnNote, setReturnNote] = useState('');
   const [returnError, setReturnError] = useState('');
 
+  const fetchApprovalsQueue = useCallback(async () => {
+    try {
+      setLoadingQueue(true);
+      setLoadError(null);
+      const res = await fetch('/api/admin/approvals?status=ALL', {
+        cache: 'no-store',
+        credentials: 'include',
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = json?.error || `Failed to load approvals queue (HTTP ${res.status})`;
+        setLoadError(msg);
+        showToast(msg);
+        return;
+      }
+      if (Array.isArray(json.inspections)) {
+        setItems(json.inspections);
+      }
+    } catch (err: any) {
+      const msg = err?.message || 'Network error while loading approvals queue';
+      setLoadError(msg);
+      showToast(msg);
+    } finally {
+      setLoadingQueue(false);
+    }
+  }, [showToast]);
+
   useEffect(() => {
-    if (Array.isArray(initialInspections)) {
+    if (Array.isArray(initialInspections) && initialInspections.length > 0 && items.length === 0) {
       setItems(initialInspections);
     }
-  }, [initialInspections]);
+  }, [initialInspections, items.length]);
+
+  useEffect(() => {
+    void fetchApprovalsQueue();
+  }, [fetchApprovalsQueue]);
+
+  const formatTimestamp = (raw?: string | Date | null): string => {
+    if (!raw) return '';
+    const dt = new Date(raw);
+    if (isNaN(dt.getTime())) return '';
+    return dt.toLocaleTimeString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    });
+  };
 
   const pendingItems = items.filter((i) => (i.approvalStatus || 'PENDING') === 'PENDING');
   const approvedItems = items.filter((i) => i.approvalStatus === 'APPROVED');
@@ -158,13 +204,14 @@ export function ApprovalsQueueView({
       }
       showToast(
         idsToApprove.length === 1
-          ? 'Inspection approved for Form-B report!'
-          : `${idsToApprove.length} inspections approved!`
+          ? 'Inspection approved and published to Field Inspections & Form-B report!'
+          : `${idsToApprove.length} inspections approved and published!`
       );
-      await onRefreshDashboard();
+      await Promise.all([fetchApprovalsQueue(), Promise.resolve(onRefreshDashboard())]);
     } catch (err: any) {
       setItems(snapshot);
       showToast(err?.message || 'Network error while approving inspection');
+      await fetchApprovalsQueue();
     } finally {
       setSubmitting(false);
     }
@@ -210,11 +257,12 @@ export function ApprovalsQueueView({
       setReturnTarget(null);
       setReturnNote('');
       setReturnError('');
-      await onRefreshDashboard();
+      await Promise.all([fetchApprovalsQueue(), Promise.resolve(onRefreshDashboard())]);
     } catch (err: any) {
       setItems(snapshot);
       setReturnError(err?.message || 'Network error');
       showToast(err?.message || 'Network error');
+      await fetchApprovalsQueue();
     } finally {
       setSubmitting(false);
     }
@@ -291,8 +339,37 @@ export function ApprovalsQueueView({
               </span>
             </button>
           )}
+
+          <button
+            type="button"
+            disabled={loadingQueue}
+            onClick={() => void fetchApprovalsQueue()}
+            className="p-2 rounded-xl bg-white border border-[#FED7AA] hover:bg-[#FFF8F2] text-[#44403C] hover:text-[#C2410C] transition-colors"
+            title="Refresh approvals queue"
+          >
+            <RefreshCw className={`w-4 h-4 ${loadingQueue ? 'animate-spin text-[#C2410C]' : ''}`} />
+          </button>
         </div>
       </div>
+
+      {loadError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800"
+        >
+          <div className="flex items-center gap-2 font-semibold">
+            <AlertTriangle className="w-4 h-4 text-[#DC2626] shrink-0" />
+            <span>{loadError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void fetchApprovalsQueue()}
+            className="px-2.5 py-1 rounded-lg bg-white border border-rose-300 text-rose-700 hover:bg-rose-100 font-bold shrink-0"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Queue List */}
       <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden shadow-xs">
@@ -362,6 +439,11 @@ export function ApprovalsQueueView({
                             {safeFormatDueDate(ins.date || ins.createdAt, 'Not scheduled')}
                           </span>
                         </div>
+                        {formatTimestamp(ins.date || ins.createdAt) && (
+                          <div className="text-[10px] text-[#64748B] mt-0.5 pl-5">
+                            {formatTimestamp(ins.date || ins.createdAt)}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3.5 px-4">
                         <div className="font-bold text-[#1C1917] flex items-center gap-1.5">
@@ -399,9 +481,24 @@ export function ApprovalsQueueView({
                       </td>
                       <td className="py-3.5 px-4">
                         {approvalSt === 'APPROVED' ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#059669] border border-emerald-200 text-[10px] font-bold uppercase">
-                            ✓ APPROVED
-                          </span>
+                          <div className="space-y-1">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#059669] border border-emerald-200 text-[10px] font-bold uppercase">
+                              ✓ APPROVED
+                            </span>
+                            {ins.building?.id && (
+                              <div>
+                                <Link
+                                  href={`/report/${ins.building.id}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#C2410C] hover:underline"
+                                >
+                                  <span>Form B Report</span>
+                                  <ChevronRight className="w-3 h-3" />
+                                </Link>
+                              </div>
+                            )}
+                          </div>
                         ) : approvalSt === 'RETURNED' ? (
                           <div className="space-y-1">
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-50 text-[#DC2626] border border-rose-200 text-[10px] font-bold uppercase">

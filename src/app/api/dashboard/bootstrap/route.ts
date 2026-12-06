@@ -164,6 +164,7 @@ export async function GET(request: Request) {
             select: { id: true, name: true, client: { select: { name: true } } },
           },
           inspections: {
+            where: { approvalStatus: 'APPROVED' },
             orderBy: { date: 'desc' },
             take: 1,
             select: {
@@ -234,6 +235,7 @@ export async function GET(request: Request) {
             },
           },
           building: { select: { id: true, name: true, address: true } },
+          technician: { select: { id: true, fullName: true, email: true, employeeId: true } },
           equipment: {
             select: {
               id: true,
@@ -247,7 +249,7 @@ export async function GET(request: Request) {
           job: { select: { id: true, jobNumber: true, title: true } },
         },
         orderBy: { date: 'desc' },
-        take: 50,
+        take: 150,
       }),
       (db as any).workOrder.findMany({
         where: { organizationId },
@@ -385,22 +387,31 @@ export async function GET(request: Request) {
       }
     }
 
-    // Count pending approvals per building in-memory
+    // Count pending approvals per building & track latest APPROVED inspection per building
+    const approvedInspectionsRaw = inspectionsRaw.filter(
+      (ins: any) => ins.approvalStatus === 'APPROVED'
+    );
+    const pendingApprovalsTotal = inspectionsRaw.filter(
+      (ins: any) => (ins.approvalStatus || 'PENDING') === 'PENDING'
+    ).length;
+
     const pendingApprovalsByBuilding = new Map<string, number>();
     const latestInspectionByBuilding = new Map<string, Date>();
     for (const ins of inspectionsRaw) {
       if (ins.buildingId) {
-        if (ins.approvalStatus === 'PENDING') {
+        if ((ins.approvalStatus || 'PENDING') === 'PENDING') {
           pendingApprovalsByBuilding.set(
             ins.buildingId,
             (pendingApprovalsByBuilding.get(ins.buildingId) || 0) + 1
           );
         }
-        const dt = new Date(ins.date || ins.createdAt);
-        if (!isNaN(dt.getTime())) {
-          const prev = latestInspectionByBuilding.get(ins.buildingId);
-          if (!prev || dt > prev) {
-            latestInspectionByBuilding.set(ins.buildingId, dt);
+        if (ins.approvalStatus === 'APPROVED') {
+          const dt = new Date(ins.date || ins.createdAt);
+          if (!isNaN(dt.getTime())) {
+            const prev = latestInspectionByBuilding.get(ins.buildingId);
+            if (!prev || dt > prev) {
+              latestInspectionByBuilding.set(ins.buildingId, dt);
+            }
           }
         }
       }
@@ -677,7 +688,7 @@ export async function GET(request: Request) {
         : 0;
 
     const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    const inspectionsThisWeek = inspectionsRaw.filter(
+    const inspectionsThisWeek = approvedInspectionsRaw.filter(
       (ins: any) => new Date(ins.date || ins.createdAt) >= sevenDaysAgo
     ).length;
 
@@ -690,7 +701,8 @@ export async function GET(request: Request) {
       dueInspections: kpiDueCount,
       overdueInspections: kpiOverdueCount,
       inspectionsThisWeek,
-      totalInspections: inspectionsRaw.length,
+      totalInspections: approvedInspectionsRaw.length,
+      pendingApprovalsCount: pendingApprovalsTotal,
       complianceRate,
     };
 
@@ -706,7 +718,7 @@ export async function GET(request: Request) {
     });
 
     const analytics = computeTrendAnalytics({
-      inspections: inspectionsRaw,
+      inspections: approvedInspectionsRaw,
       workOrders: workOrdersRaw,
       totalAssets: evaluatedEquipments.length,
     });

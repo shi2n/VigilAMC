@@ -2485,7 +2485,7 @@ export default function AdminDashboardPage() {
                               : 'text-slate-600 hover:text-slate-900 bg-slate-50'
                           }`}
                         >
-                          Field Inspections ({inspectionsList.length})
+                          Field Inspections ({inspectionsList.filter((i) => i.approvalStatus === 'APPROVED').length})
                         </button>
                         <button
                           data-testid="subtab-approvals"
@@ -2497,9 +2497,9 @@ export default function AdminDashboardPage() {
                           }`}
                         >
                           <span>Approvals</span>
-                          {inspectionsList.filter((i) => i.approvalStatus === 'PENDING').length > 0 && (
+                          {inspectionsList.filter((i) => (i.approvalStatus || 'PENDING') === 'PENDING').length > 0 && (
                             <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-[#EA580C] text-white font-bold">
-                              {inspectionsList.filter((i) => i.approvalStatus === 'PENDING').length}
+                              {inspectionsList.filter((i) => (i.approvalStatus || 'PENDING') === 'PENDING').length}
                             </span>
                           )}
                         </button>
@@ -2531,7 +2531,11 @@ export default function AdminDashboardPage() {
                   <InspectionsView
                     showToast={showToast}
                     onOpenImport={() => handleOpenImport('INSPECTIONS')}
-                    initialInspections={inspectionsList}
+                    initialInspections={inspectionsList.filter((i) => i.approvalStatus === 'APPROVED')}
+                    pendingApprovalsCount={
+                      inspectionsList.filter((i) => (i.approvalStatus || 'PENDING') === 'PENDING').length
+                    }
+                    onOpenApprovalsQueue={() => setInspectionsWorkSubTab('APPROVALS')}
                     initialTechnicians={techniciansList}
                     buildings={data?.buildings || []}
                     equipments={equipmentsList}

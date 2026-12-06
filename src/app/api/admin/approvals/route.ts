@@ -2,7 +2,12 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { requireAdmin, logAuditActivity } from '@/lib/auth';
 import { notifyOnAssignment } from '@/lib/notify';
-import { EVIDENCE_NO_STORE_HEADERS, signInspectionRecords } from '@/lib/evidencePhotos';
+import { addCalendarMonths, toDateInputString, toDbDate } from '@/lib/dates';
+import {
+  EVIDENCE_NO_STORE_HEADERS,
+  parsePhotosField,
+  signInspectionRecords,
+} from '@/lib/evidencePhotos';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,12 +25,12 @@ export async function GET(request: Request) {
     }
 
     const { searchParams } = new URL(request.url);
-    const statusFilter = searchParams.get('status');
+    const statusFilter = (searchParams.get('status') || '').trim().toUpperCase();
 
     const where: any = {
       organizationId: auth.organization.id,
     };
-    if (statusFilter && statusFilter !== 'ALL') {
+    if (statusFilter && statusFilter !== 'ALL' && ['PENDING', 'APPROVED', 'RETURNED'].includes(statusFilter)) {
       where.approvalStatus = statusFilter;
     }
 
@@ -42,7 +47,7 @@ export async function GET(request: Request) {
         technician: { select: { id: true, fullName: true, email: true, employeeId: true } },
       },
       orderBy: { date: 'desc' },
-      take: 100,
+      take: 200,
     });
 
     const inspections = await signInspectionRecords(inspectionsRaw, auth.organization.id);
@@ -88,7 +93,14 @@ export async function POST(request: Request) {
         },
         include: {
           building: { select: { id: true, name: true } },
-          equipment: { select: { id: true, qrCode: true } },
+          equipment: {
+            select: { id: true, qrCode: true, serviceIntervalMonths: true },
+          },
+          inspectionPhotos: {
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+            select: { photoUrl: true },
+          },
         },
       });
 
@@ -109,7 +121,58 @@ export async function POST(request: Request) {
         },
       });
 
+      const reportLinks: Record<string, string> = {};
+
       for (const row of targetRows) {
+        if (row.buildingId) {
+          reportLinks[row.id] = `/report/${row.buildingId}`;
+        }
+
+        // Publish equipment compliance dates/status & ServiceLog ONLY upon transition into APPROVED
+        if (row.approvalStatus !== 'APPROVED' && row.equipmentId && row.equipment) {
+          const authoritativeDate = row.date ? new Date(row.date) : now;
+          const months = Number(row.equipment.serviceIntervalMonths) || 12;
+          const nextDueStr = addCalendarMonths(toDateInputString(authoritativeDate), months);
+          const nextDueDate = toDbDate(nextDueStr);
+          const isDefect =
+            row.status === 'FAILED' ||
+            row.status === 'SERVICE_REQUIRED' ||
+            row.status === 'REPLACEMENT_REQUIRED';
+          const legacyPhotos = parsePhotosField(row.photos);
+          const primaryPhoto = row.inspectionPhotos?.[0]?.photoUrl || legacyPhotos[0] || null;
+
+          await (db as any).equipment
+            .updateMany({
+              where: { id: row.equipmentId, organizationId: orgId },
+              data: {
+                lastServiceDate: authoritativeDate,
+                nextDueDate: isDefect ? authoritativeDate : nextDueDate,
+                status: isDefect ? 'DEFECTIVE' : 'COMPLIANT',
+                ...(primaryPhoto ? { photoUrl: primaryPhoto } : {}),
+              },
+            })
+            .catch((err: any) => console.warn('Equipment approval publish warning:', err));
+
+          await (db as any).serviceLog
+            .create({
+              data: {
+                equipmentId: row.equipmentId,
+                technicianName: row.technicianName || 'Field Technician',
+                servicedAt: authoritativeDate,
+                nextDueDate: isDefect ? authoritativeDate : nextDueDate,
+                actionType: isDefect
+                  ? 'Defect Verified on Admin Approval'
+                  : months === 12
+                  ? 'Annual Refill & IS 2190 Overhaul (Approved)'
+                  : 'Periodic Maintenance Check (Approved)',
+                notes:
+                  row.remarks ||
+                  `Field Inspection approved by ${auth.profile?.fullName || auth.user.email}`,
+              },
+            })
+            .catch((err: any) => console.warn('ServiceLog approval create warning:', err));
+        }
+
         await logAuditActivity({
           organizationId: orgId,
           userId: auth.user.id,
@@ -123,11 +186,15 @@ export async function POST(request: Request) {
         });
       }
 
-      return NextResponse.json({
-        success: true,
-        approvedCount: targetRows.length,
-        approvedIds: targetRows.map((r: any) => r.id),
-      });
+      return NextResponse.json(
+        {
+          success: true,
+          approvedCount: targetRows.length,
+          approvedIds: targetRows.map((r: any) => r.id),
+          reportLinks,
+        },
+        { headers: EVIDENCE_NO_STORE_HEADERS }
+      );
     }
 
     if (action === 'RETURN') {

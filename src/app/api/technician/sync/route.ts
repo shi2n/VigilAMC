@@ -15,6 +15,7 @@ import {
 import { MAX_SYNC_JSON_BYTES } from '@/lib/imageIntegrity';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 interface NormalizedPhotoInput {
   clientPhotoId: string;
@@ -541,7 +542,8 @@ export async function POST(request: Request) {
             ? status
             : 'PASSED';
 
-          // Create Inspection with confirmed https:// photo URLs
+          // Create Inspection in PENDING approval state so it lands in Agency Dashboard -> Approvals
+          // for manual review before publishing to Field Inspections or Form B reports.
           const inspection = await (db as any).inspection.create({
             data: {
               organizationId,
@@ -550,6 +552,9 @@ export async function POST(request: Request) {
               technicianId: userId,
               technicianName: technicianName || auth.profile?.fullName || 'Field Technician',
               status: safeStatus,
+              approvalStatus: 'PENDING',
+              approvedAt: null,
+              approvedByUserId: null,
               checklist: typeof checklist === 'string' ? checklist : JSON.stringify(checklist || {}),
               pressureGauge: pressureGauge || (safeStatus === 'FAILED' ? 'LOW' : 'NORMAL'),
               overallCondition: overallCondition || (safeStatus === 'FAILED' ? 'NEEDS_ATTENTION' : 'GOOD'),
@@ -600,49 +605,8 @@ export async function POST(request: Request) {
             });
           }
 
-          // Update Equipment & ServiceLog
-          if (validEquipmentId) {
-            const eq = await (db as any).equipment.findUnique({
-              where: { id: validEquipmentId },
-              select: { id: true, qrCode: true, serviceIntervalMonths: true },
-            });
-
-            if (eq) {
-              const months = Number(eq.serviceIntervalMonths) || 12;
-              const nextDueStr = addCalendarMonths(toDateInputString(authoritativeDate), months);
-              const nextDueDate = toDbDate(nextDueStr);
-              const isDefect =
-                safeStatus === 'FAILED' ||
-                safeStatus === 'SERVICE_REQUIRED' ||
-                safeStatus === 'REPLACEMENT_REQUIRED';
-
-              await (db as any).equipment
-                .update({
-                  where: { id: validEquipmentId },
-                  data: {
-                    lastServiceDate: authoritativeDate,
-                    nextDueDate: isDefect ? authoritativeDate : nextDueDate,
-                    status: isDefect ? 'DEFECTIVE' : 'COMPLIANT',
-                    ...(primaryPhoto ? { photoUrl: primaryPhoto } : {}),
-                  },
-                })
-                .catch((err: any) => console.warn('Equipment update warning:', err));
-
-              await (db as any).serviceLog
-                .create({
-                  data: {
-                    equipmentId: validEquipmentId,
-                    technicianName: technicianName || auth.profile?.fullName || 'Field Technician',
-                    servicedAt: authoritativeDate,
-                    nextDueDate,
-                    actionType:
-                      months === 12 ? 'Annual Refill & IS 2190 Overhaul' : 'Periodic Maintenance Check',
-                    notes: remarks || `Field Inspection recorded by ${technicianName || 'Field Technician'}`,
-                  },
-                })
-                .catch((err: any) => console.warn('ServiceLog create warning:', err));
-            }
-          }
+          // NOTE: Equipment compliance dates/status and ServiceLog are updated ONLY when an agency
+          // admin explicitly approves this inspection via POST /api/admin/approvals.
 
           // If linked to a work order, verify tenant & technician assignment before completing
           if (workOrderId) {
@@ -907,17 +871,119 @@ export async function POST(request: Request) {
               });
             }
 
-            // Update Equipment.photoUrl if linked
-            if (primaryPhotoUrl && existingWo.equipmentId) {
-              await (db as any).equipment
-                .update({
-                  where: { id: existingWo.equipmentId },
-                  data: { photoUrl: primaryPhotoUrl },
-                })
-                .catch(() => {});
-            }
+            // When a technician completes a work order / repair, queue a PENDING Inspection record
+            // with all confirmed photo proof so it appears in Agency Dashboard -> Approvals for review
+            // before publishing to Field Inspections / Form B reports.
+            if (isCompleting && existingWo.buildingId) {
+              const woPhotoUrls = confirmedPhotos.map((p) => p.photoUrl);
+              const woRemarksParts = [
+                existingWo.title ? `[Task] ${existingWo.title}` : '[Task Completion]',
+                updated.actionTaken ? `Action: ${updated.actionTaken}` : null,
+                updated.notes || null,
+              ].filter(Boolean);
+              const woRemarks = woRemarksParts.join(' • ');
 
-            if (isCompleting) {
+              const existingPendingInspection = await (db as any).inspection
+                .findFirst({
+                  where: {
+                    organizationId,
+                    buildingId: existingWo.buildingId,
+                    equipmentId: existingWo.equipmentId || null,
+                    technicianId: userId,
+                    date: authoritativeDate,
+                  },
+                  select: { id: true },
+                })
+                .catch(() => null);
+
+              const pendingInspection =
+                existingPendingInspection ||
+                (await (db as any).inspection.create({
+                  data: {
+                    organizationId,
+                    buildingId: existingWo.buildingId,
+                    equipmentId: existingWo.equipmentId || null,
+                    technicianId: userId,
+                    technicianName: auth.profile?.fullName || auth.user.email || 'Field Technician',
+                    status: 'PASSED',
+                    approvalStatus: 'PENDING',
+                    approvedAt: null,
+                    approvedByUserId: null,
+                    checklist: JSON.stringify({
+                      source: 'WORK_ORDER',
+                      workOrderId: updated.id,
+                      actionTaken: updated.actionTaken || 'NO_ACTION',
+                    }),
+                    pressureGauge: 'NORMAL',
+                    overallCondition: 'GOOD',
+                    remarks: woRemarks,
+                    photos: woPhotoUrls.length > 0 ? JSON.stringify(woPhotoUrls) : null,
+                    latitude: latitude != null ? Number(latitude) : null,
+                    longitude: longitude != null ? Number(longitude) : null,
+                    gpsAccuracy: gpsAccuracy != null ? Number(gpsAccuracy) : null,
+                    date: authoritativeDate,
+                  },
+                  select: { id: true },
+                }));
+
+              data.createdInspectionId = pendingInspection.id;
+
+              for (let idx = 0; idx < confirmedPhotos.length; idx++) {
+                const cp = confirmedPhotos[idx];
+                const inspPhotoClientId = sanitizeIdSegment(
+                  `wo-insp-${cp.clientPhotoId}`,
+                  `wo-insp-${updated.id}-${idx}`
+                );
+                await (db as any).inspectionPhoto.upsert({
+                  where: { clientPhotoId: inspPhotoClientId },
+                  update: {
+                    inspectionId: pendingInspection.id,
+                    equipmentId: existingWo.equipmentId || null,
+                    photoUrl: cp.photoUrl,
+                    caption: cp.caption,
+                  },
+                  create: {
+                    inspectionId: pendingInspection.id,
+                    equipmentId: existingWo.equipmentId || null,
+                    clientPhotoId: inspPhotoClientId,
+                    category: cp.category || 'TASK_COMPLETION',
+                    photoUrl: cp.photoUrl,
+                    caption: cp.caption,
+                    capturedAt: cp.capturedAt,
+                    dayOfWeek: cp.dayOfWeek,
+                    latitude: cp.latitude,
+                    longitude: cp.longitude,
+                    gpsAccuracy: cp.gpsAccuracy,
+                    gpsSource: cp.gpsSource,
+                  },
+                });
+              }
+
+              await logAuditActivity({
+                organizationId,
+                userId,
+                userEmail: auth.user.email,
+                action: 'WORK_ORDER_COMPLETED',
+                entityType: 'WorkOrder',
+                entityId: updated.id,
+                details: JSON.stringify({
+                  workOrderId: updated.id,
+                  pendingInspectionId: pendingInspection.id,
+                  title: existingWo.title,
+                  buildingId: existingWo.buildingId,
+                  buildingName: existingWo.building?.name || null,
+                  equipmentId: existingWo.equipmentId || null,
+                  status: 'COMPLETED',
+                  approvalStatus: 'PENDING',
+                  actionTaken: updated.actionTaken || 'NO_ACTION',
+                  notes: updated.notes || null,
+                  photoUrl: primaryPhotoUrl,
+                  photoCount: confirmedPhotos.length,
+                  syncedFromField: true,
+                  clientSyncId,
+                }),
+              }).catch(() => {});
+            } else if (isCompleting) {
               await logAuditActivity({
                 organizationId,
                 userId,
