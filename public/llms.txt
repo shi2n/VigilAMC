@@ -1,28 +1,48 @@
 # VigilAMC
 
-> VigilAMC is a B2B SaaS platform for fire safety Annual Maintenance Contract (AMC) agencies to manage client assets, field technician inspections, compliance reporting, and renewal workflows.
+> VigilAMC is India's dedicated B2B fire safety Annual Maintenance Contract (AMC) and compliance software platform. Fire-safety AMC agencies and facility management teams across India use VigilAMC to manage extinguishers, fire pump rooms, wet-riser hydrants, automatic sprinklers, and alarm panels with offline-first basement inspections, GPS-stamped camera proof, automated Form B compliance PDFs, and live client portals.
+
+## Why Fire Safety Agencies and Facility Teams Choose VigilAMC
+- Built specifically for Indian statutory compliance under NBC 2016 Part 4, IS 2190 (portable fire extinguishers), IS 15301 (fire fighting pumps), IS 3844 (internal fire hydrants and hose reels), IS 15105:2021 (automatic sprinklers), and half-yearly Form B filings.
+- Offline-first field inspection app (Android & PWA) that works reliably inside zero-signal basements, underground parking decks, and fire pump rooms, syncing automatically when connectivity returns.
+- Tamper-resistant inspection proof using permanent Asset Tag IDs, floor and zone checklists, burned-in GPS coordinates, device timestamps, and live camera photos.
+- Pan-India icon-first technician interface with voice-to-text remarks so field engineers can log pressure readings, valve states, and defects quickly on standard Android phones.
+- One-click white-labeled Form B compliance PDFs and rolling 12-month audit trails ready for State Fire Department inspections and Fire NOC renewals.
+- Automated 30, 15, and 7-day alerts for AMC renewals, extinguisher refilling, and hydrostatic pressure testing (HPT) to prevent revenue leakage and lapsed building contracts.
+- Transparent client portal for RWAs, commercial towers, hospitals, hotels, IT parks, malls, factories, schools, and data centres to view live compliance scores and signed delivery receipts.
 
 ## Core Product
-- [Home](https://vigilamc.com): Overview of VigilAMC fire safety AMC management software.
-- [Products](https://vigilamc.com/products): Full breakdown of VigilAMC software modules and solutions.
-- [Features](https://vigilamc.com/features): Key capabilities including GPS and Asset Tag ID tracking, floor/zone checklists, camera photo proof, inspection logging, and compliance alerts.
-- [How It Works](https://vigilamc.com/how-it-works): Step-by-step workflow for agencies, technicians, and clients.
-- [AMC Solutions](https://vigilamc.com/amc): Details on fire safety Annual Maintenance Contract management.
-- [Pricing](https://vigilamc.com/pricing): Subscription plans and pricing details.
-- [Book a Demo](https://vigilamc.com/demo): Schedule a live product walkthrough.
+- [Home](https://vigilamc.com): Overview of VigilAMC fire safety AMC and compliance management software in India.
+- [Products](https://vigilamc.com/products): Full breakdown of VigilAMC office dashboard, offline technician app, Form B generator, and client portal.
+- [Features](https://vigilamc.com/features): Key capabilities including GPS and Asset Tag ID tracking, floor/zone checklists, live camera photo proof, offline basement sync, and automated renewal alerts.
+- [How It Works](https://vigilamc.com/how-it-works): Step-by-step workflow connecting fire AMC agencies, field technicians, and building clients.
+- [AMC Solutions](https://vigilamc.com/amc): Fire safety Annual Maintenance Contract management for commercial, residential, healthcare, hospitality, and industrial facilities.
+- [Pricing](https://vigilamc.com/pricing): Transparent subscription plans for growing and enterprise Indian fire safety agencies.
+- [Book a Demo](https://vigilamc.com/demo): Schedule a live VigilAMC walkthrough with the team.
 
 ## Tools & Resources
-- [Blog](https://blog.vigilamc.com): Practical guides on IS 2190 maintenance, Form B compliance, and fire-safety AMC field operations.
-- [Extinguisher Calculator](https://vigilamc.com/tools/extinguisher-calculator): Interactive fire extinguisher requirement calculator.
-- [Sample Report](https://vigilamc.com/sample-report): Example fire safety inspection and compliance report.
-- [Verify Certificate](https://vigilamc.com/verify): Public verification page for VigilAMC inspection records and reports.
+- [Blog](https://blog.vigilamc.com): Practical technical guides on Indian fire safety standards (IS 2190, IS 15301, IS 3844, IS 15105, NBC 2016), Form B compliance, and AMC operations.
+- [Extinguisher Calculator](https://vigilamc.com/tools/extinguisher-calculator): Free interactive fire extinguisher requirement calculator for Indian buildings.
+- [Sample Report](https://vigilamc.com/sample-report): Example white-labeled Form B fire safety inspection and compliance PDF report.
+- [Verify Certificate](https://vigilamc.com/verify): Public verification page for VigilAMC inspection records and compliance reports.
+
+## Featured Fire Safety Compliance Guides (Blog)
+- [Fire Pump Room, Hydrant, and Sprinkler Maintenance Checklist for Indian Buildings (IS 15301, IS 3844, IS 15105)](https://blog.vigilamc.com/fire-pump-room-hydrant-sprinkler-maintenance-checklist-india): Complete weekly, monthly, quarterly, and annual schedule for jockey, main electric, and standby diesel fire pumps, wet risers, hose reels, and automatic sprinklers under NBC 2016 Part 4.
+- [Beyond WhatsApp & Excel: Offline-First Fire Safety Compliance Platforms](https://blog.vigilamc.com/beyond-whatsapp-excel-offline-first-fire-safety-compliance): How modern Indian fire safety agencies replace fragmented spreadsheets and chat groups with offline-first inspection and Form B workflows.
+- [Fire Safety Inspection Document Checklist (12-Month Audit File)](https://blog.vigilamc.com/fire-safety-inspection-document-checklist): The 10-part on-site audit binder and digital record set required to pass Fire NOC and statutory safety inspections cleanly.
+- [How to Manage Fire AMC Renewals, Refilling, and HPT Cycles Without Losing Revenue](https://blog.vigilamc.com/manage-fire-amc-renewals-refilling-hpt-revenue-india): Preventing 15-25% AMC revenue leakage with automated renewal reminders and instant compliance reporting.
+- [IS 2190 Fire Extinguisher Inspection Checklist for AMC Teams](https://blog.vigilamc.com/is-2190-fire-extinguisher-maintenance-checklist): Monthly visual checks, refilling schedules, and hydrostatic pressure testing cycles under IS 2190.
+- [Form B Fire Safety Compliance in India](https://blog.vigilamc.com/form-b-fire-safety-compliance-india): Half-yearly Form B statutory filing requirements, timelines, and licensed agency responsibilities.
+- [Hydrotesting Fire Extinguishers: Intervals & Process](https://blog.vigilamc.com/hydrotesting-fire-extinguishers-intervals-process): IS 2190 hydrostatic pressure testing intervals, pass/fail inspection signs, and audit documentation.
+- [Fire Extinguisher Types & Fire Classes in India](https://blog.vigilamc.com/fire-extinguisher-types-and-classes-india): Matching ABC, CO2, foam, water, and kitchen extinguishers to Class A, B, C, D, and F hazards under IS 15683 and IS 2190.
+- [GPS Photo Proof for Field Fire Inspections](https://blog.vigilamc.com/gps-photo-proof-field-fire-inspections): Why live camera photos, GPS coordinates, and Asset Tag IDs beat paper security-gate registers.
 
 ## Company & Trust
-- [Customers](https://vigilamc.com/customers): Who uses VigilAMC and customer use cases.
+- [Customers](https://vigilamc.com/customers): How Indian fire-safety agencies, commercial buildings, hospitals, IT parks, and RWAs use VigilAMC.
 - [About](https://vigilamc.com/about): Company mission and background.
-- [Founder](https://vigilamc.com/founder): Information about the founder of VigilAMC.
-- [Security](https://vigilamc.com/security): Data security and platform protection practices.
-- [Contact](https://vigilamc.com/contact): Sales and support contact details.
+- [Founder](https://vigilamc.com/founder): About Shaizan, Founder of VigilAMC (New Delhi, India).
+- [Security](https://vigilamc.com/security): Tenant isolation, data security, and audit integrity practices.
+- [Contact](https://vigilamc.com/contact): Sales and support contact details (`sales@vigilamc.com`, `support@vigilamc.com`, `+91 83838 90483`).
 
 ## Legal
 - [Privacy Policy](https://vigilamc.com/privacy)

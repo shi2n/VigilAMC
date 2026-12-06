@@ -105,56 +105,126 @@ export default function BlogArticlePage({ params }: BlogArticlePageProps) {
       : `${SITE_CONFIG.SITE_URL}${rawCoverImage}`
     : undefined;
 
+  const canonicalUrl = `${SITE_CONFIG.BLOG_URL}/${post.slug}`;
+  const wordCount = post.content
+    .replace(/[#*`>|_-]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean).length;
+
+  const publisherEntity = {
+    '@type': 'Organization',
+    '@id': `${SITE_CONFIG.SITE_URL}/#organization`,
+    name: SITE_CONFIG.COMPANY_NAME,
+    legalName: SITE_CONFIG.LEGAL_NAME,
+    url: SITE_CONFIG.SITE_URL,
+    logo: {
+      '@type': 'ImageObject',
+      url: `${SITE_CONFIG.SITE_URL}/brand/logo-tile-512.png`,
+      width: 512,
+      height: 512,
+    },
+    sameAs: [
+      SITE_CONFIG.SOCIAL.LINKEDIN,
+      SITE_CONFIG.SOCIAL.INSTAGRAM,
+      SITE_CONFIG.SOCIAL.TWITTER,
+      SITE_CONFIG.SOCIAL.YOUTUBE,
+    ],
+  };
+
   const articleSchema = {
-    '@type': 'Article',
+    '@type': 'BlogPosting',
+    '@id': `${canonicalUrl}#article`,
     headline: post.title,
+    ...(post.metaTitle ? { alternativeHeadline: post.metaTitle } : {}),
     description: post.excerpt,
-    ...(absoluteCoverImage ? { image: absoluteCoverImage } : {}),
+    inLanguage: 'en-IN',
+    articleSection: post.category,
+    wordCount,
+    url: canonicalUrl,
+    ...(absoluteCoverImage
+      ? {
+          image: {
+            '@type': 'ImageObject',
+            url: absoluteCoverImage,
+            width: 1600,
+            height: 900,
+            caption: post.coverImageAlt || post.title,
+          },
+        }
+      : {}),
     datePublished: post.publishedAt,
     dateModified: post.updatedAt || post.publishedAt,
     mainEntityOfPage: {
       '@type': 'WebPage',
-      '@id': `${SITE_CONFIG.BLOG_URL}/${post.slug}`,
+      '@id': canonicalUrl,
     },
     author: {
       '@type': 'Person',
       name: post.author,
-    },
-    publisher: {
-      '@type': 'Organization',
-      name: SITE_CONFIG.COMPANY_NAME,
-      url: SITE_CONFIG.SITE_URL,
-      logo: {
-        '@type': 'ImageObject',
-        url: `${SITE_CONFIG.SITE_URL}/brand/logo-tile-512.png`,
+      jobTitle: post.authorRole,
+      url: `${SITE_CONFIG.SITE_URL}/founder`,
+      worksFor: {
+        '@type': 'Organization',
+        name: SITE_CONFIG.COMPANY_NAME,
+        url: SITE_CONFIG.SITE_URL,
       },
+    },
+    publisher: publisherEntity,
+    about: {
+      '@type': 'SoftwareApplication',
+      name: 'VigilAMC',
+      applicationCategory: 'BusinessApplication',
+      operatingSystem: 'Web, Android',
+      url: SITE_CONFIG.SITE_URL,
+      description:
+        'Offline-first fire safety Annual Maintenance Contract (AMC) and compliance software for Indian fire-safety agencies and commercial buildings.',
     },
     keywords: post.tags.join(', '),
   };
 
-  const jsonLd =
-    post.faqs.length > 0
-      ? {
-          '@context': 'https://schema.org',
-          '@graph': [
-            articleSchema,
-            {
-              '@type': 'FAQPage',
-              mainEntity: post.faqs.map((faq) => ({
-                '@type': 'Question',
-                name: faq.question,
-                acceptedAnswer: {
-                  '@type': 'Answer',
-                  text: faq.answer,
-                },
-              })),
-            },
-          ],
-        }
-      : {
-          '@context': 'https://schema.org',
-          ...articleSchema,
-        };
+  const breadcrumbSchema = {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: 'VigilAMC',
+        item: SITE_CONFIG.SITE_URL,
+      },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: 'Blog',
+        item: SITE_CONFIG.BLOG_URL,
+      },
+      {
+        '@type': 'ListItem',
+        position: 3,
+        name: post.title,
+        item: canonicalUrl,
+      },
+    ],
+  };
+
+  const graphNodes: Record<string, unknown>[] = [articleSchema, breadcrumbSchema];
+  if (post.faqs.length > 0) {
+    graphNodes.push({
+      '@type': 'FAQPage',
+      mainEntity: post.faqs.map((faq) => ({
+        '@type': 'Question',
+        name: faq.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: faq.answer,
+        },
+      })),
+    });
+  }
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': graphNodes,
+  };
 
   return (
     <>
