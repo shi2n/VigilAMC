@@ -50,7 +50,75 @@ export async function GET(request: Request) {
       take: 200,
     });
 
-    const inspections = await signInspectionRecords(inspectionsRaw, auth.organization.id);
+    // Defense-in-depth: if any work-order-derived inspection has no InspectionPhoto rows yet,
+    // check its linked WorkOrder / WorkOrderPhoto rows (scoped strictly to organizationId) so
+    // photos recovered via WorkOrderPhoto always appear in the Approvals queue.
+    const woIdByInspectionId = new Map<string, string>();
+    for (const ins of inspectionsRaw) {
+      const hasDirectPhotos =
+        (Array.isArray(ins.inspectionPhotos) && ins.inspectionPhotos.length > 0) ||
+        parsePhotosField(ins.photos).length > 0;
+      if (hasDirectPhotos || typeof ins.checklist !== 'string') continue;
+      try {
+        const parsedChecklist = JSON.parse(ins.checklist);
+        if (parsedChecklist?.source === 'WORK_ORDER' && typeof parsedChecklist?.workOrderId === 'string') {
+          woIdByInspectionId.set(ins.id, parsedChecklist.workOrderId);
+        }
+      } catch {}
+    }
+
+    let hydratedInspections = inspectionsRaw;
+    if (woIdByInspectionId.size > 0) {
+      const linkedWoIds = Array.from(new Set(woIdByInspectionId.values()));
+      const linkedWos = await (db as any).workOrder
+        .findMany({
+          where: {
+            id: { in: linkedWoIds },
+            organizationId: auth.organization.id,
+          },
+          select: {
+            id: true,
+            photoUrl: true,
+            completedAt: true,
+            photos: {
+              orderBy: { createdAt: 'desc' },
+            },
+          },
+        })
+        .catch(() => []);
+
+      const woById = new Map<string, any>();
+      for (const wo of linkedWos) {
+        woById.set(wo.id, wo);
+      }
+
+      hydratedInspections = inspectionsRaw.map((ins: any) => {
+        const woId = woIdByInspectionId.get(ins.id);
+        if (!woId) return ins;
+        const wo = woById.get(woId);
+        if (!wo) return ins;
+        const fallbackPhotos = Array.isArray(wo.photos) && wo.photos.length > 0
+          ? wo.photos
+          : wo.photoUrl
+          ? [
+              {
+                id: `wo-fallback-${wo.id}`,
+                photoUrl: wo.photoUrl,
+                caption: ins.remarks || null,
+                capturedAt: wo.completedAt || ins.date || ins.createdAt,
+              },
+            ]
+          : [];
+        if (fallbackPhotos.length === 0) return ins;
+        return {
+          ...ins,
+          inspectionPhotos: fallbackPhotos,
+          photos: JSON.stringify(fallbackPhotos.map((p: any) => p.photoUrl).filter(Boolean)),
+        };
+      });
+    }
+
+    const inspections = await signInspectionRecords(hydratedInspections, auth.organization.id);
 
     return NextResponse.json({ inspections }, { headers: EVIDENCE_NO_STORE_HEADERS });
   } catch (error: any) {

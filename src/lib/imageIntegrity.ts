@@ -219,6 +219,19 @@ export function verifyImageStructuralIntegrity(
       offset += segLen;
     }
 
+    // Fallback scan for Android OEM camera JPEGs with non-standard padding between APP segments before SOS
+    if (sosOffset < 0) {
+      for (let i = 2; i < len - 4; i++) {
+        if (bytes[i] === 0xff && bytes[i + 1] === 0xda) {
+          const segLen = (bytes[i + 2] << 8) | bytes[i + 3];
+          if (segLen >= 2 && i + 2 + segLen < len) {
+            sosOffset = i + 2 + segLen;
+            break;
+          }
+        }
+      }
+    }
+
     if (sosOffset < 0 || sosOffset >= len - 1) {
       return {
         ok: false,

@@ -61,7 +61,7 @@ export interface StampPhotoOptions {
     isBasementCached?: boolean;
   } | null;
   isBasementCached?: boolean;
-  maxEdge?: number; // default 2048
+  maxEdge?: number; // default 1600 (crisp zoom-proof evidence with safe Android WebView RAM budget)
   maxBytes?: number; // default 3.5MB (safe headroom under Vercel 4.5MB serverless cap)
 }
 
@@ -248,7 +248,7 @@ export async function stampAndNormalizeEvidencePhoto(
     formattedDateTime,
     gps = null,
     isBasementCached = false,
-    maxEdge = 2048,
+    maxEdge = 1600,
     maxBytes = MAX_EVIDENCE_PHOTO_BYTES,
   } = options;
 
@@ -384,13 +384,13 @@ export async function stampAndNormalizeEvidencePhoto(
     return canvas;
   };
 
-  // High-fidelity quality ladder: preserves crisp detail at q=0.92 and steps gently only if > 3.5MB
+  // High-fidelity quality ladder: preserves crisp detail at q=0.88 / 1600px and steps gently only if > 3.5MB
   const ladder = [
-    { scale: 1.0, quality: 0.92 },
     { scale: 1.0, quality: 0.88 },
-    { scale: 0.9, quality: 0.84 },
-    { scale: 0.8, quality: 0.8 },
-    { scale: 0.72, quality: 0.76 },
+    { scale: 1.0, quality: 0.84 },
+    { scale: 0.9, quality: 0.8 },
+    { scale: 0.8, quality: 0.76 },
+    { scale: 0.72, quality: 0.72 },
   ];
 
   let finalEncoded: { blob: Blob; bytes: Uint8Array; contentType: AllowedImageMime } | null = null;

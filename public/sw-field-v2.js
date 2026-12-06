@@ -3,17 +3,19 @@
  * Runtime Caching Strategy for Offline Fire Safety Audits & Inspections
  *
  * Rules:
- * 1. Navigations (/technician): Stale-While-Revalidate (instant cached shell on reopen + background refresh)
+ * 1. Navigations (/technician): Network-First (3.5s timeout -> cached shell fallback) so deployments
+ *    reach installed Android APKs & PWAs immediately without trapping users on stale JS bundles.
  * 2. /_next/static/*: Cache-first with runtime fill + WARM_STATIC_ASSETS message (immutable hashed chunks)
  * 3. /api/technician/*: Network-only (never cache sensitive live data; return 503 JSON offline)
- * 4. Versioned cache names + auto-cleanup of outdated caches on activate
+ * 4. Versioned cache names + auto-cleanup of outdated caches on activate + client update broadcast
  * 5. skipWaiting on install, clientsClaim on activate
  */
 
-const CACHE_VERSION = 'v2-20261206-2';
+const CACHE_VERSION = 'v2-20261206-3';
 const SHELL_CACHE = `vigilamc-field-shell-${CACHE_VERSION}`;
 const STATIC_CACHE = `vigilamc-field-static-${CACHE_VERSION}`;
 const CURRENT_CACHES = [SHELL_CACHE, STATIC_CACHE];
+const NAV_NETWORK_TIMEOUT_MS = 3500;
 
 const STATIC_PRECACHE = [
   '/manifest.json',
@@ -70,18 +72,25 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
+    (async () => {
+      const keys = await caches.keys();
+      await Promise.all(
         keys
           .filter((key) => !CURRENT_CACHES.includes(key))
           .map((key) => {
             console.info('[sw-field-v2] Deleting stale cache:', key);
             return caches.delete(key);
           })
-      )
-    )
+      );
+      await self.clients.claim();
+      try {
+        const allClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        for (const client of allClients) {
+          client.postMessage({ type: 'SW_UPDATED', version: CACHE_VERSION });
+        }
+      } catch (_) {}
+    })()
   );
-  self.clients.claim();
 });
 
 // Automatic Background Sync API hook: wakes open technician windows to drain IndexedDB outbox
@@ -166,8 +175,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. HTML Navigations (/technician and /technician/* only): STALE-WHILE-REVALIDATE
-  // Never intercept marketing/admin/public routes, and never serve HTML for Next.js RSC flight fetches (?_rsc= or RSC: 1).
+  // 3. HTML Navigations (/technician and /technician/* only): NETWORK-FIRST with 3.5s timeout -> cached fallback.
+  // Ensures deployed fixes reach Capacitor APKs & PWAs immediately on launch while staying 100% offline-capable.
   const isTechnicianRoute = url.pathname === '/technician' || url.pathname.startsWith('/technician/');
   const isRscRequest = request.headers.get('RSC') === '1' || url.searchParams.has('_rsc');
   if (!isRscRequest && isTechnicianRoute && request.mode === 'navigate') {
@@ -175,47 +184,59 @@ self.addEventListener('fetch', (event) => {
       (async () => {
         const isRootTech = url.pathname === '/technician';
         const cacheKey = isRootTech ? '/technician' : request;
+
+        const fetchFreshHtml = async () => {
+          const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          const timeoutId = controller ? setTimeout(() => controller.abort(), NAV_NETWORK_TIMEOUT_MS) : null;
+          try {
+            const response = await fetch(request, {
+              cache: 'no-store',
+              signal: controller ? controller.signal : undefined,
+            });
+            if (timeoutId) clearTimeout(timeoutId);
+            // Only real HTML may become the offline shell; RSC payloads on the same path would poison it.
+            if (response && response.status === 200 && isHtmlResponse(response)) {
+              const shellCache = await caches.open(SHELL_CACHE);
+              await shellCache.put(cacheKey, response.clone());
+              // Pre-warm any hashed _next/static assets referenced in fresh HTML in background
+              event.waitUntil(
+                (async () => {
+                  try {
+                    const html = await response.clone().text();
+                    const staticCache = await caches.open(STATIC_CACHE);
+                    const assetPaths = new Set();
+                    for (const match of html.match(/(?:\/_next\/)?static\/(?:chunks|css|media)\/[^"'\s)\\]+/g) || []) {
+                      assetPaths.add(match.startsWith('/_next/') ? match : `/_next/${match}`);
+                    }
+                    await Promise.all(
+                      [...assetPaths].map(async (path) => {
+                        const existing = await staticCache.match(path);
+                        if (!existing) {
+                          await staticCache.add(path).catch(() => null);
+                        }
+                      })
+                    );
+                  } catch (_) {}
+                })()
+              );
+              return response;
+            }
+            return response;
+          } catch (_) {
+            if (timeoutId) clearTimeout(timeoutId);
+            return null;
+          }
+        };
+
+        const networkResponse = await fetchFreshHtml();
+        if (networkResponse) return networkResponse;
+
         const cached = await caches.match(cacheKey, {
           cacheName: SHELL_CACHE,
           ignoreVary: true,
           ignoreSearch: isRootTech,
         });
-
-        const networkPromise = fetch(request)
-          .then(async (response) => {
-            // Only real HTML may become the offline shell; RSC payloads on the same path would poison it.
-            if (response && response.status === 200 && isHtmlResponse(response)) {
-              const shellCache = await caches.open(SHELL_CACHE);
-              await shellCache.put(cacheKey, response.clone());
-              // Pre-warm any hashed _next/static assets referenced in fresh HTML
-              try {
-                const html = await response.clone().text();
-                const staticCache = await caches.open(STATIC_CACHE);
-                const assetPaths = new Set();
-                for (const match of html.match(/(?:\/_next\/)?static\/(?:chunks|css|media)\/[^"'\s)\\]+/g) || []) {
-                  assetPaths.add(match.startsWith('/_next/') ? match : `/_next/${match}`);
-                }
-                await Promise.all(
-                  [...assetPaths].map(async (path) => {
-                    const existing = await staticCache.match(path);
-                    if (!existing) {
-                      await staticCache.add(path).catch(() => null);
-                    }
-                  })
-                );
-              } catch (_) {}
-            }
-            return response;
-          })
-          .catch(() => null);
-
-        if (cached) {
-          event.waitUntil(networkPromise);
-          return cached;
-        }
-
-        const networkResponse = await networkPromise;
-        if (networkResponse) return networkResponse;
+        if (cached) return cached;
 
         const fallbackShell = await caches.match('/technician', {
           cacheName: SHELL_CACHE,

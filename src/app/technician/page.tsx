@@ -1433,10 +1433,37 @@ export default function TechnicianPWA() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    // 1. Service Worker v2 Registration with runtime caching & offline shell
+    // 1. Service Worker v2 Registration with automatic one-shot reload when a new SW takes control
+    let swCleanup: (() => void) | null = null;
     if ('serviceWorker' in navigator) {
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      const reloadForSwUpdate = (versionTag: string) => {
+        if (isCaptureModalActiveRef.current) return;
+        const guardKey = `vigil_sw_reloaded_${versionTag}`;
+        try {
+          if (sessionStorage.getItem(guardKey)) return;
+          sessionStorage.setItem(guardKey, '1');
+        } catch {}
+        window.location.reload();
+      };
+      const onControllerChange = () => {
+        if (!hadController) return;
+        reloadForSwUpdate('controller');
+      };
+      const onSwMessage = (ev: MessageEvent) => {
+        if (ev.data?.type === 'SW_UPDATED' && ev.data?.version) {
+          reloadForSwUpdate(String(ev.data.version));
+        }
+      };
+      navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+      navigator.serviceWorker.addEventListener('message', onSwMessage);
+      swCleanup = () => {
+        navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+        navigator.serviceWorker.removeEventListener('message', onSwMessage);
+      };
+
       navigator.serviceWorker
-        .register('/sw-field-v2.js')
+        .register('/sw-field-v2.js', { updateViaCache: 'none' })
         .then((reg) => {
           reg.update().catch(() => null);
         })
@@ -1467,6 +1494,10 @@ export default function TechnicianPWA() {
         }
       })();
     }
+
+    return () => {
+      if (swCleanup) swCleanup();
+    };
   }, [refreshOutboxCounts]);
 
   const exportOutboxAndLogs = useCallback(async () => {
@@ -2074,11 +2105,51 @@ export default function TechnicianPWA() {
       setTaskList(nextTasks);
       await setLocalCache('technician_tasks_v2', nextTasks).catch(() => {});
 
+      // When online and a photo was captured, confirm photo upload + inspection sync before closing modal
+      // (with 15s grace fallback to background sync so slow basements never trap the technician).
+      if (navigator.onLine && pendingPhotoIds.length > 0) {
+        const syncOutcome = await Promise.race([
+          runBackgroundSync({ force: true, targetSyncId: clientSyncId }),
+          new Promise<'TIMEOUT'>((resolve) => setTimeout(() => resolve('TIMEOUT'), 15000)),
+        ]);
+
+        if (syncOutcome !== 'TIMEOUT' && syncOutcome) {
+          if (syncOutcome.authRequired) {
+            setSessionExpiredAlert(true);
+            const authErr = 'Session expired. Sign in to upload your photo and finish saving.';
+            setInspPhotoUploadError(authErr);
+            triggerToast(authErr);
+            return;
+          }
+          const firstErr = syncOutcome.errors?.[0] || '';
+          const isNetworkIssue = !firstErr || /network|offline|timeout|fetch|aborted|dropped/i.test(firstErr);
+          if (!syncOutcome.success && syncOutcome.syncedCount === 0 && !isNetworkIssue) {
+            setInspPhotoUploadError(firstErr);
+            triggerToast(firstErr);
+            return;
+          }
+          activeInspPendingSyncIdRef.current = null;
+          closeInspectionModal();
+          if (syncOutcome.syncedCount > 0 || syncOutcome.uploadedPhotosCount > 0) {
+            triggerToast('Inspection & photo evidence synced!');
+            void loadDashboardData();
+          } else {
+            triggerToast('Saved on device — photo uploading in background');
+            requestBackgroundSync({ force: false, debounceMs: 300 });
+          }
+          return;
+        }
+      }
+
       activeInspPendingSyncIdRef.current = null;
       closeInspectionModal();
 
       if (navigator.onLine) {
-        triggerToast('Inspection saved — syncing in background');
+        triggerToast(
+          pendingPhotoIds.length > 0
+            ? 'Saved on device — photo uploading in background'
+            : 'Inspection saved — syncing in background'
+        );
         requestBackgroundSync({ force: false, debounceMs: 50 });
       } else {
         triggerToast(t.offlineSavedToast);
@@ -2323,12 +2394,53 @@ export default function TechnicianPWA() {
         setHistoryList(nextHistory);
         await setLocalCache('technician_history', nextHistory).catch(() => {});
 
+        // When online and a photo was captured, confirm photo upload + task sync before closing modal
+        // so the photo is immediately live in Agency Approvals (with 15s grace fallback to background sync).
+        if (navigator.onLine && pendingPhotoIds.length > 0) {
+          const syncOutcome = await Promise.race([
+            runBackgroundSync({ force: true, targetSyncId: clientSyncId }),
+            new Promise<'TIMEOUT'>((resolve) => setTimeout(() => resolve('TIMEOUT'), 15000)),
+          ]);
+
+          if (syncOutcome !== 'TIMEOUT' && syncOutcome) {
+            if (syncOutcome.authRequired) {
+              setSessionExpiredAlert(true);
+              const authErr = 'Session expired. Sign in to upload your photo and submit this task.';
+              setTaskPhotoUploadError(authErr);
+              triggerToast(authErr);
+              return false;
+            }
+            const firstErr = syncOutcome.errors?.[0] || '';
+            const isNetworkIssue = !firstErr || /network|offline|timeout|fetch|aborted|dropped/i.test(firstErr);
+            if (!syncOutcome.success && syncOutcome.syncedCount === 0 && !isNetworkIssue) {
+              setTaskPhotoUploadError(firstErr);
+              triggerToast(firstErr);
+              return false;
+            }
+            activeTaskPendingSyncIdRef.current = null;
+            setTaskPhotoUploadError(null);
+            setShowTaskSubmitModal(false);
+            if (syncOutcome.syncedCount > 0 || syncOutcome.uploadedPhotosCount > 0) {
+              triggerToast('Task & photo evidence synced!');
+              void loadDashboardData();
+            } else {
+              triggerToast('Saved on device — photo uploading in background');
+              requestBackgroundSync({ force: false, debounceMs: 300 });
+            }
+            return true;
+          }
+        }
+
         activeTaskPendingSyncIdRef.current = null;
         setTaskPhotoUploadError(null);
         setShowTaskSubmitModal(false);
 
         if (navigator.onLine) {
-          triggerToast(taskT.taskSubmittedToast);
+          triggerToast(
+            pendingPhotoIds.length > 0
+              ? 'Saved on device — photo uploading in background'
+              : taskT.taskSubmittedToast
+          );
           requestBackgroundSync({ force: false, debounceMs: 50 });
         } else {
           triggerToast(t.offlineSavedToast);
@@ -2353,6 +2465,7 @@ export default function TechnicianPWA() {
       gpsStatus,
       userProfile?.id,
       refreshOutboxCounts,
+      loadDashboardData,
       t.offlineSavedToast,
       taskT.actionOtherRemarksRequired,
       taskT.taskSubmittedToast,

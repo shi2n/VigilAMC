@@ -476,22 +476,106 @@ function decodeBase64ToBytes(rawBase64: string): Uint8Array {
   return bytes;
 }
 
+async function convertNativeCameraResultToFile(image: {
+  base64String?: string;
+  dataUrl?: string;
+  webPath?: string;
+}): Promise<File> {
+  let rawBytes: Uint8Array | null = null;
+  if (typeof image.base64String === 'string' && image.base64String.trim().length > 0) {
+    rawBytes = decodeBase64ToBytes(image.base64String);
+  } else if (typeof image.dataUrl === 'string' && image.dataUrl.trim().length > 0) {
+    rawBytes = decodeBase64ToBytes(image.dataUrl);
+  } else if (image.webPath) {
+    const res = await fetch(image.webPath);
+    if (!res.ok) {
+      throw new Error(`Native photo read failed (HTTP ${res.status})`);
+    }
+    const blob = await res.blob();
+    if (!blob || blob.size === 0) {
+      throw new Error('Native camera returned an empty photo (0 bytes)');
+    }
+    rawBytes = new Uint8Array(await blob.arrayBuffer());
+  }
+
+  if (!rawBytes || rawBytes.byteLength === 0) {
+    throw new Error('Native camera did not return photo bytes. Please try again.');
+  }
+
+  const check = validateImageBytes(rawBytes, {
+    maxBytes: MAX_RAW_CAMERA_IMAGE_BYTES,
+    allowHeicForBrowserDecode: true,
+  });
+  if (!check.valid) {
+    throw new Error(check.error || 'Native camera returned an unreadable photo. Please retake.');
+  }
+
+  const verifiedMime = check.detectedMime || detectImageMimeFromBytes(rawBytes) || 'image/jpeg';
+  const ext = mimeToExtension(verifiedMime);
+  const filename = `vigil_native_${Date.now()}.${ext}`;
+
+  return new File([rawBytes.slice().buffer], filename, {
+    type: verifiedMime,
+    lastModified: Date.now(),
+  });
+}
+
+/**
+ * Listen for Android OS Activity-recreation recovery (`appRestoredResult`) when low-RAM Android
+ * kills MainActivity while the system Camera app is open and later delivers the Camera photo result.
+ */
+export function registerNativeRestoredPhotoListener(
+  onPhotoRestored: (file: File) => void
+): () => void {
+  if (!isNativePlatform()) return () => {};
+  let cleanup: (() => void) | null = null;
+  try {
+    App.addListener('appRestoredResult', async (restored) => {
+      try {
+        if (
+          restored?.pluginId === 'Camera' &&
+          restored?.methodName === 'getPhoto' &&
+          restored?.success &&
+          restored?.data
+        ) {
+          const file = await convertNativeCameraResultToFile(restored.data);
+          onPhotoRestored(file);
+        }
+      } catch (err) {
+        console.warn('[NativeBridge] appRestoredResult camera recovery failed:', err);
+      }
+    })
+      .then((handle) => {
+        cleanup = () => {
+          try {
+            handle.remove();
+          } catch {}
+        };
+      })
+      .catch(() => {});
+  } catch {}
+  return () => {
+    try {
+      if (cleanup) cleanup();
+    } catch {}
+  };
+}
+
 /**
  * Capture photo using native Android/iOS camera (or gallery) via Capacitor Camera plugin.
- * Uses CameraResultType.Base64 so image bytes cross the native bridge directly without
- * fetch(image.webPath), avoiding CSP connect-src / Service Worker / remote server.url
- * interception failures on Android & iOS Capacitor shells.
+ * Uses CameraResultType.Base64 at 1600px / q=85 (~250-500 KB) so image bytes cross the native
+ * bridge reliably without fetch(image.webPath), avoiding CSP/SW interception and WebView OOMs.
  */
 export async function capturePhotoNative(
   mode: 'CAMERA' | 'GALLERY' = 'CAMERA'
 ): Promise<File | null> {
   if (!isNativePlatform()) return null;
 
-  try {
-    const image = await Camera.getPhoto({
-      quality: 90,
-      width: 2048,
-      height: 2048,
+  const requestPhoto = (maxDim: number, quality: number) =>
+    Camera.getPhoto({
+      quality,
+      width: maxDim,
+      height: maxDim,
       correctOrientation: true,
       allowEditing: false,
       resultType: CameraResultType.Base64,
@@ -500,43 +584,20 @@ export async function capturePhotoNative(
       saveToGallery: false,
     });
 
-    let rawBytes: Uint8Array | null = null;
-    if (typeof image.base64String === 'string' && image.base64String.trim().length > 0) {
-      rawBytes = decodeBase64ToBytes(image.base64String);
-    } else if (typeof image.dataUrl === 'string' && image.dataUrl.trim().length > 0) {
-      rawBytes = decodeBase64ToBytes(image.dataUrl);
-    } else if (image.webPath) {
-      const res = await fetch(image.webPath);
-      if (!res.ok) {
-        throw new Error(`Native photo read failed (HTTP ${res.status})`);
+  try {
+    let image;
+    try {
+      image = await requestPhoto(1600, 85);
+    } catch (firstErr: any) {
+      const firstMsg = String(firstErr?.message || firstErr || '');
+      if (/out of memory|oom|unable to process/i.test(firstMsg)) {
+        image = await requestPhoto(1280, 78);
+      } else {
+        throw firstErr;
       }
-      const blob = await res.blob();
-      if (!blob || blob.size === 0) {
-        throw new Error('Native camera returned an empty photo (0 bytes)');
-      }
-      rawBytes = new Uint8Array(await blob.arrayBuffer());
     }
 
-    if (!rawBytes || rawBytes.byteLength === 0) {
-      throw new Error('Native camera did not return photo bytes. Please try again.');
-    }
-
-    const check = validateImageBytes(rawBytes, {
-      maxBytes: MAX_RAW_CAMERA_IMAGE_BYTES,
-      allowHeicForBrowserDecode: true,
-    });
-    if (!check.valid) {
-      throw new Error(check.error || 'Native camera returned an unreadable photo. Please retake.');
-    }
-
-    const verifiedMime = check.detectedMime || detectImageMimeFromBytes(rawBytes) || 'image/jpeg';
-    const ext = mimeToExtension(verifiedMime);
-    const filename = `vigil_native_${Date.now()}.${ext}`;
-
-    return new File([rawBytes.slice().buffer], filename, {
-      type: verifiedMime,
-      lastModified: Date.now(),
-    });
+    return await convertNativeCameraResultToFile(image);
   } catch (err: any) {
     const msg = String(err?.message || err || '');
     // User explicitly backed out / cancelled camera or gallery picker

@@ -1063,7 +1063,7 @@ export async function POST(request: Request) {
                 organizationId,
                 ...(!isSyncAdmin ? { assignedToId: userId } : {}),
               },
-              select: { id: true, equipmentId: true },
+              select: { id: true, buildingId: true, equipmentId: true, completedAt: true },
             });
             if (!woExists) {
               throw new Error(`Work order '${workOrderId}' not found or not assigned to your account`);
@@ -1107,6 +1107,68 @@ export async function POST(request: Request) {
               await (db as any).equipment
                 .updateMany({ where: { id: woExists.equipmentId, organizationId }, data: { photoUrl: finalPhotoUrl } })
                 .catch(() => {});
+            }
+
+            // Also attach this photo to any Inspection record created from this work order so Approvals displays it
+            if (woExists.buildingId) {
+              const linkedInspection = await (db as any).inspection
+                .findFirst({
+                  where: {
+                    organizationId,
+                    buildingId: woExists.buildingId,
+                    checklist: { contains: woExists.id },
+                  },
+                  orderBy: { createdAt: 'desc' },
+                  select: { id: true, photos: true },
+                })
+                .catch(() => null);
+
+              if (linkedInspection) {
+                const inspPhotoClientId = sanitizeIdSegment(
+                  `wo-insp-${clientPhotoId}`,
+                  `wo-insp-${woExists.id}`
+                );
+                await (db as any).inspectionPhoto
+                  .upsert({
+                    where: { clientPhotoId: inspPhotoClientId },
+                    update: {
+                      inspectionId: linkedInspection.id,
+                      equipmentId: woExists.equipmentId || null,
+                      photoUrl: finalPhotoUrl,
+                      caption: caption || null,
+                    },
+                    create: {
+                      inspectionId: linkedInspection.id,
+                      equipmentId: woExists.equipmentId || null,
+                      clientPhotoId: inspPhotoClientId,
+                      category: category || 'TASK_COMPLETION',
+                      photoUrl: finalPhotoUrl,
+                      caption: caption || null,
+                      capturedAt: authoritativeDate,
+                      dayOfWeek: derivedDay,
+                      latitude: latitude != null ? Number(latitude) : null,
+                      longitude: longitude != null ? Number(longitude) : null,
+                      gpsAccuracy: gpsAccuracy != null ? Number(gpsAccuracy) : null,
+                      gpsSource: gpsSource || 'LIVE',
+                    },
+                  })
+                  .catch(() => {});
+
+                let existingUrls: string[] = [];
+                try {
+                  const parsed = linkedInspection.photos ? JSON.parse(linkedInspection.photos) : [];
+                  if (Array.isArray(parsed)) existingUrls = parsed.filter((u) => typeof u === 'string');
+                } catch {}
+                if (!existingUrls.includes(finalPhotoUrl)) {
+                  existingUrls.push(finalPhotoUrl);
+                  await (db as any).inspection
+                    .update({
+                      where: { id: linkedInspection.id },
+                      data: { photos: JSON.stringify(existingUrls) },
+                    })
+                    .catch(() => {});
+                }
+              }
             }
           } else {
             let resolvedInspectionId = inspectionId;
