@@ -11,7 +11,7 @@
  * 5. skipWaiting on install, clientsClaim on activate
  */
 
-const CACHE_VERSION = 'v2-20261206-3';
+const CACHE_VERSION = 'v2-20261206-4';
 const SHELL_CACHE = `vigilamc-field-shell-${CACHE_VERSION}`;
 const STATIC_CACHE = `vigilamc-field-static-${CACHE_VERSION}`;
 const CURRENT_CACHES = [SHELL_CACHE, STATIC_CACHE];

@@ -93,6 +93,7 @@ import {
 import {
   compressSignatureToBudget,
   stampAndNormalizeEvidencePhoto,
+  startPreUploadEvidencePhoto,
   StampedEvidencePhoto,
 } from '@/lib/photoPipeline';
 import {
@@ -536,13 +537,13 @@ export default function TechnicianPWA() {
   const [isDrawingSignature, setIsDrawingSignature] = useState(false);
   const sigCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Toasts
+  // Toasts (brief 2.4s auto-dismiss; only for errors and key submit confirmations)
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const triggerToast = (msg: string) => {
     setToastMsg(msg);
     setTimeout(() => {
       setToastMsg((prev) => (prev === msg ? null : prev));
-    }, 4000);
+    }, 2400);
   };
 
   // Audible and Haptic notification for field technicians
@@ -1073,7 +1074,7 @@ export default function TechnicianPWA() {
         );
         incomingTasksOverlaySource = incomingTasks;
 
-        // Check for newly assigned tasks (both live refresh and cache diff)
+        // Quietly mark newly arrived tasks with the subtle card NEW pill (no intrusive popup/banner/chime/local-notif spam)
         const prevIds =
           knownTaskIdsRef.current ||
           (cachedTasks?.data && Array.isArray(cachedTasks.data)
@@ -1089,30 +1090,11 @@ export default function TechnicianPWA() {
           );
 
           if (newAssignedTasks.length > 0) {
-            const latest = newAssignedTasks[0];
-            // 1. In-app Nudge banner
-            setAssignmentNudge(latest.title);
-            // 2. In-app Toast
-            triggerToast(t.newTaskAssignedToast.replace('{title}', latest.title));
-            // 3. Mark for session NEW badge
             setSessionNewTaskIds((prev) => {
               const next = new Set(prev);
               newAssignedTasks.forEach((nt: any) => next.add(nt.id));
               return next;
             });
-            // 4. Subtle audio chime + vibration
-            playChimeNotification();
-            // 5. System Web Notification
-            triggerWebNotification(latest.title, latest.dueDate);
-            // 6. Native Android Local Notification Fallback (Capacitor)
-            if (isNativePlatform()) {
-              showLocalTaskNotification({
-                id: latest.id,
-                title: latest.title,
-                buildingName: latest.building?.name,
-                dueDate: latest.dueDate,
-              }).catch(() => null);
-            }
           }
         }
 
@@ -1357,9 +1339,7 @@ export default function TechnicianPWA() {
     if (typeof window === 'undefined') return;
 
     const onOnline = () => {
-      triggerToast(t.networkRestoredToast);
-      // Avoid racing dashboard GETs ahead of pending outbox uploads; when items exist,
-      // AutoSyncEngine drains them first and onBackgroundSyncComplete refreshes the dashboard.
+      // Header sync pill already reflects online/syncing state without a noisy toast popup
       getOutboxCount()
         .then((counts) => {
           const totalQueued =
@@ -1373,7 +1353,7 @@ export default function TechnicianPWA() {
         });
     };
     const onOffline = () => {
-      triggerToast(t.offlineBannerMsg);
+      // Header sync pill already switches to Offline
     };
     const onVisibility = () => {
       // Never interrupt an active camera/submit modal when returning from Android/iOS Camera app
@@ -1653,8 +1633,7 @@ export default function TechnicianPWA() {
     const pushInitTimer = setTimeout(() => {
       try {
         registerNativePush({
-          onNotificationReceived: (notif) => {
-            triggerToast(`🔔 ${notif.title || 'Task Notification'}`);
+          onNotificationReceived: () => {
             const techToken =
               typeof window !== 'undefined' ? localStorage.getItem('vigil_tech_token') : null;
             fetch('/api/technician/notifications', {
@@ -1834,6 +1813,8 @@ export default function TechnicianPWA() {
       setCapturedStampedPhoto(stamped);
       setCapturedPhotoUrl(stamped.previewUrl);
       activeInspPendingSyncIdRef.current = null;
+      // Start uploading immediately in the background so Submit finishes near-instantly
+      void startPreUploadEvidencePhoto(stamped, 'inspections');
 
       const meta: StoredPhotoMetadata = {
         url: stamped.previewUrl,
@@ -1846,14 +1827,6 @@ export default function TechnicianPWA() {
       };
       setPhotoMeta(meta);
       setPhotoStampConfirmed(true);
-
-      const savedBytes = Math.max(0, originalSize - stamped.sizeBytes);
-      const savedMb = (savedBytes / (1024 * 1024)).toFixed(1);
-      triggerToast(
-        savedBytes > 100000
-          ? `${t.stampedConfirmed} (${savedMb} MB saved)`
-          : t.stampedConfirmed
-      );
     } catch (err: any) {
       console.error('Error stamping photo:', err);
       const errMsg = err?.message || 'Error capturing photo. Please try again.';
@@ -1983,44 +1956,77 @@ export default function TechnicianPWA() {
     const capturedDay = capturedStampedPhoto?.dayOfWeek || photoMeta?.dayOfWeek || dayNames[new Date(nowTs).getDay()];
 
     const pendingPhotoIds: string[] = [];
+    let preUploadedPhotoUrl: string | null = null;
 
     try {
-      // 1. If a stamped photo was captured, queue its binary JPEG Blob into photo_queue FIRST
+      // 1. Check if background pre-upload already finished (or finishes within 2.5s); otherwise queue Blob in IndexedDB
       if (capturedStampedPhoto) {
-        pendingPhotoIds.push(capturedStampedPhoto.clientPhotoId);
-        await enqueuePhotoUpload({
-          clientPhotoId: capturedStampedPhoto.clientPhotoId,
-          parentSyncId: clientSyncId,
-          targetType: 'INSPECTION',
-          targetId: activeAssetInspection.id,
-          buildingId: selectedBuilding.id,
-          equipmentId: activeAssetInspection.id,
-          folder: 'inspections',
-          blob: capturedStampedPhoto.blob,
-          bytes: capturedStampedPhoto.bytes,
-          contentType: capturedStampedPhoto.contentType,
-          sizeBytes: capturedStampedPhoto.sizeBytes,
-          originalSizeBytes: capturedStampedPhoto.originalSizeBytes,
-          originalMimeType: capturedStampedPhoto.originalMimeType,
-          sha256: capturedStampedPhoto.sha256,
-          exif: capturedStampedPhoto.exif,
-          width: capturedStampedPhoto.width,
-          height: capturedStampedPhoto.height,
-          capturedAt: capturedStampedPhoto.capturedAt,
-          dayOfWeek: capturedStampedPhoto.dayOfWeek,
-          latitude: capturedStampedPhoto.latitude,
-          longitude: capturedStampedPhoto.longitude,
-          gpsAccuracy: capturedStampedPhoto.gpsAccuracy,
-          gpsSource: capturedStampedPhoto.gpsSource,
-          caption: remarks.trim() || 'Field Inspection Photo',
-          category: 'GAUGE',
-          status: 'PENDING',
-          attempts: 0,
-          createdAt: nowTs,
-        });
+        if (capturedStampedPhoto.preUploadedUrl) {
+          preUploadedPhotoUrl = capturedStampedPhoto.preUploadedUrl;
+        } else if (navigator.onLine && capturedStampedPhoto.preUploadPromise) {
+          const preRes = await Promise.race([
+            capturedStampedPhoto.preUploadPromise.catch(() => null),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+          ]);
+          if (preRes?.storageUrl) {
+            preUploadedPhotoUrl = preRes.storageUrl;
+          }
+        }
+
+        if (!preUploadedPhotoUrl) {
+          pendingPhotoIds.push(capturedStampedPhoto.clientPhotoId);
+          await enqueuePhotoUpload({
+            clientPhotoId: capturedStampedPhoto.clientPhotoId,
+            parentSyncId: clientSyncId,
+            targetType: 'INSPECTION',
+            targetId: activeAssetInspection.id,
+            buildingId: selectedBuilding.id,
+            equipmentId: activeAssetInspection.id,
+            folder: 'inspections',
+            blob: capturedStampedPhoto.blob,
+            bytes: capturedStampedPhoto.bytes,
+            contentType: capturedStampedPhoto.contentType,
+            sizeBytes: capturedStampedPhoto.sizeBytes,
+            originalSizeBytes: capturedStampedPhoto.originalSizeBytes,
+            originalMimeType: capturedStampedPhoto.originalMimeType,
+            sha256: capturedStampedPhoto.sha256,
+            exif: capturedStampedPhoto.exif,
+            width: capturedStampedPhoto.width,
+            height: capturedStampedPhoto.height,
+            capturedAt: capturedStampedPhoto.capturedAt,
+            dayOfWeek: capturedStampedPhoto.dayOfWeek,
+            latitude: capturedStampedPhoto.latitude,
+            longitude: capturedStampedPhoto.longitude,
+            gpsAccuracy: capturedStampedPhoto.gpsAccuracy,
+            gpsSource: capturedStampedPhoto.gpsSource,
+            caption: remarks.trim() || 'Field Inspection Photo',
+            category: 'GAUGE',
+            status: 'PENDING',
+            attempts: 0,
+            createdAt: nowTs,
+          });
+        }
       }
 
-      // 2. Enqueue lightweight COMPLETE_INSPECTION referencing pendingPhotoIds (NEVER blob:/data: URL!)
+      // 2. Enqueue lightweight COMPLETE_INSPECTION (using preUploadedPhotoUrl immediately when ready, else pendingPhotoIds)
+      const preUploadedRecords =
+        preUploadedPhotoUrl && capturedStampedPhoto
+          ? [
+              {
+                clientPhotoId: capturedStampedPhoto.clientPhotoId,
+                photoUrl: preUploadedPhotoUrl,
+                category: 'GAUGE',
+                caption: remarks.trim() || 'Field Inspection Photo',
+                capturedAt: capturedStampedPhoto.capturedAt,
+                dayOfWeek: capturedStampedPhoto.dayOfWeek,
+                latitude: capturedStampedPhoto.latitude,
+                longitude: capturedStampedPhoto.longitude,
+                gpsAccuracy: capturedStampedPhoto.gpsAccuracy,
+                gpsSource: capturedStampedPhoto.gpsSource,
+              },
+            ]
+          : undefined;
+
       const inspectionPayload = {
         clientSyncId,
         buildingId: selectedBuilding.id,
@@ -2033,6 +2039,13 @@ export default function TechnicianPWA() {
         },
         remarks: remarks.trim(),
         pendingPhotoIds,
+        ...(preUploadedPhotoUrl
+          ? {
+              photoUrl: preUploadedPhotoUrl,
+              photos: [preUploadedPhotoUrl],
+              photoRecords: preUploadedRecords,
+            }
+          : {}),
         technicianSignature: signatureDataUrl || undefined,
         latitude: capturedStampedPhoto?.latitude ?? photoMeta?.latitude ?? gpsLocation?.latitude ?? null,
         longitude: capturedStampedPhoto?.longitude ?? photoMeta?.longitude ?? gpsLocation?.longitude ?? null,
@@ -2105,12 +2118,12 @@ export default function TechnicianPWA() {
       setTaskList(nextTasks);
       await setLocalCache('technician_tasks_v2', nextTasks).catch(() => {});
 
-      // When online and a photo was captured, confirm photo upload + inspection sync before closing modal
-      // (with 15s grace fallback to background sync so slow basements never trap the technician).
-      if (navigator.onLine && pendingPhotoIds.length > 0) {
+      // Snappy close: wait at most 2.5s for online sync confirmation (pre-uploaded photos finish in <400ms),
+      // otherwise close cleanly and let AutoSyncEngine complete in the background.
+      if (navigator.onLine) {
         const syncOutcome = await Promise.race([
           runBackgroundSync({ force: true, targetSyncId: clientSyncId }),
-          new Promise<'TIMEOUT'>((resolve) => setTimeout(() => resolve('TIMEOUT'), 15000)),
+          new Promise<'TIMEOUT'>((resolve) => setTimeout(() => resolve('TIMEOUT'), 2500)),
         ]);
 
         if (syncOutcome !== 'TIMEOUT' && syncOutcome) {
@@ -2130,12 +2143,11 @@ export default function TechnicianPWA() {
           }
           activeInspPendingSyncIdRef.current = null;
           closeInspectionModal();
+          triggerToast('Inspection submitted');
           if (syncOutcome.syncedCount > 0 || syncOutcome.uploadedPhotosCount > 0) {
-            triggerToast('Inspection & photo evidence synced!');
             void loadDashboardData();
           } else {
-            triggerToast('Saved on device — photo uploading in background');
-            requestBackgroundSync({ force: false, debounceMs: 300 });
+            requestBackgroundSync({ force: false, debounceMs: 150 });
           }
           return;
         }
@@ -2145,11 +2157,7 @@ export default function TechnicianPWA() {
       closeInspectionModal();
 
       if (navigator.onLine) {
-        triggerToast(
-          pendingPhotoIds.length > 0
-            ? 'Saved on device — photo uploading in background'
-            : 'Inspection saved — syncing in background'
-        );
+        triggerToast('Inspection submitted');
         requestBackgroundSync({ force: false, debounceMs: 50 });
       } else {
         triggerToast(t.offlineSavedToast);
@@ -2188,10 +2196,6 @@ export default function TechnicianPWA() {
       setTaskList(nextTasks);
       await setLocalCache('technician_tasks_v2', nextTasks).catch(() => {});
 
-      if (newStatus === 'IN_PROGRESS') {
-        triggerToast(t.taskStartedToast);
-      }
-
       if (!task.id.startsWith('AMC-')) {
         const clientSyncId = `SYNC-WO-${task.id}-${Date.now()}`;
         const outboxItem: OutboxItem = {
@@ -2226,7 +2230,7 @@ export default function TechnicianPWA() {
         const bldgName = task?.building?.name || task?.buildingName || 'VigilAMC Task';
         const coords = gpsLocation || lastKnownGpsRef.current;
         const isBasement = gpsLocation?.isBasementCached || gpsStatus === 'BASEMENT_CACHED';
-        return await stampAndNormalizeEvidencePhoto({
+        const stamped = await stampAndNormalizeEvidencePhoto({
           file,
           buildingName: bldgName,
           subjectLabel: task?.title || 'Assigned Task',
@@ -2234,6 +2238,9 @@ export default function TechnicianPWA() {
           gps: coords,
           isBasementCached: isBasement,
         });
+        // Start uploading immediately in the background so tapping Submit finishes near-instantly
+        void startPreUploadEvidencePhoto(stamped, 'tasks');
+        return stamped;
       } catch (err: any) {
         console.warn('Task photo stamping error:', err);
         const errMsg = err?.message || 'Error capturing photo. Please try again.';
@@ -2268,44 +2275,77 @@ export default function TechnicianPWA() {
       activeTaskPendingSyncIdRef.current = clientSyncId;
 
       const pendingPhotoIds: string[] = [];
+      let preUploadedPhotoUrl: string | null = null;
 
       try {
-        // 1. Enqueue stamped photo JPEG Blob into photo_queue FIRST (if photo captured)
+        // 1. Use already-finished background pre-upload when ready (or wait up to 2.5s), else queue Blob into IndexedDB
         if (payload.stampedPhoto) {
-          pendingPhotoIds.push(payload.stampedPhoto.clientPhotoId);
-          await enqueuePhotoUpload({
-            clientPhotoId: payload.stampedPhoto.clientPhotoId,
-            parentSyncId: clientSyncId,
-            targetType: 'WORK_ORDER',
-            targetId: activeTaskDetail.id,
-            buildingId: activeTaskDetail.buildingId || activeTaskDetail.building?.id,
-            equipmentId: activeTaskDetail.equipmentId || undefined,
-            folder: 'tasks',
-            blob: payload.stampedPhoto.blob,
-            bytes: payload.stampedPhoto.bytes,
-            contentType: payload.stampedPhoto.contentType,
-            sizeBytes: payload.stampedPhoto.sizeBytes,
-            originalSizeBytes: payload.stampedPhoto.originalSizeBytes,
-            originalMimeType: payload.stampedPhoto.originalMimeType,
-            sha256: payload.stampedPhoto.sha256,
-            exif: payload.stampedPhoto.exif,
-            width: payload.stampedPhoto.width,
-            height: payload.stampedPhoto.height,
-            capturedAt: payload.stampedPhoto.capturedAt,
-            dayOfWeek: payload.stampedPhoto.dayOfWeek,
-            latitude: payload.stampedPhoto.latitude,
-            longitude: payload.stampedPhoto.longitude,
-            gpsAccuracy: payload.stampedPhoto.gpsAccuracy,
-            gpsSource: payload.stampedPhoto.gpsSource,
-            caption: payload.notes.trim() || activeTaskDetail.title || 'Task Photo',
-            category: 'TASK_COMPLETION',
-            status: 'PENDING',
-            attempts: 0,
-            createdAt: nowTs,
-          });
+          if (payload.stampedPhoto.preUploadedUrl) {
+            preUploadedPhotoUrl = payload.stampedPhoto.preUploadedUrl;
+          } else if (navigator.onLine && payload.stampedPhoto.preUploadPromise) {
+            const preRes = await Promise.race([
+              payload.stampedPhoto.preUploadPromise.catch(() => null),
+              new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+            ]);
+            if (preRes?.storageUrl) {
+              preUploadedPhotoUrl = preRes.storageUrl;
+            }
+          }
+
+          if (!preUploadedPhotoUrl) {
+            pendingPhotoIds.push(payload.stampedPhoto.clientPhotoId);
+            await enqueuePhotoUpload({
+              clientPhotoId: payload.stampedPhoto.clientPhotoId,
+              parentSyncId: clientSyncId,
+              targetType: 'WORK_ORDER',
+              targetId: activeTaskDetail.id,
+              buildingId: activeTaskDetail.buildingId || activeTaskDetail.building?.id,
+              equipmentId: activeTaskDetail.equipmentId || undefined,
+              folder: 'tasks',
+              blob: payload.stampedPhoto.blob,
+              bytes: payload.stampedPhoto.bytes,
+              contentType: payload.stampedPhoto.contentType,
+              sizeBytes: payload.stampedPhoto.sizeBytes,
+              originalSizeBytes: payload.stampedPhoto.originalSizeBytes,
+              originalMimeType: payload.stampedPhoto.originalMimeType,
+              sha256: payload.stampedPhoto.sha256,
+              exif: payload.stampedPhoto.exif,
+              width: payload.stampedPhoto.width,
+              height: payload.stampedPhoto.height,
+              capturedAt: payload.stampedPhoto.capturedAt,
+              dayOfWeek: payload.stampedPhoto.dayOfWeek,
+              latitude: payload.stampedPhoto.latitude,
+              longitude: payload.stampedPhoto.longitude,
+              gpsAccuracy: payload.stampedPhoto.gpsAccuracy,
+              gpsSource: payload.stampedPhoto.gpsSource,
+              caption: payload.notes.trim() || activeTaskDetail.title || 'Task Photo',
+              category: 'TASK_COMPLETION',
+              status: 'PENDING',
+              attempts: 0,
+              createdAt: nowTs,
+            });
+          }
         }
 
-        // 2. Enqueue COMPLETE_WORK_ORDER referencing pendingPhotoIds (NEVER blob:/data: URL!)
+        const preUploadedTaskRecords =
+          preUploadedPhotoUrl && payload.stampedPhoto
+            ? [
+                {
+                  clientPhotoId: payload.stampedPhoto.clientPhotoId,
+                  photoUrl: preUploadedPhotoUrl,
+                  category: 'TASK_COMPLETION',
+                  caption: payload.notes.trim() || activeTaskDetail.title || 'Task Photo',
+                  capturedAt: payload.stampedPhoto.capturedAt,
+                  dayOfWeek: payload.stampedPhoto.dayOfWeek,
+                  latitude: payload.stampedPhoto.latitude,
+                  longitude: payload.stampedPhoto.longitude,
+                  gpsAccuracy: payload.stampedPhoto.gpsAccuracy,
+                  gpsSource: payload.stampedPhoto.gpsSource,
+                },
+              ]
+            : undefined;
+
+        // 2. Enqueue COMPLETE_WORK_ORDER (with confirmed preUploadedPhotoUrl when ready, else pendingPhotoIds)
         const outboxItem: OutboxItem = {
           clientSyncId,
           actionType: 'COMPLETE_WORK_ORDER',
@@ -2318,6 +2358,13 @@ export default function TechnicianPWA() {
             capturedAt: nowTs,
             dayOfWeek: payload.stampedPhoto?.dayOfWeek || dayNames[new Date(nowTs).getDay()],
             pendingPhotoIds,
+            ...(preUploadedPhotoUrl
+              ? {
+                  photoUrl: preUploadedPhotoUrl,
+                  photos: [preUploadedPhotoUrl],
+                  photoRecords: preUploadedTaskRecords,
+                }
+              : {}),
             latitude: payload.stampedPhoto?.latitude ?? gpsLocation?.latitude ?? lastKnownGpsRef.current?.latitude ?? null,
             longitude: payload.stampedPhoto?.longitude ?? gpsLocation?.longitude ?? lastKnownGpsRef.current?.longitude ?? null,
             gpsAccuracy: payload.stampedPhoto?.gpsAccuracy ?? gpsLocation?.accuracy ?? lastKnownGpsRef.current?.accuracy ?? null,
@@ -2394,12 +2441,12 @@ export default function TechnicianPWA() {
         setHistoryList(nextHistory);
         await setLocalCache('technician_history', nextHistory).catch(() => {});
 
-        // When online and a photo was captured, confirm photo upload + task sync before closing modal
-        // so the photo is immediately live in Agency Approvals (with 15s grace fallback to background sync).
-        if (navigator.onLine && pendingPhotoIds.length > 0) {
+        // Snappy close: wait at most 2.5s for online sync confirmation (pre-uploaded photos finish in <400ms),
+        // otherwise close immediately and let AutoSyncEngine finish cleanly in the background.
+        if (navigator.onLine) {
           const syncOutcome = await Promise.race([
             runBackgroundSync({ force: true, targetSyncId: clientSyncId }),
-            new Promise<'TIMEOUT'>((resolve) => setTimeout(() => resolve('TIMEOUT'), 15000)),
+            new Promise<'TIMEOUT'>((resolve) => setTimeout(() => resolve('TIMEOUT'), 2500)),
           ]);
 
           if (syncOutcome !== 'TIMEOUT' && syncOutcome) {
@@ -2420,12 +2467,11 @@ export default function TechnicianPWA() {
             activeTaskPendingSyncIdRef.current = null;
             setTaskPhotoUploadError(null);
             setShowTaskSubmitModal(false);
+            triggerToast(taskT.taskSubmittedToast);
             if (syncOutcome.syncedCount > 0 || syncOutcome.uploadedPhotosCount > 0) {
-              triggerToast('Task & photo evidence synced!');
               void loadDashboardData();
             } else {
-              triggerToast('Saved on device — photo uploading in background');
-              requestBackgroundSync({ force: false, debounceMs: 300 });
+              requestBackgroundSync({ force: false, debounceMs: 150 });
             }
             return true;
           }
@@ -2436,11 +2482,7 @@ export default function TechnicianPWA() {
         setShowTaskSubmitModal(false);
 
         if (navigator.onLine) {
-          triggerToast(
-            pendingPhotoIds.length > 0
-              ? 'Saved on device — photo uploading in background'
-              : taskT.taskSubmittedToast
-          );
+          triggerToast(taskT.taskSubmittedToast);
           requestBackgroundSync({ force: false, debounceMs: 50 });
         } else {
           triggerToast(t.offlineSavedToast);
@@ -2834,14 +2876,6 @@ export default function TechnicianPWA() {
                 )}
               </button>
             </form>
-
-            {/* Native Android App Notice */}
-            <div className="pt-3 border-t border-[#FED7AA]/50 text-center">
-              <div className="inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl bg-[#FFF8F2] border border-[#FED7AA] text-[#C2410C] font-semibold text-[11px]">
-                <BellRing className="w-3.5 h-3.5 text-[#EA580C]" />
-                <span>Home-Screen FCM Notifications active on VigilAMC Field v1.0.6</span>
-              </div>
-            </div>
           </div>
         </div>
 
@@ -3008,39 +3042,6 @@ export default function TechnicianPWA() {
               </button>
             </div>
           )}
-
-          {/* Live Progressive Photo Upload Queue Indicator (non-blocking, FIRE light theme) */}
-          {activePhotoProgress &&
-            (activePhotoProgress.stage === 'VALIDATING' ||
-              activePhotoProgress.stage === 'QUEUED' ||
-              activePhotoProgress.stage === 'UPLOADING') && (
-              <div
-                data-testid="tech-photo-upload-progress"
-                role="status"
-                aria-live="polite"
-                className="px-3.5 py-2.5 rounded-2xl bg-[#FFF8F2] border border-[#FED7AA] text-[#1C1917] space-y-1.5 shadow-xs"
-              >
-                <div className="flex items-center justify-between gap-2 text-xs font-bold">
-                  <span className="flex items-center gap-1.5 text-[#9A3412] truncate">
-                    <Camera className="w-3.5 h-3.5 text-[#EA580C] shrink-0" />
-                    <span>
-                      {activePhotoProgress.stage === 'VALIDATING'
-                        ? 'Checking photo integrity...'
-                        : `${photoT.uploadingPhoto} (${activePhotoProgress.queueIndex}/${activePhotoProgress.queueTotal})`}
-                    </span>
-                  </span>
-                  <span className="font-mono text-[11px] text-[#44403C] tabular-nums shrink-0">
-                    {activePhotoProgress.percent}%
-                  </span>
-                </div>
-                <div className="w-full h-1.5 rounded-full bg-[#FED7AA]/60 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[#EA580C] motion-safe:transition-[width] motion-safe:duration-150"
-                    style={{ width: `${Math.max(5, Math.min(100, activePhotoProgress.percent))}%` }}
-                  />
-                </div>
-              </div>
-            )}
 
           {/* Honest Per-Photo Upload Failure Cards (neutral/FIRE styling — never status red #DC2626) */}
           {queuedPhotos.some((p) => p.status === 'FAILED') && (
@@ -3311,14 +3312,6 @@ export default function TechnicianPWA() {
             </div>
           )}
 
-          {/* Cached Data Offline Notice */}
-          {cachedDataNotice && (
-            <div className="px-3 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[10px] text-amber-800 flex items-center gap-1.5 font-medium">
-              <Info className="w-3 h-3 text-amber-600 shrink-0" />
-              <span>{t.offlineBannerMsg}</span>
-            </div>
-          )}
-
           {/* Incoming Chat Message Banner Toast (any screen, fade/translate <=150ms, prefers-reduced-motion safe) */}
           {incomingMsgBanner && (
             <div
@@ -3354,22 +3347,6 @@ export default function TechnicianPWA() {
                 aria-label={t.close || 'Close'}
               >
                 <X className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-
-          {/* Section 8.7: Assignment Nudge Banner */}
-          {assignmentNudge && (
-            <div className="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-300 text-xs text-emerald-900 flex items-center justify-between gap-2 shadow-xs">
-              <span className="font-semibold truncate">
-                {t.newTaskAssignedToast.replace('{title}', assignmentNudge)}
-              </span>
-              <button
-                type="button"
-                onClick={() => setAssignmentNudge(null)}
-                className="p-1 text-emerald-700 hover:text-emerald-900 font-bold"
-              >
-                ✕
               </button>
             </div>
           )}
@@ -3796,9 +3773,7 @@ export default function TechnicianPWA() {
               <button
                 type="button"
                 onClick={async () => {
-                  triggerToast('Refreshing site data...');
                   await loadDashboardData();
-                  triggerToast('Data refreshed');
                 }}
                 className="w-full px-5 py-4 flex items-center justify-between gap-3 hover:bg-[#FDF2EB] transition-colors min-h-[56px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D94E1F]"
               >
@@ -4836,7 +4811,6 @@ export default function TechnicianPWA() {
                 type="button"
                 onClick={() => {
                   requestLiveLocation();
-                  triggerToast('Re-locking GPS position...');
                 }}
                 className="w-full min-h-[48px] p-3 rounded-xl border border-slate-200 hover:border-[#FED7AA] flex items-center justify-between text-left transition-colors"
               >
@@ -4896,9 +4870,7 @@ export default function TechnicianPWA() {
               <button
                 type="button"
                 onClick={async () => {
-                  triggerToast('Refreshing operational data...');
                   await loadDashboardData();
-                  triggerToast('Data refreshed successfully');
                 }}
                 className="w-full min-h-[48px] p-3 rounded-xl border border-slate-200 hover:border-[#FED7AA] flex items-center justify-between text-left transition-colors"
               >

@@ -169,8 +169,8 @@ async function scheduleNextBackoffIfNeeded() {
   const delayMs = await getNextRetryDelayMs();
   if (delayMs === null) return;
 
-  // Clamp automatic retry delay to [3s, 60s] when online so failed items heal quietly
-  const clamped = Math.max(3000, Math.min(60000, delayMs));
+  // Clamp automatic retry delay to [2s, 30s] when online so failed items heal quickly
+  const clamped = Math.max(2000, Math.min(30000, delayMs));
   backoffTimer = setTimeout(() => {
     backoffTimer = null;
     if (typeof navigator !== 'undefined' && navigator.onLine) {
@@ -195,11 +195,18 @@ export async function runBackgroundSync(opts?: {
     return null;
   }
 
-  // Never drop a sync trigger while one is already active — record a follow-up pass cleanly!
+  // Strict single-flight guard: if a background pass is already active and no specific target is requested,
+  // queue a follow-up pass cleanly instead of spawning overlapping drain passes.
   if (runningSync && !opts?.targetSyncId && !opts?.targetPhotoId) {
     pendingFollowUp = true;
     if (opts?.force) pendingFollowUpForce = true;
     return null;
+  }
+
+  // Cancel any pending debounce timer so a targeted submit sync never races a delayed background trigger
+  if (debounceTimer) {
+    clearTimeout(debounceTimer);
+    debounceTimer = null;
   }
 
   runningSync = true;

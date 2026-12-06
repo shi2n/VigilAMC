@@ -23,10 +23,11 @@ import {
   validateImageBytes,
 } from '@/lib/imageIntegrity';
 
-const PHOTO_UPLOAD_TIMEOUT_MS = 90_000;
-const SYNC_REQUEST_TIMEOUT_MS = 45_000;
-const STUCK_UPLOADING_THRESHOLD_MS = 120_000;
+const PHOTO_UPLOAD_TIMEOUT_MS = 25_000;
+const SYNC_REQUEST_TIMEOUT_MS = 20_000;
+const STUCK_UPLOADING_THRESHOLD_MS = 30_000;
 const DEFAULT_PHOTO_CONCURRENCY = 2;
+let sessionRepairDone = false;
 
 export interface PhotoUploadProgressEvent {
   clientPhotoId: string;
@@ -1421,11 +1422,14 @@ async function performDrain(options?: DrainOptions): Promise<DrainResult> {
     };
   }
 
-  // Step 0: Auto-migrate any legacy inline-base64 outbox items into photo_queue (recovery)
-  try {
-    await repairOversizedOutboxItems();
-  } catch (repairErr) {
-    console.warn('[VigilAMC Sync] Pre-drain repair warning:', repairErr);
+  // Step 0: Auto-migrate any legacy inline-base64 outbox items once per session (avoid scanning IDB on every submit)
+  if (!sessionRepairDone) {
+    sessionRepairDone = true;
+    try {
+      await repairOversizedOutboxItems();
+    } catch (repairErr) {
+      console.warn('[VigilAMC Sync] Pre-drain repair warning:', repairErr);
+    }
   }
 
   let authHeader = await resolveAuthHeader();

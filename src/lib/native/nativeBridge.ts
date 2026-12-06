@@ -587,11 +587,11 @@ export async function capturePhotoNative(
   try {
     let image;
     try {
-      image = await requestPhoto(1600, 85);
+      image = await requestPhoto(1280, 82);
     } catch (firstErr: any) {
       const firstMsg = String(firstErr?.message || firstErr || '');
       if (/out of memory|oom|unable to process/i.test(firstMsg)) {
-        image = await requestPhoto(1280, 78);
+        image = await requestPhoto(1024, 75);
       } else {
         throw firstErr;
       }

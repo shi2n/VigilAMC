@@ -46,6 +46,9 @@ export interface StampedEvidencePhoto {
   longitude: number | null;
   gpsAccuracy: number | null;
   gpsSource: 'LIVE' | 'BASEMENT_CACHED';
+  /** Optional background pre-upload promise started immediately on capture for instant submission */
+  preUploadPromise?: Promise<{ storageUrl: string; signedUrl?: string | null } | null>;
+  preUploadedUrl?: string | null;
 }
 
 export interface StampPhotoOptions {
@@ -61,7 +64,7 @@ export interface StampPhotoOptions {
     isBasementCached?: boolean;
   } | null;
   isBasementCached?: boolean;
-  maxEdge?: number; // default 1600 (crisp zoom-proof evidence with safe Android WebView RAM budget)
+  maxEdge?: number; // default 1280 (crisp zoom-proof evidence, ~130-220 KB for fast 4G upload)
   maxBytes?: number; // default 3.5MB (safe headroom under Vercel 4.5MB serverless cap)
 }
 
@@ -248,7 +251,7 @@ export async function stampAndNormalizeEvidencePhoto(
     formattedDateTime,
     gps = null,
     isBasementCached = false,
-    maxEdge = 1600,
+    maxEdge = 1280,
     maxBytes = MAX_EVIDENCE_PHOTO_BYTES,
   } = options;
 
@@ -384,13 +387,12 @@ export async function stampAndNormalizeEvidencePhoto(
     return canvas;
   };
 
-  // High-fidelity quality ladder: preserves crisp detail at q=0.88 / 1600px and steps gently only if > 3.5MB
+  // Balanced fast-upload quality ladder: crisp at q=0.80 / 1280px (~130-220 KB, <1s upload on 4G)
   const ladder = [
-    { scale: 1.0, quality: 0.88 },
-    { scale: 1.0, quality: 0.84 },
-    { scale: 0.9, quality: 0.8 },
-    { scale: 0.8, quality: 0.76 },
-    { scale: 0.72, quality: 0.72 },
+    { scale: 1.0, quality: 0.8 },
+    { scale: 1.0, quality: 0.74 },
+    { scale: 0.85, quality: 0.72 },
+    { scale: 0.75, quality: 0.68 },
   ];
 
   let finalEncoded: { blob: Blob; bytes: Uint8Array; contentType: AllowedImageMime } | null = null;
@@ -633,4 +635,68 @@ export function compressSignatureToBudget(
   }
 
   return dataUrl;
+}
+
+/**
+ * Best-effort immediate background pre-upload triggered right after photo stamping.
+ * While the technician reviews remarks and taps Submit (typically 2-5s), the ~150 KB
+ * stamped JPEG uploads to /api/photos/upload in parallel so Submit finishes almost instantly.
+ * Safe and idempotent by `clientPhotoId`; returns null cleanly if offline or if upload fails
+ * so the caller falls back seamlessly to IndexedDB `photo_queue`.
+ */
+export function startPreUploadEvidencePhoto(
+  stamped: StampedEvidencePhoto,
+  folder: 'tasks' | 'inspections'
+): Promise<{ storageUrl: string; signedUrl?: string | null } | null> {
+  if (typeof window === 'undefined' || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+    return Promise.resolve(null);
+  }
+
+  const run = (async (): Promise<{ storageUrl: string; signedUrl?: string | null } | null> => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 20_000) : null;
+    try {
+      const techToken = localStorage.getItem('vigil_tech_token');
+      const fd = new FormData();
+      fd.append('file', stamped.file);
+      fd.append('clientPhotoId', stamped.clientPhotoId);
+      fd.append('folder', folder);
+      fd.append('capturedAt', String(stamped.capturedAt));
+      if (stamped.sha256) fd.append('sha256', stamped.sha256);
+      if (stamped.width) fd.append('width', String(stamped.width));
+      if (stamped.height) fd.append('height', String(stamped.height));
+      if (stamped.originalSizeBytes) fd.append('originalSizeBytes', String(stamped.originalSizeBytes));
+      if (stamped.originalMimeType) fd.append('originalMimeType', stamped.originalMimeType);
+
+      const headers: Record<string, string> = {
+        'X-Client-Photo-Id': stamped.clientPhotoId,
+        'X-Photo-Folder': folder,
+      };
+      if (techToken) headers['Authorization'] = `Bearer ${techToken}`;
+      if (stamped.sha256) headers['X-Content-SHA256'] = stamped.sha256;
+
+      const res = await fetch('/api/photos/upload', {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: fd,
+        signal: controller?.signal,
+      });
+      if (!res.ok) return null;
+      const json = await res.json().catch(() => ({}));
+      const url: string | undefined = json?.storageUrl || json?.url;
+      if (json?.ok && typeof url === 'string' && url.startsWith('https://')) {
+        stamped.preUploadedUrl = url;
+        return { storageUrl: url, signedUrl: json?.signedUrl || null };
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  })();
+
+  stamped.preUploadPromise = run;
+  return run;
 }
