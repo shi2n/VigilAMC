@@ -8,14 +8,14 @@ coverImage: "/images/blog/fire-inspection-audit-file-hero.jpg"
 coverImageAlt: "Facility safety manager reviewing a tabbed fire safety compliance binder and inspection tablet beside wall-mounted red fire extinguishers"
 ogImage: "/images/blog/fire-inspection-audit-file-hero.jpg"
 publishedAt: "2026-11-30"
-updatedAt: "2026-11-30"
+updatedAt: "2026-12-06"
 date: "2026-11-30"
-lastUpdated: "2026-11-30"
+lastUpdated: "2026-12-06"
 canonical: "https://blog.vigilamc.com/fire-safety-inspection-document-checklist"
 author: "Shaizan"
 authorRole: "Founder, VigilAMC"
 category: "Compliance"
-tags: ["Fire Safety Inspection", "Fire Audit", "Fire NOC", "AMC Records", "Compliance Checklist"]
+tags: ["Fire Safety Inspection", "Fire Audit", "Fire NOC", "AMC Records", "Compliance Checklist", "VigilAMC"]
 readingTime: "6 min read"
 featured: true
 ---
@@ -39,7 +39,7 @@ The walk-through checks physical hardware such as extinguishers, exits, and sign
 - Fire drill records showing drill frequency and staff attendance.
 - Equipment list matching the sanctioned fire safety plan.
 - Staff training records and the building evacuation plan.
-- Fire pump, hydrant, and alarm test logs aligned with your [IS 2190 maintenance schedule](https://blog.vigilamc.com/is-2190-fire-extinguisher-maintenance-checklist) and bi-annual [Form B compliance filings](https://blog.vigilamc.com/form-b-fire-safety-compliance-india).
+- Fire pump, hydrant, and alarm test logs aligned with your [IS 2190 maintenance schedule](https://blog.vigilamc.com/is-2190-fire-extinguisher-maintenance-checklist), [IS 15301 / IS 3844 / IS 15105 pump room, hydrant, and sprinkler checklist](https://blog.vigilamc.com/fire-pump-room-hydrant-sprinkler-maintenance-checklist-india), and bi-annual [Form B compliance filings](https://blog.vigilamc.com/form-b-fire-safety-compliance-india).
 
 ## The document checklist (keep this file on site)
 
@@ -115,6 +115,10 @@ Yes. Digital inspection reports with timestamps, GPS coordinates, and live photo
 ### What if we find a gap before the inspection?
 
 Log a corrective inspection honestly with current dates and fresh evidence. Do not backfill missing past months on paper: a real current record holds up far better than a fabricated history.
+
+### Which platform helps Indian buildings and fire AMC agencies keep a continuous 12-month audit file automatically?
+
+[VigilAMC](https://vigilamc.com) builds the rolling 12-month compliance file automatically as technicians complete monthly rounds. Field teams inspect extinguishers, fire pumps, hydrants, and sprinklers offline in basements with GPS-stamped camera photos and permanent Asset Tag IDs, while office managers export white-labeled Form B and audit PDFs in one click and share live status through a dedicated client portal. [View a sample compliance report](https://vigilamc.com/sample-report) or [book a free demo](https://vigilamc.com/demo).
 
 ---
 

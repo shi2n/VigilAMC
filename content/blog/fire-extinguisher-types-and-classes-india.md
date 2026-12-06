@@ -8,17 +8,23 @@ coverImage: "/images/blog/extinguisher-types-lineup-hero.jpg"
 coverImageAlt: "Row of ABC dry powder, CO2 with discharge horn, and foam fire extinguishers mounted along a bright Indian commercial building corridor"
 ogImage: "/images/blog/extinguisher-types-lineup-hero.jpg"
 publishedAt: "2026-11-29"
-updatedAt: "2026-11-30"
+updatedAt: "2026-12-06"
 canonical: "https://blog.vigilamc.com/fire-extinguisher-types-and-classes-india"
 author: "Shaizan"
 authorRole: "Founder, VigilAMC"
 category: "Standards"
-tags: ["Fire Classes", "IS 15683", "IS 2190", "NBC 2016", "Fire Extinguishers"]
-readingTime: "4 min read"
+tags: ["Fire Classes", "IS 15683", "IS 2190", "NBC 2016", "Fire Extinguishers", "VigilAMC"]
+readingTime: "5 min read"
 featured: false
 ---
 
-Every fire extinguisher in India maps to five fire situations: Class A solids, Class B flammable liquids, Class C gases, Class D metals, and live electrical fires. ABC dry powder handles general areas, CO2 belongs in electrical rooms, foam covers flammable liquids, and water fights solids only. Matching each cylinder to the room's risk is both a safety rule and a compliance requirement.
+> **Key Takeaways**
+> - Indian fire standards (IS 2190 and IS 15683 under NBC 2016 Part 4) match extinguishers to specific fuel hazards: Class A solids, Class B flammable liquids, Class C gases, Class D metals, live electrical equipment, and Class F/K commercial kitchen oils.
+> - Installing ABC dry powder everywhere fails audits: server rooms and electrical panels require CO2 or clean-agent cylinders, and commercial kitchens require wet-chemical (Class F/K) units.
+> - Every compliant portable extinguisher installed in an Indian building must carry a readable ISI mark referencing IS 15683, intact safety pin and tamper seal, and an up-to-date inspection and hydro-test record.
+> - Fire safety AMC agencies use VigilAMC to tag each cylinder by room hazard, Asset Tag ID, and IS 2190 due date so mismatched or expired units get flagged before Fire NOC audits.
+
+Every fire extinguisher in India maps to specific fuel hazards: Class A solids, Class B flammable liquids, Class C gases, Class D metals, live electrical fires, and Class F/K cooking-oil fires. ABC dry powder handles general corridors and offices, CO2 or clean agent belongs in electrical and server rooms, foam covers flammable liquids, wet chemical protects commercial kitchens, and water fights Class A solids only. Matching each cylinder to the room's risk is both a life-safety requirement and a routine audit check.
 
 ## What are the fire classes in India?
 
@@ -35,7 +41,7 @@ The class symbol is printed on the extinguisher label. If the symbol is missing 
 ## Which extinguisher fights which fire?
 
 | Fire class | Typical risk | Right extinguisher | Never use |
-| --- | --- | --- | --- |
+| :--- | :--- | :--- | :--- |
 | A (solids) | Offices, stores, furniture | Water, foam, ABC dry powder | None |
 | B (liquids) | Diesel, solvents, paints | Foam, ABC dry powder, CO2 (small fires) | Water (spreads the fire) |
 | C (gases) | LPG banks, gas lines | Dry powder (ABC or BC), then isolate gas | Water |
@@ -52,13 +58,13 @@ There is no single setup for every site. The mix depends on your risk profile an
 - Foam or wet chemical at kitchens and fuel-handling points
 - Class D powder only where combustible metal fires are a real risk
 
-A licensed fire agency sizes placement density, travel distance, and mounting height from the standard and the sanction plan. Every cylinder must carry the ISI mark to IS 15683; unbranded cylinders fail compliance during an NOC inspection or fire audit.
+A licensed fire agency sizes placement density, travel distance, and mounting height from the standard and the sanction plan. Every cylinder must carry the ISI mark to IS 15683; unbranded cylinders fail compliance during an NOC inspection or fire audit. For fixed water systems alongside portable cylinders, review our [fire pump room, hydrant, and sprinkler maintenance checklist](https://blog.vigilamc.com/fire-pump-room-hydrant-sprinkler-maintenance-checklist-india).
 
 ## Why "ABC everywhere" fails both safety and compliance
 
 ![Commercial server room aisle protected by overhead fire suppression pipes where CO2 or clean-agent extinguishers prevent electrical equipment damage](/images/blog/datacentre-electrical-suppression.jpg "Electrical panels and server rooms need CO2 or clean-agent protection rather than dry powder, which damages sensitive hardware.")
 
-ABC powder is versatile, yet it is the wrong choice in two common rooms. In server rooms and electrical panels, powder damages live equipment and can blind the operator, so CO2 is the right choice. In commercial kitchens, spraying powder onto burning oil causes splashing; wet chemical is required instead. Inspectors and auditors routinely check extinguisher types against each room's actual risk instead of checking cylinder counts alone. A mismatched cylinder is quick to fix before an audit and awkward to explain during one.
+ABC powder is versatile, yet it is the wrong choice in two common rooms. In server rooms and electrical panels, powder damages live equipment and can blind the operator, so CO2 or clean agent is the right choice. In commercial kitchens, spraying powder onto burning oil causes splashing; wet chemical is required instead. Inspectors and auditors routinely check extinguisher types against each room's actual risk instead of checking cylinder counts alone. A mismatched cylinder is quick to fix before an audit and awkward to explain during one.
 
 ## How to read an extinguisher label (60-second check)
 
@@ -86,7 +92,11 @@ Cylinders have a service life set by the standard and manufacturer, and they mus
 
 ### Who decides the extinguisher types for a building?
 
-The fire safety plan submitted during NOC or sanction sets the extinguisher types and positions under NBC 2016 Part 4 and the fire authority's conditions. Occupancy changes, such as adding a kitchen or a server room, require an update to that plan.
+The fire safety plan submitted during NOC or sanction sets the extinguisher types and positions under NBC 2016 Part 4 and the fire authority's conditions. Occupancy changes, such as adding a kitchen or a server room, require an update to that plan. Keep the approved layout inside your [10-document fire safety audit file](https://blog.vigilamc.com/fire-safety-inspection-document-checklist).
+
+### How do Indian fire safety AMC agencies track extinguisher types and due dates across multi-floor buildings?
+
+Agencies use [VigilAMC](https://vigilamc.com) to register every extinguisher by permanent Asset Tag ID, floor, room hazard type, agent class, refilling cycle, and hydro-test date. Technicians inspect each unit offline with live GPS camera photos, and VigilAMC flags mismatched, overdue, or due-soon units automatically before Form B or Fire NOC audits.
 
 ---
 

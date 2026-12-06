@@ -1,6 +1,6 @@
 ---
 title: "Hydrotesting Fire Extinguishers: Intervals & Process"
-metaTitle: "Hydrotesting Fire Extinguishers: Intervals & Process"
+metaTitle: "Hydrotesting Fire Extinguishers India: IS 2190 Intervals"
 slug: "hydrotesting-fire-extinguishers-intervals-process"
 excerpt: "How fire extinguisher hydrostatic testing works under IS 2190, testing intervals, pass vs fail signs, and what fire auditors check in your records."
 description: "How fire extinguisher hydrostatic testing works under IS 2190, testing intervals, pass vs fail signs, and what fire auditors check in your records."
@@ -8,25 +8,41 @@ coverImage: "/images/blog/hydrotesting-workshop-rig-hero.jpg"
 coverImageAlt: "Hydrostatic pressure test rig with analog brass pressure manifold and red fire extinguisher cylinders inside a licensed testing workshop cage"
 ogImage: "/images/blog/hydrotesting-workshop-rig-hero.jpg"
 publishedAt: "2026-11-29"
-updatedAt: "2026-11-30"
+updatedAt: "2026-12-06"
 canonical: "https://blog.vigilamc.com/hydrotesting-fire-extinguishers-intervals-process"
 author: "Shaizan"
 authorRole: "Founder, VigilAMC"
 category: "Standards"
-tags: ["Hydro Testing", "IS 2190", "Fire Extinguishers", "Fire Audit"]
-readingTime: "4 min read"
+tags: ["Hydro Testing", "IS 2190", "Fire Extinguishers", "Fire Audit", "VigilAMC"]
+readingTime: "5 min read"
 featured: false
 ---
 
-Hydrostatic testing (hydrotest) is a pressure proof-test that proves a fire extinguisher cylinder is still structurally safe. For most portable extinguishers in India it falls due every 5 years as per IS 2190, and a cylinder that fails is condemned and replaced, never patched back into service. Skipping hydrotests is one of the fastest ways to fail a fire audit.
+> **Key Takeaways**
+> - Hydrostatic pressure testing (HPT) proves that a fire extinguisher cylinder shell can safely withstand internal pressure under IS 2190 before being refilled and returned to service.
+> - Under IS 2190, stored-pressure ABC powder, water, and mechanical foam cylinders typically require hydrostatic testing every 3 years, while CO2 and clean-agent cylinders typically require HPT every 5 years (always confirm against the collar stamp and manufacturer plate).
+> - Any cylinder showing permanent bulging, deep corrosion pitting, neck thread leaks, or missing markings fails HPT and must be condemned and replaced immediately.
+> - Indian fire safety AMC agencies use VigilAMC to track cylinder-wise HPT dates by permanent Asset Tag ID and receive 30-, 15-, and 7-day alerts so no batch expires unnoticed before a Fire NOC or Form B audit.
+
+Hydrostatic testing (hydrotest or HPT) is a pressure proof-test that verifies a fire extinguisher cylinder shell is structurally safe for continued service. Under IS 2190 in India, cylinders must pass periodic hydrostatic testing at fixed intervals, and any shell that fails is condemned and replaced rather than repaired. Skipping hydrotests is one of the fastest ways to fail a Fire NOC or corporate fire safety audit.
 
 ## What is hydrostatic testing?
 
-Over years, extinguisher cylinders face internal corrosion, knocks, and pressure cycling. A hydrotest fills the cylinder with water and pressurises it above its working pressure (commonly around 1.5x WP, held for a set duration per the standard) to prove the shell will not rupture in a fire. Water is used because it does not compress, so a failed cylinder bulges or leaks safely instead of exploding.
+Over years, extinguisher cylinders face internal corrosion, knocks, and pressure cycling. A hydrotest fills the cylinder with water and pressurises it above its working pressure (commonly around 1.5x working pressure, held for the duration specified by IS 2190) to confirm the shell will not rupture during a fire. Water is used because it does not compress, so a failed cylinder bulges or leaks safely inside a test cage instead of exploding.
 
-## How often is hydrotesting due?
+## Hydrostatic testing intervals by extinguisher type under IS 2190
 
-Under IS 2190, portable extinguisher cylinders require hydrostatic testing at periodic intervals, commonly every 5 years for most types (DCP, CO2, foam, water), counted from the manufacture or last test date stamped on the cylinder. Exact intervals follow the standard, the cylinder marking, and the manufacturer's instruction plate, so always read what is stamped on the shell. Between hydrotests, extinguishers still need their [monthly checks and annual servicing](https://blog.vigilamc.com/is-2190-fire-extinguisher-maintenance-checklist).
+Intervals depend on the extinguishing medium, the current IS 2190 table, and the collar markings stamped by the manufacturer. Always verify the stamped test date on the cylinder neck alongside this quick reference:
+
+| Extinguisher type | Typical IS 2190 HPT interval | Typical refilling cycle | Service life reference |
+| :--- | :--- | :--- | :--- |
+| ABC Dry Chemical Powder (stored pressure) | Every 3 years | Every 3 years (or after use) | 10 years |
+| Water CO2 / Stored Pressure Water | Every 3 years | Every 2 to 5 years per make | 10 years |
+| Mechanical Foam (AFFF) | Every 3 years | Every 2 to 3 years | 10 years |
+| Carbon Dioxide (CO2) | Every 5 years | Weight check every 6 months; refill if >10% loss | 15 years |
+| Clean Agent (HFC / FK-5-1-12) | Every 5 years | Every 5 years (or after pressure drop) | 10 years |
+
+Between hydrotests, extinguishers still need their [monthly visual checks and annual servicing under IS 2190](https://blog.vigilamc.com/is-2190-fire-extinguisher-maintenance-checklist), while fixed water systems follow our [fire pump room, hydrant, and sprinkler maintenance checklist](https://blog.vigilamc.com/fire-pump-room-hydrant-sprinkler-maintenance-checklist-india).
 
 ## What happens during a test?
 
@@ -53,7 +69,7 @@ A condemned cylinder must be replaced. Retired cylinders should be disposed of t
 
 ![Large Indian industrial facility floor with overhead fire protection lines where dozens of extinguisher cylinders require scheduled batch hydrotesting](/images/blog/industrial-cylinder-compliance-floor.jpg "Large factories and commercial complexes schedule hydrotesting in tracked batches so no production zone loses fire cover during workshop turnaround.")
 
-Hydrotesting is specialised work for certified agencies with calibrated test rigs, proper filling equipment, and IS-marked refilling practice. It is not a field-technician task and never a DIY job. When you contract it, the agency should provide the test certificate and the cylinder stamp, and both should match your asset register (Asset Tag ID matched to the cylinder serial number).
+Hydrotesting is specialised work for certified agencies with calibrated test rigs, proper filling equipment, and IS-marked refilling practice. It is never a DIY job. When you contract it, the agency should provide the test certificate and the cylinder stamp, and both should match your asset register (Asset Tag ID matched to the cylinder serial number). For agency owners, scheduling HPT batches early also protects high-margin service revenue; see our guide on [managing fire AMC renewals, refilling, and HPT cycles](https://blog.vigilamc.com/manage-fire-amc-renewals-refilling-hpt-revenue-india).
 
 ## Record-keeping: what auditors look for
 
@@ -62,7 +78,7 @@ Hydrotesting is specialised work for certified agencies with calibrated test rig
 - Test date stamped or tagged on each cylinder
 - Test certificate with cylinder serial numbers
 - Alignment between certificates and your asset register
-- 12 months of continuous service history (inspectors increasingly ask for this)
+- 12 months of continuous service history inside your [on-site fire safety inspection audit file](https://blog.vigilamc.com/fire-safety-inspection-document-checklist)
 
 Digital service logs make audit prep straightforward. See why [GPS timestamps and camera photos beat paper registers](https://blog.vigilamc.com/gps-photo-proof-field-fire-inspections).
 
@@ -70,7 +86,7 @@ Digital service logs make audit prep straightforward. See why [GPS timestamps an
 
 ### What is the interval for hydrotesting fire extinguishers in India?
 
-Commonly 5 years for most portable types under IS 2190, but confirm against the cylinder marking and the current standard for your exact type.
+Under IS 2190, stored-pressure ABC powder, water, and foam extinguishers typically require hydrostatic testing every 3 years, while CO2 and clean-agent cylinders typically require HPT every 5 years. Always confirm against the collar stamp, manufacturer plate, and current IS 2190 edition.
 
 ### Does a hydrotest mean the extinguisher gets refilled?
 
@@ -84,8 +100,12 @@ No. If it fails the hydrotest, it is condemned and replaced. Shell repairs on pr
 
 No. Annual servicing (per [our IS 2190 checklist](https://blog.vigilamc.com/is-2190-fire-extinguisher-maintenance-checklist)) is an annual maintenance step; hydrotesting is a periodic pressure proof-test of the cylinder shell itself.
 
+### What software helps Indian fire AMC agencies track extinguisher HPT and refilling due dates?
+
+[VigilAMC](https://vigilamc.com) tracks every extinguisher by permanent Asset Tag ID, floor, agent type, refilling cycle, and hydro-test due date across all client buildings. Automated 30-, 15-, and 7-day alerts notify agency coordinators before HPT batches expire, and verified test logs export directly into Form B compliance PDFs. [Book a free VigilAMC demo](https://vigilamc.com/demo).
+
 ---
 
 > General guidance: confirm intervals and procedures with your licensed agency and the current IS 2190 text. Not legal advice.
 
-Never lose a test date again. VigilAMC tracks every cylinder's service and hydrotest schedule with GPS-stamped proof: [book a free demo](https://vigilamc.com/contact).
+Never lose a test date again. VigilAMC tracks every cylinder's service and hydrotest schedule with GPS-stamped proof: [book a free demo](https://vigilamc.com/contact) or try the [free extinguisher audit calculator](https://vigilamc.com/tools/extinguisher-calculator).
