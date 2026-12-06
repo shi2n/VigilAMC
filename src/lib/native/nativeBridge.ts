@@ -460,41 +460,75 @@ export async function scheduleOfflineDueReminders(
   }
 }
 
+function decodeBase64ToBytes(rawBase64: string): Uint8Array {
+  const clean = rawBase64.replace(/^data:[^;]+;base64,/i, '').replace(/\s+/g, '');
+  if (!clean) {
+    throw new Error('Native camera returned empty image data.');
+  }
+  const binStr = atob(clean);
+  if (binStr.length === 0) {
+    throw new Error('Native camera returned 0 bytes.');
+  }
+  const bytes = new Uint8Array(binStr.length);
+  for (let i = 0; i < binStr.length; i++) {
+    bytes[i] = binStr.charCodeAt(i);
+  }
+  return bytes;
+}
+
 /**
- * Capture photo using native Android camera (rear camera, good quality)
- * Returns a standard DOM File object ready for canvas stamping and compression ladder
+ * Capture photo using native Android/iOS camera (or gallery) via Capacitor Camera plugin.
+ * Uses CameraResultType.Base64 so image bytes cross the native bridge directly without
+ * fetch(image.webPath), avoiding CSP connect-src / Service Worker / remote server.url
+ * interception failures on Android & iOS Capacitor shells.
  */
-export async function capturePhotoNative(): Promise<File | null> {
+export async function capturePhotoNative(
+  mode: 'CAMERA' | 'GALLERY' = 'CAMERA'
+): Promise<File | null> {
   if (!isNativePlatform()) return null;
 
   try {
     const image = await Camera.getPhoto({
-      quality: 92,
+      quality: 90,
+      width: 2048,
+      height: 2048,
+      correctOrientation: true,
       allowEditing: false,
-      resultType: CameraResultType.Uri,
-      source: CameraSource.Camera,
+      resultType: CameraResultType.Base64,
+      source: mode === 'GALLERY' ? CameraSource.Photos : CameraSource.Camera,
       direction: CameraDirection.Rear,
       saveToGallery: false,
     });
 
-    if (!image.webPath) return null;
+    let rawBytes: Uint8Array | null = null;
+    if (typeof image.base64String === 'string' && image.base64String.trim().length > 0) {
+      rawBytes = decodeBase64ToBytes(image.base64String);
+    } else if (typeof image.dataUrl === 'string' && image.dataUrl.trim().length > 0) {
+      rawBytes = decodeBase64ToBytes(image.dataUrl);
+    } else if (image.webPath) {
+      const res = await fetch(image.webPath);
+      if (!res.ok) {
+        throw new Error(`Native photo read failed (HTTP ${res.status})`);
+      }
+      const blob = await res.blob();
+      if (!blob || blob.size === 0) {
+        throw new Error('Native camera returned an empty photo (0 bytes)');
+      }
+      rawBytes = new Uint8Array(await blob.arrayBuffer());
+    }
 
-    const res = await fetch(image.webPath);
-    if (!res.ok) {
-      throw new Error(`Native photo fetch failed (HTTP ${res.status})`);
+    if (!rawBytes || rawBytes.byteLength === 0) {
+      throw new Error('Native camera did not return photo bytes. Please try again.');
     }
-    const blob = await res.blob();
-    if (!blob || blob.size === 0) {
-      throw new Error('Native camera returned an empty photo (0 bytes)');
-    }
-    const rawBytes = new Uint8Array(await blob.arrayBuffer());
+
     const check = validateImageBytes(rawBytes, {
       maxBytes: MAX_RAW_CAMERA_IMAGE_BYTES,
       allowHeicForBrowserDecode: true,
     });
     if (!check.valid) {
-      throw new Error(check.error || 'Native camera returned a corrupted photo');
+      throw new Error(check.error || 'Native camera returned an unreadable photo. Please retake.');
     }
+
     const verifiedMime = check.detectedMime || detectImageMimeFromBytes(rawBytes) || 'image/jpeg';
     const ext = mimeToExtension(verifiedMime);
     const filename = `vigil_native_${Date.now()}.${ext}`;
@@ -504,12 +538,13 @@ export async function capturePhotoNative(): Promise<File | null> {
       lastModified: Date.now(),
     });
   } catch (err: any) {
-    // If user cancelled camera, err.message is "User cancelled photos app"
-    if (err?.message?.includes('cancelled')) {
+    const msg = String(err?.message || err || '');
+    // User explicitly backed out / cancelled camera or gallery picker
+    if (/cancel|dismiss|no image picked|user denied/i.test(msg) && !/permission/i.test(msg)) {
       return null;
     }
     console.warn('[NativeBridge] Native camera error:', err);
-    return null;
+    throw new Error(msg || 'Could not capture photo from camera. Please try again or use Gallery.');
   }
 }
 

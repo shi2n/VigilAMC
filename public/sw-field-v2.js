@@ -10,7 +10,7 @@
  * 5. skipWaiting on install, clientsClaim on activate
  */
 
-const CACHE_VERSION = 'v2-20261206-1';
+const CACHE_VERSION = 'v2-20261206-2';
 const SHELL_CACHE = `vigilamc-field-shell-${CACHE_VERSION}`;
 const STATIC_CACHE = `vigilamc-field-static-${CACHE_VERSION}`;
 const CURRENT_CACHES = [SHELL_CACHE, STATIC_CACHE];
@@ -137,8 +137,12 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // 1. Bypass external origins (Supabase, Cloudflare R2, Google Maps, etc.)
-  if (url.origin !== self.location.origin) {
+  // 1. Bypass external origins and Capacitor local bridge file paths
+  if (
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith('/_capacitor_file_/') ||
+    url.pathname.startsWith('/_capacitor_content_/')
+  ) {
     return;
   }
 

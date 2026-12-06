@@ -519,6 +519,14 @@ export default function TechnicianPWA() {
   const [isProcessingPhoto, setIsProcessingPhoto] = useState(false);
   const [photoStampConfirmed, setPhotoStampConfirmed] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
+  const isCaptureModalActiveRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    isCaptureModalActiveRef.current = Boolean(
+      showTaskSubmitModal || activeAssetInspection || isProcessingPhoto
+    );
+  }, [showTaskSubmitModal, activeAssetInspection, isProcessingPhoto]);
 
   // Guard Signature Pad
   const [showSignatureModal, setShowSignatureModal] = useState(false);
@@ -1368,11 +1376,14 @@ export default function TechnicianPWA() {
       triggerToast(t.offlineBannerMsg);
     };
     const onVisibility = () => {
+      // Never interrupt an active camera/submit modal when returning from Android/iOS Camera app
+      if (isCaptureModalActiveRef.current) return;
       if (document.visibilityState === 'visible' && navigator.onLine) {
         void loadDashboardData();
       }
     };
     const onFocus = () => {
+      if (isCaptureModalActiveRef.current) return;
       if (navigator.onLine) {
         void loadDashboardData();
       }
@@ -1597,6 +1608,7 @@ export default function TechnicianPWA() {
       unbindLifecycle = registerNativeLifecycle(async () => {
         try {
           syncNativePushToken().catch(() => null);
+          if (isCaptureModalActiveRef.current) return;
           requestBackgroundSync({ force: false, debounceMs: 150 });
           await loadDashboardData();
         } catch (err) {
@@ -1833,19 +1845,25 @@ export default function TechnicianPWA() {
     }
   };
 
-  const handleCameraTrigger = async () => {
+  const handleCameraTrigger = async (mode: 'CAMERA' | 'GALLERY' = 'CAMERA') => {
+    setInspPhotoUploadError(null);
     if (isNativePlatform()) {
       try {
         setIsProcessingPhoto(true);
-        const nativeFile = await capturePhotoNative();
+        const nativeFile = await capturePhotoNative(mode);
         if (nativeFile) {
           await processPhotoFile(nativeFile);
         }
-      } catch (err) {
+      } catch (err: any) {
         console.warn('Native camera capture error:', err);
+        const errMsg = err?.message || 'Camera capture failed. Tap Gallery to choose a photo.';
+        setInspPhotoUploadError(errMsg);
+        triggerToast(errMsg);
       } finally {
         setIsProcessingPhoto(false);
       }
+    } else if (mode === 'GALLERY') {
+      galleryInputRef.current?.click();
     } else {
       fileInputRef.current?.click();
     }
@@ -3898,7 +3916,7 @@ export default function TechnicianPWA() {
                   )}
                 </div>
               ) : (
-                <div>
+                <div className="space-y-2">
                   <input
                     ref={fileInputRef}
                     data-testid="insp-photo-file-input"
@@ -3908,16 +3926,55 @@ export default function TechnicianPWA() {
                     onChange={handlePhotoCapture}
                     className="hidden"
                   />
-                  <button
-                    type="button"
-                    data-testid="insp-capture-photo-btn"
-                    disabled={isProcessingPhoto}
-                    onClick={handleCameraTrigger}
-                    className="w-full min-h-[52px] py-4 rounded-2xl bg-[#FFF8F2] border-2 border-dashed border-[#FED7AA] hover:border-[#C2410C] text-[#1C1917] font-bold text-xs flex items-center justify-center gap-2 motion-safe:transition-colors shadow-xs"
-                  >
-                    <Camera className="w-5 h-5 text-[#C2410C]" />
-                    <span>{isProcessingPhoto ? t.stampingPhoto : t.capturePhoto}</span>
-                  </button>
+                  <input
+                    ref={galleryInputRef}
+                    data-testid="insp-photo-gallery-input"
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePhotoCapture}
+                    className="hidden"
+                  />
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      data-testid="insp-capture-photo-btn"
+                      disabled={isProcessingPhoto}
+                      onClick={() => handleCameraTrigger('CAMERA')}
+                      className="col-span-2 min-h-[52px] py-3.5 px-3 rounded-2xl bg-[#FFF8F2] border-2 border-dashed border-[#FED7AA] hover:border-[#C2410C] text-[#1C1917] font-bold text-xs flex items-center justify-center gap-2 motion-safe:transition-colors shadow-xs"
+                    >
+                      <Camera className="w-5 h-5 text-[#C2410C] shrink-0" />
+                      <span className="truncate">{isProcessingPhoto ? t.stampingPhoto : t.capturePhoto}</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="insp-gallery-photo-btn"
+                      disabled={isProcessingPhoto}
+                      onClick={() => handleCameraTrigger('GALLERY')}
+                      className="min-h-[52px] py-3.5 px-2.5 rounded-2xl bg-white border border-[#FED7AA] hover:border-[#C2410C] text-[#9A3412] font-bold text-xs flex items-center justify-center shadow-xs"
+                    >
+                      <span>Gallery</span>
+                    </button>
+                  </div>
+                  {inspPhotoUploadError && (
+                    <div
+                      data-testid="insp-photo-capture-error"
+                      role="alert"
+                      className="px-3 py-2.5 rounded-xl bg-[#FFF8F2] border border-[#EA580C]/50 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0 flex items-start gap-2 text-xs text-[#9A3412] font-bold">
+                        <AlertTriangle className="w-4 h-4 text-[#C2410C] shrink-0 mt-0.5" />
+                        <span className="break-words">{inspPhotoUploadError}</span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isProcessingPhoto}
+                        onClick={() => galleryInputRef.current?.click()}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white text-[11px] font-extrabold shrink-0"
+                      >
+                        Gallery
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -3992,8 +4049,8 @@ export default function TechnicianPWA() {
             }
           }}
           onCapturePhotoFile={(file) => stampTaskPhotoFile(file, activeTaskDetail)}
-          onCapturePhotoNative={async () => {
-            const nativeFile = await capturePhotoNative();
+          onCapturePhotoNative={async (mode = 'CAMERA') => {
+            const nativeFile = await capturePhotoNative(mode);
             return nativeFile ? stampTaskPhotoFile(nativeFile, activeTaskDetail) : null;
           }}
           isNativePlatform={isNativePlatform()}

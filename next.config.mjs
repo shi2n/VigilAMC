@@ -96,7 +96,7 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "font-src 'self' data: https://fonts.gstatic.com",
               "img-src 'self' data: blob: https://*.r2.dev https://*.r2.cloudflarestorage.com https://hgsgboleolmgrggzodxa.supabase.co https://www.googletagmanager.com https://www.google-analytics.com https://lh3.googleusercontent.com",
-              "connect-src 'self' https://hgsgboleolmgrggzodxa.supabase.co wss://hgsgboleolmgrggzodxa.supabase.co https://*.r2.dev https://*.r2.cloudflarestorage.com https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com https://accounts.google.com",
+              "connect-src 'self' blob: data: https://hgsgboleolmgrggzodxa.supabase.co wss://hgsgboleolmgrggzodxa.supabase.co https://*.r2.dev https://*.r2.cloudflarestorage.com https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com https://accounts.google.com",
               "frame-src 'self' https://accounts.google.com https://www.googletagmanager.com",
               "frame-ancestors 'self'",
               "base-uri 'self'",

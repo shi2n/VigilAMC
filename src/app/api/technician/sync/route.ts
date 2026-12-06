@@ -926,6 +926,15 @@ export async function POST(request: Request) {
                   select: { id: true },
                 }));
 
+              if (existingPendingInspection && woPhotoUrls.length > 0) {
+                await (db as any).inspection
+                  .update({
+                    where: { id: existingPendingInspection.id },
+                    data: { photos: JSON.stringify(woPhotoUrls) },
+                  })
+                  .catch(() => {});
+              }
+
               data.createdInspectionId = pendingInspection.id;
 
               for (let idx = 0; idx < confirmedPhotos.length; idx++) {

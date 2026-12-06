@@ -499,7 +499,7 @@ interface TaskCompleteSubmitModalProps {
   uploadError?: string | null;
   onClose: () => void;
   onCapturePhotoFile: (file: File) => Promise<StampedEvidencePhoto | null>;
-  onCapturePhotoNative?: () => Promise<StampedEvidencePhoto | null>;
+  onCapturePhotoNative?: (mode?: 'CAMERA' | 'GALLERY') => Promise<StampedEvidencePhoto | null>;
   isNativePlatform: boolean;
   onSubmit: (payload: TaskSubmitPayload) => Promise<boolean>;
 }
@@ -533,11 +533,14 @@ export function TaskCompleteSubmitModal({
   const [remarks, setRemarks] = useState<string>(task?.notes || '');
   const [stampedPhoto, setStampedPhoto] = useState<StampedEvidencePhoto | null>(null);
   const [processingPhoto, setProcessingPhoto] = useState(false);
+  const [captureError, setCaptureError] = useState<string | null>(null);
+  const [confirmWithoutPhoto, setConfirmWithoutPhoto] = useState(false);
   const [isListeningMic, setIsListeningMic] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const remarksInputRef = useRef<HTMLTextAreaElement | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     return () => {
@@ -594,11 +597,20 @@ export function TaskCompleteSubmitModal({
   };
 
   const handleCameraClick = async () => {
+    setCaptureError(null);
+    setConfirmWithoutPhoto(false);
     if (isNativePlatform && onCapturePhotoNative) {
       setProcessingPhoto(true);
       try {
-        const result = await onCapturePhotoNative();
-        if (result) setStampedPhoto(result);
+        const result = await onCapturePhotoNative('CAMERA');
+        if (result) {
+          setStampedPhoto(result);
+          setCaptureError(null);
+        }
+      } catch (err: any) {
+        setCaptureError(
+          err?.message || 'Camera capture failed. Tap Gallery below to select a photo.'
+        );
       } finally {
         setProcessingPhoto(false);
       }
@@ -607,26 +619,63 @@ export function TaskCompleteSubmitModal({
     }
   };
 
+  const handleGalleryClick = async () => {
+    setCaptureError(null);
+    setConfirmWithoutPhoto(false);
+    if (isNativePlatform && onCapturePhotoNative) {
+      setProcessingPhoto(true);
+      try {
+        const result = await onCapturePhotoNative('GALLERY');
+        if (result) {
+          setStampedPhoto(result);
+          setCaptureError(null);
+        }
+      } catch (err: any) {
+        // Fallback to standard file input if native gallery plugin errors
+        setCaptureError(err?.message || 'Could not open gallery. Opening file picker...');
+        galleryInputRef.current?.click();
+      } finally {
+        setProcessingPhoto(false);
+      }
+    } else {
+      galleryInputRef.current?.click();
+    }
+  };
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setProcessingPhoto(true);
+    setCaptureError(null);
+    setConfirmWithoutPhoto(false);
     try {
       const result = await onCapturePhotoFile(file);
-      if (result) setStampedPhoto(result);
+      if (result) {
+        setStampedPhoto(result);
+        setCaptureError(null);
+      } else {
+        setCaptureError('Photo could not be processed. Please retake or pick another image.');
+      }
+    } catch (err: any) {
+      setCaptureError(err?.message || 'Error processing photo. Please try again.');
     } finally {
       setProcessingPhoto(false);
       e.target.value = '';
     }
   };
 
-  const handleConfirm = async () => {
+  const handleConfirm = async (bypassNoPhotoGuard = false) => {
     if (actionTaken === 'OTHER' && remarks.trim().length < 4) {
       setValidationError(taskT.actionOtherRemarksRequired);
       remarksInputRef.current?.focus();
       return;
     }
+    if (!stampedPhoto && !bypassNoPhotoGuard && !confirmWithoutPhoto) {
+      setConfirmWithoutPhoto(true);
+      return;
+    }
     setValidationError(null);
+    setConfirmWithoutPhoto(false);
     await onSubmit({
       actionTaken,
       notes: remarks.trim(),
@@ -750,7 +799,7 @@ export function TaskCompleteSubmitModal({
                     type="button"
                     data-testid="task-photo-retry-btn"
                     disabled={submitting}
-                    onClick={handleConfirm}
+                    onClick={() => handleConfirm(true)}
                     className="px-3 py-1.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-extrabold shrink-0 disabled:opacity-50"
                   >
                     {photoT.retryUpload}
@@ -759,7 +808,7 @@ export function TaskCompleteSubmitModal({
               )}
             </div>
           ) : (
-            <div>
+            <div className="space-y-2">
               <input
                 ref={photoInputRef}
                 data-testid="task-photo-file-input"
@@ -769,16 +818,56 @@ export function TaskCompleteSubmitModal({
                 onChange={handleFileChange}
                 className="hidden"
               />
-              <button
-                type="button"
-                data-testid="task-capture-photo-btn"
-                disabled={processingPhoto}
-                onClick={handleCameraClick}
-                className="w-full min-h-[48px] py-3 px-4 rounded-2xl bg-[#FFF8F2] border-2 border-dashed border-[#FED7AA] hover:border-[#C2410C] text-[#1C1917] font-bold text-xs flex items-center justify-center gap-2 motion-safe:transition-colors motion-safe:duration-150"
-              >
-                <Camera className="w-4 h-4 text-[#C2410C]" />
-                <span>{processingPhoto ? t.stampingPhoto : t.capturePhoto}</span>
-              </button>
+              <input
+                ref={galleryInputRef}
+                data-testid="task-photo-gallery-input"
+                type="file"
+                accept="image/*"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  data-testid="task-capture-photo-btn"
+                  disabled={processingPhoto}
+                  onClick={handleCameraClick}
+                  className="col-span-2 min-h-[48px] py-3 px-3 rounded-2xl bg-[#FFF8F2] border-2 border-dashed border-[#FED7AA] hover:border-[#C2410C] text-[#1C1917] font-bold text-xs flex items-center justify-center gap-2 motion-safe:transition-colors motion-safe:duration-150"
+                >
+                  <Camera className="w-4 h-4 text-[#C2410C] shrink-0" />
+                  <span className="truncate">{processingPhoto ? t.stampingPhoto : t.capturePhoto}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="task-gallery-photo-btn"
+                  disabled={processingPhoto}
+                  onClick={handleGalleryClick}
+                  className="min-h-[48px] py-3 px-2.5 rounded-2xl bg-white border border-[#FED7AA] hover:border-[#C2410C] text-[#9A3412] font-bold text-xs flex items-center justify-center gap-1 motion-safe:transition-colors motion-safe:duration-150"
+                >
+                  <span>Gallery</span>
+                </button>
+              </div>
+
+              {(captureError || uploadError) && (
+                <div
+                  data-testid="task-photo-capture-error"
+                  role="alert"
+                  className="px-3 py-2.5 rounded-xl bg-[#FFF8F2] border border-[#EA580C]/50 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0 flex items-start gap-2 text-xs text-[#9A3412] font-bold">
+                    <AlertTriangle className="w-4 h-4 text-[#C2410C] shrink-0 mt-0.5" />
+                    <span className="break-words">{uploadError || captureError}</span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={processingPhoto}
+                    onClick={() => galleryInputRef.current?.click()}
+                    className="px-2.5 py-1.5 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white text-[11px] font-extrabold shrink-0"
+                  >
+                    Gallery
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -844,12 +933,46 @@ export function TaskCompleteSubmitModal({
           )}
         </div>
 
+        {/* No-photo guard: prevents accidental submission if camera capture failed or was skipped */}
+        {confirmWithoutPhoto && !stampedPhoto && (
+          <div
+            data-testid="task-no-photo-warning"
+            role="alert"
+            className="p-3 rounded-2xl bg-[#FFF8F2] border border-[#EA580C]/50 space-y-2.5"
+          >
+            <div className="flex items-start gap-2 text-xs font-bold text-[#9A3412]">
+              <AlertTriangle className="w-4 h-4 text-[#C2410C] shrink-0 mt-0.5" />
+              <span>No photo proof attached yet. Capture a photo so it appears in Approvals &amp; Form B reports.</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={processingPhoto || submitting}
+                onClick={handleCameraClick}
+                className="min-h-[44px] py-2 px-3 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-extrabold text-xs flex items-center justify-center gap-1.5"
+              >
+                <Camera className="w-4 h-4" />
+                <span>{t.capturePhoto}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="confirm-submit-without-photo-btn"
+                disabled={submitting}
+                onClick={() => handleConfirm(true)}
+                className="min-h-[44px] py-2 px-3 rounded-xl bg-white border border-[#D6D3D1] text-[#44403C] hover:text-[#1C1917] font-bold text-xs"
+              >
+                Submit without photo
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Submit Button */}
         <button
           type="button"
           data-testid="confirm-task-submit-btn"
           disabled={submitting || processingPhoto || isOtherInvalid}
-          onClick={handleConfirm}
+          onClick={() => handleConfirm(false)}
           className="w-full min-h-[52px] py-3.5 px-4 rounded-2xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-black text-sm shadow-md flex items-center justify-center gap-2 disabled:opacity-45 disabled:cursor-not-allowed motion-safe:transition-colors motion-safe:duration-150"
         >
           {submitting ? (
