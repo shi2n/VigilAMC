@@ -68,6 +68,7 @@ export default function HomePage() {
       sameAs: [
         SITE_CONFIG.SOCIAL.YOUTUBE,
         SITE_CONFIG.GOOGLE_PLAY_URL,
+        SITE_CONFIG.APP_STORE_URL,
         SITE_CONFIG.SOCIAL.LINKEDIN,
         SITE_CONFIG.SOCIAL.INSTAGRAM,
         SITE_CONFIG.SOCIAL.TWITTER,

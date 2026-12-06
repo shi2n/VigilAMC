@@ -296,20 +296,20 @@ export function TechnicianManagement({
     const staffId = tech.employeeId && tech.employeeId !== '—' ? tech.employeeId : '—';
 
     return [
-      `🔥 *${agencyName} — VigilAMC Field (Android App) Login*`,
+      `🔥 *${agencyName} — VigilAMC Field App Login*`,
       ``,
       `Namaste *${tech.fullName}*, your VigilAMC Field account is active!`,
       ``,
       `📲 *1. Get VigilAMC Field:*`,
       `• Android (Google Play): ${appUrl}`,
-      `• iOS (Apple App Store): Coming Soon (iPhone users can open ${SITE_CONFIG.SITE_URL}/technician in Safari)`,
+      `• iOS (Apple App Store): ${SITE_CONFIG.APP_STORE_URL}`,
       ``,
       `🔑 *2. Your Login Details:*`,
       `• *Mobile Number:* ${cleanMobile}`,
       `• *Technician ID (Username):* ${staffId}`,
       `• *Login PIN / Password:* ${pin}`,
       ``,
-      `📍 Install *VigilAMC Field* from Google Play (or web app) and sign in with your Mobile Number or Staff ID + PIN.`,
+      `📍 Install *VigilAMC Field* from Google Play or the Apple App Store and sign in with your Mobile Number or Staff ID + PIN.`,
     ].join('\n');
   };
 
@@ -570,18 +570,29 @@ export function TechnicianManagement({
       {/* 1. Seat Counter Bar */}
       <SeatCounter usage={seatUsage} />
 
-      {/* Compact Google Play Field App Line */}
+      {/* Compact Field App Download Links */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-[#FFF8F2] border border-[#FED7AA] text-xs text-[#44403C]">
         <span>{t.techPlayStoreHint}</span>
-        <a
-          href={SITE_CONFIG.GOOGLE_PLAY_URL}
-          target="_blank"
-          rel="noopener"
-          className="inline-flex items-center gap-1 font-bold text-[#C2410C] hover:text-[#9A3412] hover:underline"
-        >
-          <span>{t.guidePlayStoreLink}</span>
-          <ExternalLink className="w-3 h-3" />
-        </a>
+        <div className="flex flex-wrap items-center gap-3">
+          <a
+            href={SITE_CONFIG.GOOGLE_PLAY_URL}
+            target="_blank"
+            rel="noopener"
+            className="inline-flex items-center gap-1 font-bold text-[#C2410C] hover:text-[#9A3412] hover:underline"
+          >
+            <span>{t.guidePlayStoreLink}</span>
+            <ExternalLink className="w-3 h-3" />
+          </a>
+          <a
+            href={SITE_CONFIG.APP_STORE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 font-bold text-[#C2410C] hover:text-[#9A3412] hover:underline"
+          >
+            <span>App Store</span>
+            <ExternalLink className="w-3 h-3" />
+          </a>
+        </div>
       </div>
 
       {/* 2. Action & Filter Bar */}

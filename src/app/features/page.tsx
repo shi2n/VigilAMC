@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { AppleReveal } from '@/components/home/AppleReveal';
 import { GooglePlayBadge } from '@/components/GooglePlayBadge';
+import { AppStoreBadge } from '@/components/AppStoreBadge';
 import { FinalCtaSection } from '@/components/home/FinalCtaSection';
 import { HowItWorksContent } from '@/components/features/HowItWorksContent';
 
@@ -310,17 +311,18 @@ export default function FeaturesPage() {
             <div>
               <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#C2410C] mb-2">
                 <Lock className="w-4 h-4" aria-hidden="true" />
-                <span>Android Field App · com.vigilamc</span>
+                <span>Mobile Field App · Android &amp; iOS</span>
               </div>
               <h3 className="font-sans font-bold text-xl text-[#1C1917]">
-                Download VigilAMC Field on Google Play
+                Download VigilAMC Field on Google Play &amp; App Store
               </h3>
               <p className="mt-2 text-sm text-[#44403C] leading-relaxed">
-                Also works cleanly on Android via the web app with the same Staff ID &amp; PIN account.
+                Available on Android and iPhone, plus the mobile web app with the same Staff ID and PIN.
               </p>
             </div>
-            <div className="pt-1">
+            <div className="pt-1 flex flex-wrap items-center gap-3">
               <GooglePlayBadge size="md" theme="dark" />
+              <AppStoreBadge size="md" theme="dark" />
             </div>
           </div>
         </div>

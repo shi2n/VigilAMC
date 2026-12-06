@@ -18,6 +18,8 @@ import {
   type AdminMockupView,
 } from './mockups/AdminDashboardMockup';
 import { TechnicianAppMockup } from './mockups/TechnicianAppMockup';
+import { GooglePlayBadge } from '@/components/GooglePlayBadge';
+import { AppStoreBadge } from '@/components/AppStoreBadge';
 
 const HERO_TRUTHS = [
   '10 technician languages',
@@ -132,6 +134,15 @@ export function HeroSection() {
                 )}
               </React.Fragment>
             ))}
+          </div>
+
+          {/* App Store & Google Play Download Badges */}
+          <div
+            data-testid="hero-store-badges"
+            className="mt-5 flex flex-wrap items-center justify-center gap-2.5"
+          >
+            <GooglePlayBadge size="sm" theme="dark" />
+            <AppStoreBadge size="sm" theme="dark" />
           </div>
         </div>
 

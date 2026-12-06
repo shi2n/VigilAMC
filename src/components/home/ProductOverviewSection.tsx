@@ -230,7 +230,7 @@ export function ProductOverviewSection() {
               <div>
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-semibold text-xs border border-emerald-200">
                   <Smartphone className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Field operations app · Android live · iOS App Store soon</span>
+                  <span>Field operations app · Android &amp; iOS live</span>
                 </div>
                 <h3 className="font-display font-bold text-2xl sm:text-3xl text-[#1C1917] tracking-tight mt-2.5">
                   Field technician mobile app
@@ -311,7 +311,7 @@ export function ProductOverviewSection() {
 
               <div className="pt-2 flex flex-wrap items-center gap-3">
                 <GooglePlayBadge size="sm" theme="light" />
-                <AppStoreBadge size="sm" theme="light" comingSoon />
+                <AppStoreBadge size="sm" theme="light" />
                 <Link
                   href="/login"
                   className="btn-flame inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs shadow-md"

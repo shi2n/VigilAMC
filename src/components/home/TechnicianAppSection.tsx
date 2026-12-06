@@ -13,6 +13,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { GooglePlayBadge } from '@/components/GooglePlayBadge';
+import { AppStoreBadge } from '@/components/AppStoreBadge';
 import { AppleReveal } from './AppleReveal';
 import { LightPhoneFrame } from './DeviceFrames';
 import { TechnicianAppMockup } from './mockups/TechnicianAppMockup';
@@ -91,7 +92,7 @@ export function TechnicianAppSection({ showDemoCta = false }: { showDemoCta?: bo
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white border border-[#FED7AA] shadow-sm mb-5">
             <Award className="w-4 h-4 text-[#C2410C]" aria-hidden="true" />
             <span className="text-xs sm:text-[13px] font-bold text-[#C2410C]">
-              Flagship · VigilAMC Field on Google Play
+              Flagship · VigilAMC Field on Google Play &amp; App Store
             </span>
           </div>
 
@@ -197,15 +198,16 @@ export function TechnicianAppSection({ showDemoCta = false }: { showDemoCta?: bo
               );
             })}
 
-            {/* Play Store Badge + Same Account Line */}
+            {/* Store Badges + Same Account Line */}
             <AppleReveal delayMs={120}>
               <div className="rounded-2xl bg-white border border-[#FED7AA] p-5 shadow-sm space-y-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <GooglePlayBadge size="lg" theme="dark" />
+                  <AppStoreBadge size="lg" theme="dark" />
                 </div>
                 <p className="text-[13px] font-semibold text-[#1C1917] flex items-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0" aria-hidden="true" />
-                  <span>Also on Android with the same account (com.vigilamc)</span>
+                  <span>Available on Android and iPhone with the same account</span>
                 </p>
                 <p className="text-xs text-[#44403C]">
                   Technicians sign in with their Staff ID and 6-digit PIN, and their assigned buildings and checklists load automatically.

@@ -46,8 +46,8 @@ export default function AboutUsPage() {
     },
     {
       period: 'Roadmap',
-      title: 'Apple iOS App Store Launch & Advanced Fleet Analytics',
-      desc: 'Rolling out the native VigilAMC Field app on the Apple App Store (joining our live Google Play Android app), self-service compliance dashboards for building committees, and automated repair quotation approvals.',
+      title: 'Advanced Fleet Analytics & Automated Quotation Approvals',
+      desc: 'Expanding self-service compliance dashboards for building committees, fleet-wide analytics, and automated repair quotation approvals alongside our live Google Play and Apple App Store field apps.',
     },
   ];
 

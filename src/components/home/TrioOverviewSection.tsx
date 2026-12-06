@@ -66,7 +66,7 @@ export function TrioOverviewSection() {
                   Technician App
                 </h3>
                 <p className="mt-2 text-[15px] text-[#44403C] leading-relaxed">
-                  Offline-first Android app built for basements, shafts, and industrial sites.
+                  Offline-first Android and iOS app built for basements, shafts, and industrial sites.
                 </p>
 
                 <div className="mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-[#C2410C] group-hover:translate-x-1 transition-transform">

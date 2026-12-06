@@ -71,8 +71,8 @@ export const SITE_CONFIG = {
   BLOG_URL,
   GOOGLE_PLAY_URL:
     'https://play.google.com/store/apps/details?id=com.vigilamc',
-  APP_STORE_URL: '#',
-  APP_STORE_STATUS: 'Coming Soon',
+  APP_STORE_URL: 'https://apps.apple.com/in/app/vigilamc/id6830526679',
+  APP_STORE_STATUS: 'Live',
   CONTACT_EMAIL: process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'vigilamc@gmail.com',
   SUPPORT_EMAIL: 'support@vigilamc.com',
   SALES_EMAIL: 'sales@vigilamc.com',

@@ -67,7 +67,7 @@ export function FieldAppSection() {
             <div className="lg:col-span-7 space-y-5">
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFF0E6] border border-[#FED7AA] text-xs font-semibold text-[#C2410C] shadow-xs">
                 <Smartphone className="w-3.5 h-3.5 text-[#EA580C]" />
-                <span>Mobile app · Android live · iOS App Store soon</span>
+                <span>Mobile app · Android &amp; iOS live</span>
               </div>
 
               <h2
@@ -78,7 +78,7 @@ export function FieldAppSection() {
               </h2>
 
               <p className="text-sm sm:text-base text-[#44403C] leading-relaxed max-w-2xl">
-                VigilAMC Field — the offline-first mobile app for fire-safety technicians across India. Live on Android, with Apple App Store rolling out soon. Included free with every VigilAMC workspace.
+                VigilAMC Field is the offline-first mobile app for fire-safety technicians across India, available on Google Play and the Apple App Store. Included free with every VigilAMC workspace.
               </p>
 
               <ul className="space-y-3 pt-1">
@@ -95,9 +95,9 @@ export function FieldAppSection() {
 
               <div className="pt-3 flex flex-wrap items-center gap-3 sm:gap-4">
                 <GooglePlayBadge size="lg" theme="dark" />
-                <AppStoreBadge size="lg" theme="dark" comingSoon />
+                <AppStoreBadge size="lg" theme="dark" />
                 <span className="text-xs font-medium text-[#44403C] block w-full sm:w-auto">
-                  Android 8.0+ (Live) · iOS 15.0+ (App Store Soon) · Free with agency account
+                  Android 8.0+ · iOS 15.0+ · Free with agency account
                 </span>
               </div>
             </div>
@@ -124,7 +124,7 @@ export function FieldAppSection() {
                         VigilAMC Field
                       </div>
                       <div className="text-[11px] font-medium text-[#44403C]">
-                        Technician Mobile App · Android &amp; iOS (Soon)
+                        Technician Mobile App · Android &amp; iOS
                       </div>
                     </div>
                   </div>

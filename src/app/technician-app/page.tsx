@@ -105,13 +105,13 @@ export default function TechnicianAppPage() {
           </h1>
 
           <p className="mt-4 sm:mt-5 text-[16px] sm:text-[19px] leading-[1.55] text-[#44403C] max-w-[660px] mx-auto text-pretty">
-            Give every field technician a fast, icon-first Android &amp; mobile web app for 6-second extinguisher checks, GPS-stamped camera proof, voice remarks, and automatic sync to your office dashboard.
+            Give every field technician a fast, icon-first Android, iOS, and mobile web app for 6-second extinguisher checks, GPS-stamped camera proof, voice remarks, and automatic sync to your office dashboard.
           </p>
 
           {/* Store Badges + Primary Actions */}
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3.5">
             <GooglePlayBadge size="md" theme="dark" />
-            <AppStoreBadge size="md" theme="light" comingSoon />
+            <AppStoreBadge size="md" theme="dark" />
           </div>
 
           <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3.5">
@@ -153,7 +153,7 @@ export default function TechnicianAppPage() {
               Everything your field team needs in one hand
             </h2>
             <p className="mt-3 text-[16px] sm:text-[18px] text-[#44403C]">
-              Lightweight performance tested on everyday Android smartphones across Indian commercial towers, societies, and factories.
+              Lightweight performance tested on everyday Android and iPhone devices across Indian commercial towers, societies, and factories.
             </p>
           </AppleReveal>
 

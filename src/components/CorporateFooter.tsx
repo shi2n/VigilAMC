@@ -59,9 +59,9 @@ export function CorporateFooter() {
             {/* Mobile App Download Badges */}
             <div className="pt-2 flex flex-wrap items-center gap-3">
               <GooglePlayBadge size="sm" theme="light" />
-              <AppStoreBadge size="sm" theme="light" comingSoon />
+              <AppStoreBadge size="sm" theme="light" />
               <span className="text-xs text-[#57534E] font-medium block w-full sm:w-auto">
-                Field app on Google Play &amp; Apple App Store (Soon).
+                Field app on Google Play &amp; Apple App Store.
               </span>
             </div>
           </div>

@@ -116,7 +116,7 @@ export default function LoginPage() {
         setSuccessMsg('Your password has been successfully updated! Please sign in with your new password.');
         setMode('SIGN_IN');
       } else if (urlParams.get('error') === 'technician_app_required') {
-        setErrorMsg('Technicians: get VigilAMC Field on Google Play (Apple App Store coming soon) to sign in.');
+        setErrorMsg('Technicians: get VigilAMC Field on Google Play or the Apple App Store to sign in.');
         setMode('SIGN_IN');
       } else if (urlParams.get('error')?.startsWith('google_')) {
         setErrorMsg('Google sign-in could not be completed. Please try again.');
@@ -491,7 +491,7 @@ export default function LoginPage() {
 
         if (regData.profile?.role === 'TECHNICIAN') {
           await supabase.auth.signOut();
-          throw new Error('Technicians: get VigilAMC Field on Google Play (Apple App Store coming soon) to sign in.');
+          throw new Error('Technicians: get VigilAMC Field on Google Play or the Apple App Store to sign in.');
         } else {
           router.push(safeRedirect || '/dashboard');
         }
@@ -1013,7 +1013,7 @@ export default function LoginPage() {
 
     if (regData.profile?.role === 'TECHNICIAN') {
       await Promise.allSettled([supabase.auth.signOut(), otpSupabase.auth.signOut()]);
-      throw new Error('Technicians: get VigilAMC Field on Google Play (Apple App Store coming soon) to sign in.');
+      throw new Error('Technicians: get VigilAMC Field on Google Play or the Apple App Store to sign in.');
     }
 
     const otpNeedsProfile =
@@ -2377,7 +2377,14 @@ export default function LoginPage() {
                   Get on Google Play
                 </a>
                 {' · '}
-                <span className="font-semibold text-stone-700">Apple App Store (Soon)</span>
+                <a
+                  href={SITE_CONFIG.APP_STORE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-[#C2410C] hover:underline"
+                >
+                  Apple App Store
+                </a>
               </p>
             </div>
             )}
