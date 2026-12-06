@@ -116,7 +116,7 @@ export function AdminDashboardSection({ showDemoCta = false }: { showDemoCta?: b
             </p>
           </div>
 
-          <LightBrowserFrame url={`app.vigilamc.com/dashboard · ${activeMeta.urlSuffix}`}>
+          <LightBrowserFrame url={`vigilamc.com/dashboard · ${activeMeta.urlSuffix}`}>
             <AdminDashboardMockup
               variant="full"
               activeView={activeView}
@@ -153,7 +153,7 @@ export function AdminDashboardSection({ showDemoCta = false }: { showDemoCta?: b
             </AppleReveal>
 
             <AppleReveal delayMs={70} className="lg:col-span-7">
-              <LightBrowserFrame url="app.vigilamc.com/dashboard · Expiry Radar &amp; Cycles">
+              <LightBrowserFrame url="vigilamc.com/dashboard · Expiry Radar &amp; Cycles">
                 <div className="p-4 sm:p-6 bg-[#FFFDFB] space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E7E5E4]">
                     <div>
@@ -208,7 +208,7 @@ export function AdminDashboardSection({ showDemoCta = false }: { showDemoCta?: b
           {/* ROW 2: Visual Left · Text Right — Inspections, Repairs with Re-Schedule & Teams */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             <AppleReveal delayMs={70} className="lg:col-span-7 order-2 lg:order-1">
-              <LightBrowserFrame url="app.vigilamc.com/dashboard · Inspections &amp; Teams">
+              <LightBrowserFrame url="vigilamc.com/dashboard · Inspections &amp; Teams">
                 <div className="p-4 sm:p-6 bg-[#FFFDFB] space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E7E5E4]">
                     <div className="text-sm font-bold text-[#1C1917]">Active Inspections &amp; Repair Queue</div>
@@ -298,7 +298,7 @@ export function AdminDashboardSection({ showDemoCta = false }: { showDemoCta?: b
             </AppleReveal>
 
             <AppleReveal delayMs={70} className="lg:col-span-7">
-              <LightBrowserFrame url="app.vigilamc.com/dashboard · Excel Register Import">
+              <LightBrowserFrame url="vigilamc.com/dashboard · Excel Register Import">
                 <div className="p-4 sm:p-6 bg-[#FFFDFB] space-y-4">
                   <div className="flex items-center justify-between pb-3 border-b border-[#E7E5E4]">
                     <div className="flex items-center gap-2">
@@ -350,7 +350,7 @@ export function AdminDashboardSection({ showDemoCta = false }: { showDemoCta?: b
           {/* ROW 4: Visual Left · Text Right — 5-Page White-Label Form B & Email Due Digests */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             <AppleReveal delayMs={70} className="lg:col-span-7 order-2 lg:order-1">
-              <LightBrowserFrame url="app.vigilamc.com/report · 5-Page White-Label Form B">
+              <LightBrowserFrame url="vigilamc.com/report · 5-Page White-Label Form B">
                 <div className="p-4 sm:p-6 bg-[#FFFDFB] grid grid-cols-1 sm:grid-cols-12 gap-4 items-stretch">
                   {/* White-label Form B Sheet Preview */}
                   <div className="sm:col-span-7 rounded-xl bg-white border border-[#E7E5E4] p-4 shadow-xs flex flex-col justify-between space-y-3">

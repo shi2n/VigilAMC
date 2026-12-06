@@ -101,7 +101,7 @@ export function TrioOverviewSection() {
             >
               <div>
                 <div className="mb-6 bg-white rounded-2xl p-3.5 border border-[#FED7AA]/60 flex items-center justify-center min-h-[270px] lg:h-[325px]">
-                  <LightBrowserFrame url="app.vigilamc.com/dashboard · Overview" className="w-full">
+                  <LightBrowserFrame url="vigilamc.com/dashboard · Overview" className="w-full">
                     <AdminDashboardMockup variant="compact" />
                   </LightBrowserFrame>
                 </div>
@@ -149,7 +149,7 @@ export function TrioOverviewSection() {
             >
               <div>
                 <div className="mb-6 bg-white rounded-2xl p-3.5 border border-[#FED7AA]/60 flex items-center justify-center min-h-[270px] lg:h-[325px]">
-                  <LightBrowserFrame url="portal.vigilamc.com · Client Insights" className="w-full">
+                  <LightBrowserFrame url="vigilamc.com/portal · Client Insights" className="w-full">
                     <ClientPortalMockup variant="compact" />
                   </LightBrowserFrame>
                 </div>

@@ -69,7 +69,7 @@ export function HeroProductPreview({ onOpenModal }: HeroProductPreviewProps) {
             {/* Simulated URL pill */}
             <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-md bg-slate-800/80 text-[11px] font-mono text-slate-300 border border-slate-700/60">
               <span className="w-2 h-2 rounded-full bg-emerald-400" />
-              <span>app.vigilamc.com/agency/field-ops</span>
+              <span>vigilamc.com/dashboard</span>
             </div>
           </div>
 

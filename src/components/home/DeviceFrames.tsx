@@ -10,7 +10,7 @@ interface LightBrowserFrameProps {
  * Clean Apple-light browser chrome frame (no dark-mode mockups).
  */
 export function LightBrowserFrame({
-  url = 'app.vigilamc.com',
+  url = 'vigilamc.com/dashboard',
   children,
   className = '',
 }: LightBrowserFrameProps) {
