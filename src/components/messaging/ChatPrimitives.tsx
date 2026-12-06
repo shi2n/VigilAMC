@@ -152,7 +152,7 @@ export function ChatEmptyIllustration({ className = 'w-16 h-16' }: { className?:
   );
 }
 
-// --- PHOTO COMPRESSION (max edge 1280px, JPEG q≈0.8, <=2MB) ---
+// --- HIGH-FIDELITY PHOTO PREPARATION (raw pass-through <= 3.5MB; gentle resize only if oversized or HEIC) ---
 
 export interface CompressedChatPhoto {
   file: File;
@@ -163,13 +163,37 @@ export interface CompressedChatPhoto {
 }
 
 export async function compressChatPhotoToJpeg(file: File): Promise<CompressedChatPhoto> {
-  const MAX_EDGE = 1280;
-  const MAX_BYTES = 2 * 1024 * 1024;
+  const MAX_EDGE = 2048;
+  const MAX_BYTES = Math.floor(3.5 * 1024 * 1024);
   const rawCheck = await validateRawImageFile(file, { allowHeicForBrowserDecode: true });
   if (!rawCheck.valid) {
     throw new Error(rawCheck.error || 'Selected photo is empty or corrupted');
   }
   const originalBytes = rawCheck.sizeBytes;
+
+  // Pass-through intact JPEG/PNG/WebP already under 3.5 MB (eliminates aggressive compression)
+  if (
+    rawCheck.bytes &&
+    rawCheck.detectedMime &&
+    rawCheck.bytes.byteLength <= MAX_BYTES
+  ) {
+    const ownedBuf = rawCheck.bytes.slice().buffer;
+    const finalMime = rawCheck.detectedMime;
+    const finalBlob = new Blob([ownedBuf], { type: finalMime });
+    const baseName = (file.name || 'photo').replace(/\.[^/.]+$/, '');
+    const ext = mimeToExtension(finalMime);
+    const intactFile = new File([finalBlob], `${baseName}.${ext}`, {
+      type: finalMime,
+      lastModified: file.lastModified || Date.now(),
+    });
+    return {
+      file: intactFile,
+      blob: finalBlob,
+      previewUrl: URL.createObjectURL(finalBlob),
+      sizeBytes: ownedBuf.byteLength,
+      originalBytes,
+    };
+  }
 
   const dataUrl: string = await new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -211,7 +235,7 @@ export async function compressChatPhotoToJpeg(file: File): Promise<CompressedCha
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, 0, 0, width, height);
 
-  const qualities = [0.82, 0.74, 0.68];
+  const qualities = [0.9, 0.84, 0.78];
   let finalBytes: Uint8Array | null = null;
   let finalMime: 'image/jpeg' | 'image/png' | 'image/webp' = 'image/jpeg';
   try {
@@ -235,7 +259,7 @@ export async function compressChatPhotoToJpeg(file: File): Promise<CompressedCha
   }
 
   if (!finalBytes || finalBytes.byteLength === 0) {
-    throw new Error('Image compression failed — please retake photo');
+    throw new Error('Image processing failed — please retake photo');
   }
   if (finalBytes.byteLength > MAX_BYTES) {
     throw new Error('PHOTO_TOO_LARGE');

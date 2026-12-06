@@ -40,8 +40,8 @@ export async function POST(request: Request) {
 
     let buffer: Buffer;
     let mimeType = '';
-    let requestedFolder = 'inspections';
-    let clientPhotoId = '';
+    let requestedFolder = (request.headers.get('x-photo-folder') || 'inspections').trim().toLowerCase();
+    let clientPhotoId = (request.headers.get('x-client-photo-id') || '').trim();
     let expectedSha256 = (request.headers.get('x-content-sha256') || '').trim();
 
     if (contentTypeHeader.includes('multipart/form-data')) {
@@ -71,11 +71,18 @@ export async function POST(request: Request) {
       mimeType = (blob.type || '').toLowerCase();
       const arrayBuf = await blob.arrayBuffer();
       buffer = Buffer.from(arrayBuf);
+    } else if (
+      contentTypeHeader.startsWith('image/') ||
+      contentTypeHeader.startsWith('application/octet-stream')
+    ) {
+      mimeType = contentTypeHeader.split(';')[0].trim();
+      const arrayBuf = await request.arrayBuffer();
+      buffer = Buffer.from(arrayBuf);
     } else {
       const body = await request.json().catch(() => null);
       if (!body || typeof body.dataUrl !== 'string') {
         return NextResponse.json(
-          { error: 'Provide either multipart/form-data with "file" or JSON with "dataUrl"' },
+          { error: 'Provide multipart/form-data with "file", raw image bytes, or JSON with "dataUrl"' },
           { status: 400, headers: EVIDENCE_NO_STORE_HEADERS }
         );
       }
@@ -85,6 +92,9 @@ export async function POST(request: Request) {
       }
       if (typeof body.clientPhotoId === 'string' && body.clientPhotoId.trim()) {
         clientPhotoId = body.clientPhotoId.trim();
+      }
+      if (!expectedSha256 && typeof body.sha256 === 'string' && body.sha256.trim()) {
+        expectedSha256 = body.sha256.trim();
       }
 
       const match = body.dataUrl.trim().match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/);

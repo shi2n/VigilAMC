@@ -116,6 +116,18 @@ import {
   SyncDiagnosticLog,
 } from '@/lib/offline/techOutbox';
 import {
+  onBackgroundSyncComplete,
+  refreshSyncSnapshot,
+  requestBackgroundSync,
+  runBackgroundSync,
+  subscribeSyncEngine,
+} from '@/lib/offline/autoSyncEngine';
+import { TechnicianHeader } from '@/components/technician/TechnicianHeader';
+import {
+  TechnicianNotificationCenter,
+  TechnicianNotificationItem,
+} from '@/components/technician/TechnicianNotificationCenter';
+import {
   SupportedLanguage,
   SUPPORTED_LANGUAGES,
   TRANSLATIONS,
@@ -267,28 +279,40 @@ export default function TechnicianPWA() {
   const touchStartYRef = useRef<number>(0);
 
 
-  // Mark notification read handler (no silent failure)
+  // Mark notification read handler (optimistic + offline cache + rollback on error)
   const handleMarkNotificationRead = async (id?: string) => {
     const prevNotifs = notifications;
+    const nextNotifs = id
+      ? prevNotifs.map((n) => (n.id === id ? { ...n, isRead: true } : n))
+      : prevNotifs.map((n) => ({ ...n, isRead: true }));
+    setNotifications(nextNotifs);
+    await setLocalCache('technician_notifications_v2', nextNotifs).catch(() => {});
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      return;
+    }
+
     try {
+      const techToken =
+        typeof window !== 'undefined' ? localStorage.getItem('vigil_tech_token') : null;
       const res = await fetch('/api/technician/notifications', {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(techToken ? { Authorization: `Bearer ${techToken}` } : {}),
+        },
         body: JSON.stringify(id ? { id } : { markAllRead: true, markAll: true }),
       });
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
         setNotifications(prevNotifs);
+        await setLocalCache('technician_notifications_v2', prevNotifs).catch(() => {});
         triggerToast(errData.error || 'Could not update notification status');
-        return;
-      }
-      if (id) {
-        setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
-      } else {
-        setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
       }
     } catch (e: any) {
       setNotifications(prevNotifs);
+      await setLocalCache('technician_notifications_v2', prevNotifs).catch(() => {});
       triggerToast(e?.message || 'Could not update notification status');
     }
   };
@@ -750,11 +774,12 @@ export default function TechnicianPWA() {
     setDataLoading(true);
 
     // Read LOCAL state first in parallel (v2 cache keys discard pre-isolation stale caches)
-    const [cachedTasks, cachedDashboard, cachedHistory, cachedProfile] = await Promise.all([
+    const [cachedTasks, cachedDashboard, cachedHistory, cachedProfile, cachedNotifs] = await Promise.all([
       getLocalCache<any[]>('technician_tasks_v2'),
       getLocalCache<any>('technician_dashboard_v2'),
       getLocalCache<any[]>('technician_history'),
       getLocalCache<any>('technician_profile'),
+      getLocalCache<any[]>('technician_notifications_v2'),
     ]);
 
     if (cachedProfile?.data) {
@@ -775,6 +800,9 @@ export default function TechnicianPWA() {
     }
     if (cachedHistory?.data) {
       setHistoryList(cachedHistory.data);
+    }
+    if (Array.isArray(cachedNotifs?.data)) {
+      setNotifications(cachedNotifs.data);
     }
 
     // Release skeleton blocking immediately if cached profile is ready (SWR-style UI paint)
@@ -924,6 +952,7 @@ export default function TechnicianPWA() {
             isRead: n.read ?? n.isRead ?? false,
           }));
           setNotifications(normalized);
+          await setLocalCache('technician_notifications_v2', normalized).catch(() => {});
         }
       }
 
@@ -1008,46 +1037,77 @@ export default function TechnicianPWA() {
   }, [authChecking, refreshOutboxCounts]);
 
   // ----------------------------------------------------------------------------------
-  // 4. SYNC ENGINE: DRAIN PHOTOS FIRST -> THEN RECORDS IDEMPOTENTLY (Single-Flight Safe)
+  // 4. AUTOMATIC OFFLINE-FIRST BACKGROUND SYNC ENGINE (Zero Manual Sync Button)
   // ----------------------------------------------------------------------------------
   const handleTriggerSync = useCallback(
     async (opts?: { force?: boolean; targetSyncId?: string; targetPhotoId?: string }) => {
       if (!navigator.onLine) {
-        triggerToast(t.offlineSavedToast);
+        await refreshSyncSnapshot();
         return;
       }
 
-      setIsSyncing(true);
-      try {
-        const result = await drainOutbox({
-          force: opts?.force ?? true,
-          targetSyncId: opts?.targetSyncId,
-          targetPhotoId: opts?.targetPhotoId,
-        });
-        const nowStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
-        setLastSyncedTime(nowStr);
+      const result = await runBackgroundSync({
+        force: opts?.force ?? false,
+        targetSyncId: opts?.targetSyncId,
+        targetPhotoId: opts?.targetPhotoId,
+      });
 
-        if (result.authRequired) {
-          setSessionExpiredAlert(true);
-          triggerToast('Session expired — sign in to send your saved items.');
-        } else if (result.failedPhotosCount > 0) {
-          triggerToast(photoT.uploadFailedRetry);
-        } else if (result.failedCount > 0) {
-          triggerToast(`${result.failedCount} item(s) failed sync — tap to view details.`);
-        } else if (result.syncedCount > 0 || result.uploadedPhotosCount > 0) {
-          setSessionExpiredAlert(false);
-          triggerToast(t.allSyncedToast);
-          await loadDashboardData();
-        }
-      } catch (err: any) {
-        triggerToast(`Sync failed: ${err.message || 'Network error'}`);
-      } finally {
-        setIsSyncing(false);
-        await refreshOutboxCounts();
+      if (!result) return;
+
+      const nowStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+      setLastSyncedTime(nowStr);
+
+      if (result.authRequired) {
+        setSessionExpiredAlert(true);
+        triggerToast('Session expired — sign in to sync saved items.');
+      } else if (result.syncedCount > 0 || result.uploadedPhotosCount > 0) {
+        setSessionExpiredAlert(false);
+        await loadDashboardData();
       }
+      await refreshOutboxCounts();
     },
-    [t, photoT.uploadFailedRetry, loadDashboardData, refreshOutboxCounts]
+    [loadDashboardData, refreshOutboxCounts]
   );
+
+  // Subscribe to singleton AutoSyncEngine for reactive online/queue/syncing state
+  useEffect(() => {
+    const unsubState = subscribeSyncEngine((snap) => {
+      setIsOnline(snap.isOnline);
+      setIsSyncing(snap.isSyncing);
+      setPendingSyncCount(snap.pendingRecords);
+      setFailedSyncCount(snap.failedRecords);
+      setPendingPhotoCount(snap.pendingPhotos);
+      setFailedPhotoCount(snap.failedPhotos);
+      setQueuedPhotos(snap.queuedPhotos);
+      setFailedItemsList(snap.failedItems);
+      if (snap.authRequired) setSessionExpiredAlert(true);
+      if (snap.lastSyncedAt) {
+        setLastSyncedTime(
+          new Date(snap.lastSyncedAt).toLocaleTimeString('en-IN', {
+            hour: '2-digit',
+            minute: '2-digit',
+          })
+        );
+      }
+    });
+
+    const unsubComplete = onBackgroundSyncComplete((result) => {
+      if (result.authRequired) {
+        setSessionExpiredAlert(true);
+        triggerToast('Session expired — sign in to sync saved items.');
+        return;
+      }
+      if (result.syncedCount > 0 || result.uploadedPhotosCount > 0) {
+        setSessionExpiredAlert(false);
+        void loadDashboardData();
+      }
+    });
+
+    return () => {
+      unsubState();
+      unsubComplete();
+    };
+  }, [loadDashboardData]);
 
   // Automatic photo recovery on app open (once authenticated) — drains any stuck local/legacy photos
   useEffect(() => {
@@ -1055,6 +1115,7 @@ export default function TechnicianPWA() {
     recoveryRanRef.current = true;
     (async () => {
       const rec = await recoverUnsentPhotos();
+      await refreshSyncSnapshot();
       await refreshOutboxCounts();
       if (rec.uploaded > 0) {
         triggerToast(formatPhotoTemplate(photoT.recoveryUploadedToast, rec.uploaded));
@@ -1097,35 +1158,25 @@ export default function TechnicianPWA() {
     return queuedPhotos.filter((p) => Boolean(p.integrityError)).length;
   }, [queuedPhotos]);
 
-  // Network Online / Visibility / Window Focus / 60s Interval Auto-Sync & Task Freshness Triggers
+  // Network Online / Visibility / Window Focus / 60s Task Freshness Polling (sync itself is driven automatically by AutoSyncEngine)
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    const onOnline = async () => {
-      setIsOnline(true);
+    const onOnline = () => {
       triggerToast(t.networkRestoredToast);
-      const rec = await recoverUnsentPhotos();
-      await refreshOutboxCounts();
-      if (rec.uploaded > 0) {
-        triggerToast(formatPhotoTemplate(photoT.recoveryUploadedToast, rec.uploaded));
-      }
-      await handleTriggerSync({ force: true });
-      await loadDashboardData();
+      void loadDashboardData();
     };
     const onOffline = () => {
-      setIsOnline(false);
       triggerToast(t.offlineBannerMsg);
     };
     const onVisibility = () => {
       if (document.visibilityState === 'visible' && navigator.onLine) {
-        loadDashboardData();
-        refreshOutboxCounts();
-        handleTriggerSync({ force: false });
+        void loadDashboardData();
       }
     };
     const onFocus = () => {
       if (navigator.onLine) {
-        loadDashboardData();
+        void loadDashboardData();
       }
     };
 
@@ -1134,15 +1185,9 @@ export default function TechnicianPWA() {
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('focus', onFocus);
 
-    // 60-second gentle polling interval when online to refresh assigned tasks and notifications
     const interval = setInterval(() => {
-      if (navigator.onLine && !isSyncing) {
-        if (document.visibilityState === 'visible') {
-          loadDashboardData();
-        }
-        if (pendingSyncCount > 0 || pendingPhotoCount > 0) {
-          handleTriggerSync({ force: false });
-        }
+      if (navigator.onLine && document.visibilityState === 'visible') {
+        void loadDashboardData();
       }
     }, 60000);
 
@@ -1153,7 +1198,7 @@ export default function TechnicianPWA() {
       window.removeEventListener('focus', onFocus);
       clearInterval(interval);
     };
-  }, [handleTriggerSync, loadDashboardData, pendingSyncCount, pendingPhotoCount, isSyncing, t]);
+  }, [loadDashboardData, t.networkRestoredToast, t.offlineBannerMsg]);
 
   // ----------------------------------------------------------------------------------
   // 5. LANGUAGE SWITCHER HANDLER (Feature D)
@@ -1352,6 +1397,7 @@ export default function TechnicianPWA() {
       unbindLifecycle = registerNativeLifecycle(async () => {
         try {
           syncNativePushToken().catch(() => null);
+          requestBackgroundSync({ force: false, debounceMs: 150 });
           await loadDashboardData();
         } catch (err) {
           console.warn('[push] disabled: resume handler warning:', err);
@@ -1758,84 +1804,63 @@ export default function TechnicianPWA() {
         status: 'PENDING',
       };
       await enqueueOutboxItem(outboxItem);
+      await refreshSyncSnapshot();
       await refreshOutboxCounts();
 
-      // Offline: keep photo + record safely in IndexedDB; status bar shows honest "1 photo pending"
-      if (!navigator.onLine) {
-        const localHistoryEntry = {
-          id: clientSyncId,
-          source: 'INSPECTION',
-          date: new Date(nowTs).toISOString(),
-          building: {
-            id: selectedBuilding.id,
-            name: selectedBuilding.name,
-            address: selectedBuilding.address,
-          },
-          assetTag: activeAssetInspection.qrCode || activeAssetInspection.id,
-          equipmentType: activeAssetInspection.type || 'Fire Unit',
-          floorZone: activeAssetInspection.floorZone || 'Main Zone',
-          result: inspStatus,
-          remarks: remarks.trim(),
-          photos: capturedPhotoUrl
-            ? [
-                {
-                  id: `local-photo-${clientSyncId}`,
-                  photoUrl: capturedPhotoUrl,
-                  caption: remarks.trim() || null,
-                  capturedAt: new Date(nowTs).toISOString(),
-                  dayOfWeek: capturedDay,
-                  latitude: inspectionPayload.latitude,
-                  longitude: inspectionPayload.longitude,
-                  gpsAccuracy: inspectionPayload.gpsAccuracy,
-                  gpsSource: inspectionPayload.gpsSource,
-                },
-              ]
-            : [],
-          syncStatus: 'PENDING',
-        };
-        setHistoryList((prev) => [localHistoryEntry, ...prev.filter((h) => h.id !== clientSyncId)]);
-        closeInspectionModal();
+      // Offline-first: persist local history + optimistic task state immediately, then sync automatically in the background
+      const localHistoryEntry = {
+        id: clientSyncId,
+        source: 'INSPECTION',
+        date: new Date(nowTs).toISOString(),
+        building: {
+          id: selectedBuilding.id,
+          name: selectedBuilding.name,
+          address: selectedBuilding.address,
+        },
+        assetTag: activeAssetInspection.qrCode || activeAssetInspection.id,
+        equipmentType: activeAssetInspection.type || 'Fire Unit',
+        floorZone: activeAssetInspection.floorZone || 'Main Zone',
+        result: inspStatus,
+        remarks: remarks.trim(),
+        photos: capturedPhotoUrl
+          ? [
+              {
+                id: `local-photo-${clientSyncId}`,
+                photoUrl: capturedPhotoUrl,
+                caption: remarks.trim() || null,
+                capturedAt: new Date(nowTs).toISOString(),
+                dayOfWeek: capturedDay,
+                latitude: inspectionPayload.latitude,
+                longitude: inspectionPayload.longitude,
+                gpsAccuracy: inspectionPayload.gpsAccuracy,
+                gpsSource: inspectionPayload.gpsSource,
+              },
+            ]
+          : [],
+        syncStatus: 'PENDING',
+      };
+
+      const nextHistory = [localHistoryEntry, ...historyList.filter((h) => h.id !== clientSyncId)];
+      setHistoryList(nextHistory);
+      await setLocalCache('technician_history', nextHistory).catch(() => {});
+
+      const nextTasks = taskList.map((item) =>
+        item.equipmentId === activeAssetInspection.id
+          ? { ...item, status: 'COMPLETED', completedAt: new Date(nowTs).toISOString() }
+          : item
+      );
+      setTaskList(nextTasks);
+      await setLocalCache('technician_tasks_v2', nextTasks).catch(() => {});
+
+      activeInspPendingSyncIdRef.current = null;
+      closeInspectionModal();
+
+      if (navigator.onLine) {
+        triggerToast('Inspection saved — syncing in background');
+        requestBackgroundSync({ force: false, debounceMs: 50 });
+      } else {
         triggerToast(t.offlineSavedToast);
-        return;
       }
-
-      // Online: Upload photo FIRST and confirm server sync BEFORE closing modal or claiming "All synced"!
-      const drainRes = await drainOutbox({ force: true, targetSyncId: clientSyncId });
-      await refreshOutboxCounts();
-
-      if (drainRes.authRequired) {
-        setSessionExpiredAlert(true);
-        closeInspectionModal();
-        triggerToast('Session expired — saved in outbox, please sign in to sync.');
-        return;
-      }
-
-      if (drainRes.failedPhotosCount > 0) {
-        // Honest failure state: photo stays safely queued in IndexedDB; show "Upload failed — Retry" card!
-        const errText = drainRes.errors?.[0] || photoT.uploadFailedRetry;
-        setInspPhotoUploadError(errText);
-        triggerToast(photoT.uploadFailedRetry);
-        return;
-      }
-
-      if (drainRes.syncedCount > 0) {
-        activeInspPendingSyncIdRef.current = null;
-        setTaskList((prev) =>
-          prev.map((item) =>
-            item.equipmentId === activeAssetInspection.id
-              ? { ...item, status: 'COMPLETED', completedAt: new Date(nowTs).toISOString() }
-              : item
-          )
-        );
-        closeInspectionModal();
-        triggerToast(t.allSyncedToast);
-        await loadDashboardData();
-        return;
-      }
-
-      const firstErr = drainRes.errors?.[0] || 'Failed to sync inspection — please retry.';
-      setInspPhotoUploadError(firstErr);
-      triggerToast(firstErr);
     } catch (err: any) {
       console.error('Failed to submit inspection:', err);
       const errMsg = err?.message || 'Error saving inspection. Please try again.';
@@ -1859,15 +1884,16 @@ export default function TechnicianPWA() {
   };
 
   // ----------------------------------------------------------------------------------
-  // 10. TASK STATUS ACTION HANDLER (Start -> IN_PROGRESS, with rollback on failure)
+  // 10. TASK STATUS ACTION HANDLER (Offline-First Outbox -> Automatic Background Sync)
   // ----------------------------------------------------------------------------------
   const handleTaskStatusChange = async (task: any, newStatus: string) => {
     const prevTasks = taskList;
     try {
-      // Optimistic local update
-      setTaskList((prev) =>
-        prev.map((item) => (item.id === task.id ? { ...item, status: newStatus } : item))
+      const nextTasks = prevTasks.map((item) =>
+        item.id === task.id ? { ...item, status: newStatus } : item
       );
+      setTaskList(nextTasks);
+      await setLocalCache('technician_tasks_v2', nextTasks).catch(() => {});
 
       if (newStatus === 'IN_PROGRESS') {
         triggerToast(t.taskStartedToast);
@@ -1884,34 +1910,16 @@ export default function TechnicianPWA() {
           status: 'PENDING',
         };
         await enqueueOutboxItem(outboxItem);
+        await refreshSyncSnapshot();
         await refreshOutboxCounts();
 
         if (navigator.onLine) {
-          const techToken =
-            typeof window !== 'undefined' ? localStorage.getItem('vigil_tech_token') : null;
-          const res = await fetch('/api/technician/tasks', {
-            method: 'PATCH',
-            credentials: 'include',
-            headers: {
-              'Content-Type': 'application/json',
-              ...(techToken ? { Authorization: `Bearer ${techToken}` } : {}),
-            },
-            body: JSON.stringify({
-              taskId: task.id,
-              workOrderId: task.id,
-              status: newStatus,
-            }),
-          });
-          if (!res.ok) {
-            const errJson = await res.json().catch(() => ({}));
-            setTaskList(prevTasks);
-            triggerToast(errJson.error || 'Could not update task status');
-            await loadDashboardData();
-          }
+          requestBackgroundSync({ force: false, debounceMs: 50 });
         }
       }
     } catch (err: any) {
       setTaskList(prevTasks);
+      await setLocalCache('technician_tasks_v2', prevTasks).catch(() => {});
       triggerToast(err?.message || 'Could not update task status');
     }
   };
@@ -2029,92 +2037,34 @@ export default function TechnicianPWA() {
         };
 
         await enqueueOutboxItem(outboxItem);
+        await refreshSyncSnapshot();
         await refreshOutboxCounts();
 
-        if (!navigator.onLine) {
-          const nextTasks = prevTasks.map((item: any) =>
-            item.id === activeTaskDetail.id
-              ? {
-                  ...item,
-                  status: 'COMPLETED',
-                  actionTaken: payload.actionTaken,
-                  notes: payload.notes.trim() || item.notes || null,
-                  completedAt: completedAtIso,
-                }
-              : item
-          );
-          setTaskList(nextTasks);
-          await setLocalCache('technician_tasks_v2', nextTasks).catch(() => {});
-          activeTaskPendingSyncIdRef.current = null;
-          setShowTaskSubmitModal(false);
-          triggerToast(t.offlineSavedToast);
-          return true;
-        }
+        // Offline-first: immediately persist local task completion & close modal; background sync drains automatically
+        const nextTasks = prevTasks.map((item: any) =>
+          item.id === activeTaskDetail.id
+            ? {
+                ...item,
+                status: 'COMPLETED',
+                actionTaken: payload.actionTaken,
+                notes: payload.notes.trim() || item.notes || null,
+                completedAt: completedAtIso,
+              }
+            : item
+        );
+        setTaskList(nextTasks);
+        await setLocalCache('technician_tasks_v2', nextTasks).catch(() => {});
+        activeTaskPendingSyncIdRef.current = null;
+        setTaskPhotoUploadError(null);
+        setShowTaskSubmitModal(false);
 
-        // Online: Upload photo FIRST -> confirm https:// -> sync work order!
-        const drainRes = await drainOutbox({ force: true, targetSyncId: clientSyncId });
-        await refreshOutboxCounts();
-
-        if (drainRes.authRequired) {
-          setSessionExpiredAlert(true);
-          activeTaskPendingSyncIdRef.current = null;
-          setShowTaskSubmitModal(false);
-          triggerToast('Session expired — saved in outbox, please sign in to sync.');
-          return true;
-        }
-
-        if (drainRes.failedPhotosCount > 0) {
-          // Honest failure state: photo & work order stay safely queued; modal stays OPEN with "Upload failed — Retry"
-          const errMsg = drainRes.errors?.[0] || photoT.uploadFailedRetry;
-          setTaskPhotoUploadError(errMsg);
-          triggerToast(photoT.uploadFailedRetry);
-          return false;
-        }
-
-        if (drainRes.syncedCount > 0) {
-          activeTaskPendingSyncIdRef.current = null;
-          setTaskPhotoUploadError(null);
-          const nextTasks = prevTasks.map((item: any) =>
-            item.id === activeTaskDetail.id
-              ? {
-                  ...item,
-                  status: 'COMPLETED',
-                  actionTaken: payload.actionTaken,
-                  notes: payload.notes.trim() || item.notes || null,
-                  completedAt: completedAtIso,
-                }
-              : item
-          );
-          setTaskList(nextTasks);
-          await setLocalCache('technician_tasks_v2', nextTasks).catch(() => {});
-          setShowTaskSubmitModal(false);
+        if (navigator.onLine) {
           triggerToast(taskT.taskSubmittedToast);
-          await loadDashboardData();
-          return true;
-        }
-
-        const firstErr = drainRes.errors?.[0] || '';
-        const isNetworkDrop = /network|offline|fetch/i.test(firstErr);
-        if (isNetworkDrop) {
-          activeTaskPendingSyncIdRef.current = null;
-          setShowTaskSubmitModal(false);
+          requestBackgroundSync({ force: false, debounceMs: 50 });
+        } else {
           triggerToast(t.offlineSavedToast);
-          return true;
         }
-
-        // Only discard outbox item on explicit client validation errors (HTTP 400/422).
-        // Never delete the queued photo on transient server errors so technician can tap Retry without retaking!
-        const isClientValidationError = /HTTP 400|HTTP 422|actionTaken|remarks required|not found/i.test(firstErr);
-        if (isClientValidationError) {
-          await discardOutboxItem(clientSyncId).catch(() => {});
-          activeTaskPendingSyncIdRef.current = null;
-        }
-        await refreshOutboxCounts();
-        setTaskList(prevTasks);
-        await setLocalCache('technician_tasks_v2', prevTasks).catch(() => {});
-        setTaskPhotoUploadError(firstErr || 'Failed to submit task. Tap Retry to try again.');
-        triggerToast(firstErr || 'Failed to submit task. Tap Retry to try again.');
-        return false;
+        return true;
       } catch (err: any) {
         setTaskList(prevTasks);
         const errMsg = err?.message || 'Error saving task completion. Please try again.';
@@ -2133,11 +2083,9 @@ export default function TechnicianPWA() {
       gpsStatus,
       userProfile?.id,
       refreshOutboxCounts,
-      loadDashboardData,
       t.offlineSavedToast,
       taskT.actionOtherRemarksRequired,
       taskT.taskSubmittedToast,
-      photoT.uploadFailedRetry,
     ]
   );
 
@@ -2619,137 +2567,42 @@ export default function TechnicianPWA() {
           </div>
         )}
         {/* =========================================================================
-            GLOBAL TOP HEADER (VigilAMC Logo + Agency Name | Notification Bell Only)
+            GLOBAL TOP HEADER (Redesigned: Brand Logo, Auto-Sync Pill, Notification Center — No Manual Sync Button)
         ========================================================================= */}
-        <header className="sticky top-0 z-40 px-4 py-3 space-y-2.5 bg-white border-b border-[#E8D5C8]">
-          {/* Top Bar */}
-          <div className="flex items-center justify-between gap-3 min-w-0">
-            <div className="flex items-center gap-3 min-w-0">
-              {activeTab === 'SITES' && activeTaskDetail ? (
-                <button
-                  type="button"
-                  onClick={() => setActiveTaskDetailId(null)}
-                  className="w-12 h-12 rounded-xl bg-[#FDF2EB] border border-[#E8D5C8] text-[#1F1916] hover:border-[#D94E1F] flex items-center justify-center shrink-0 active:scale-95 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F]"
-                  aria-label={taskT.taskBackToTasks}
-                >
-                  <ArrowLeft className="w-5 h-5" aria-hidden="true" />
-                </button>
-              ) : activeTab === 'SITES' && selectedSite ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedSiteId(null);
-                    setSelectedBuilding(null);
-                  }}
-                  className="w-12 h-12 rounded-xl bg-[#FDF2EB] border border-[#E8D5C8] text-[#1F1916] hover:border-[#D94E1F] flex items-center justify-center shrink-0 active:scale-95 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F]"
-                  aria-label="Back to My Sites"
-                >
-                  <ArrowLeft className="w-5 h-5" aria-hidden="true" />
-                </button>
-              ) : (
-                <div className="w-11 h-11 rounded-xl bg-[#D94E1F] text-white flex items-center justify-center shrink-0">
-                  <Flame className="w-6 h-6 stroke-[2.25]" aria-hidden="true" />
-                </div>
-              )}
-
-              <div className="min-w-0">
-                <div className="font-display font-bold text-lg text-[#1F1916] leading-tight">
-                  VigilAMC
-                </div>
-                <p className="text-sm sm:text-base text-[#5C524B] font-medium truncate">
-                  {userProfile?.agencyName || 'Fire Safety Operations'}
-                </p>
-              </div>
-            </div>
-
-            {/* Right Action: Notification Bell Only (duplicate avatar removed) */}
-            <div className="flex items-center gap-2 shrink-0">
-              {isAdminTester && webPurchaseAllowed && (
-                <Link
-                  href="/dashboard"
-                  className="min-h-[48px] px-3.5 py-2 rounded-xl bg-[#FDF2EB] text-[#D94E1F] border border-[#E8D5C8] text-sm font-bold flex items-center hover:border-[#D94E1F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F]"
-                >
-                  Admin
-                </Link>
-              )}
-
-              <button
-                type="button"
-                data-testid="tech-header-notifications-btn"
-                onClick={() => setShowNotificationsDrawer(true)}
-                className="relative w-12 h-12 rounded-xl bg-[#FDF2EB] border border-[#E8D5C8] text-[#1F1916] hover:border-[#D94E1F] flex items-center justify-center active:scale-95 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F]"
-                title="Notifications"
-                aria-label="Notifications"
-              >
-                <Bell className="w-6 h-6 text-[#D94E1F]" aria-hidden="true" />
-                {notifications.some((n: any) => !n.isRead) && (
-                  <span className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-[#D94E1F] ring-2 ring-white" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* Simplified Status Bar: Full clear status text + Sync Now button (no B1 Cache, no truncation) */}
-          <div
-            data-testid="tech-sync-status-pill"
-            className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-[#FDF2EB] border border-[#E8D5C8]"
-          >
-            <button
-              type="button"
-              onClick={() => setShowSyncDiagnostics(true)}
-              className="flex items-center gap-2.5 text-left min-w-0 flex-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F] rounded-lg"
-            >
-              {isOnline && failedPhotoCount === 0 && totalPendingSyncItems === 0 ? (
-                <span
-                  data-testid="sync-pill-all-synced"
-                  className="text-[#047857] font-bold text-base flex items-center gap-2 leading-snug"
-                >
-                  <span className="w-3 h-3 rounded-full bg-[#10B981] shrink-0" aria-hidden="true" />
-                  <span>Online • All Saved</span>
-                </span>
-              ) : isOnline && failedPhotoCount > 0 ? (
-                <span
-                  data-testid="sync-pill-photo-failed"
-                  className="text-[#B45309] font-bold text-base flex items-center gap-2 leading-snug"
-                >
-                  <span className="w-3 h-3 rounded-full bg-[#D97706] shrink-0" aria-hidden="true" />
-                  <span>Online • {failedPhotoCount} Photo Retry</span>
-                </span>
-              ) : isOnline ? (
-                <span
-                  data-testid="sync-pill-records-pending"
-                  className="text-[#B45309] font-bold text-base flex items-center gap-2 leading-snug"
-                >
-                  <span className="w-3 h-3 rounded-full bg-[#D97706] shrink-0" aria-hidden="true" />
-                  <span>Online • {totalPendingSyncItems} Pending Sync</span>
-                </span>
-              ) : (
-                <span
-                  data-testid="sync-pill-offline"
-                  className="text-[#B45309] font-bold text-base flex items-center gap-2 leading-snug"
-                >
-                  <span className="w-3 h-3 rounded-full bg-[#D97706] shrink-0" aria-hidden="true" />
-                  <span>Offline • {totalPendingSyncItems} Pending Sync</span>
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              data-testid="tech-sync-now-btn"
-              disabled={isSyncing}
-              onClick={async () => {
-                await Promise.allSettled([
-                  handleTriggerSync({ force: true }),
-                  loadDashboardData(),
-                ]);
-              }}
-              className="min-h-[48px] px-4 py-2 rounded-xl bg-white hover:bg-[#FCE6D8] text-[#D94E1F] font-bold text-base flex items-center gap-2 border border-[#D94E1F] shrink-0 whitespace-nowrap active:scale-[0.98] transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F]"
-            >
-              <RefreshCw className={`w-4 h-4 ${isSyncing ? 'motion-safe:animate-spin' : ''}`} aria-hidden="true" />
-              <span>{isSyncing ? 'Syncing...' : 'Sync Now'}</span>
-            </button>
-          </div>
+        <TechnicianHeader
+          agencyName={userProfile?.agencyName}
+          backLabel={
+            activeTab === 'SITES' && activeTaskDetail
+              ? taskT.taskBackToTasks
+              : activeTab === 'SITES' && selectedSite
+              ? 'Back to My Sites'
+              : undefined
+          }
+          onBack={
+            activeTab === 'SITES' && activeTaskDetail
+              ? () => setActiveTaskDetailId(null)
+              : activeTab === 'SITES' && selectedSite
+              ? () => {
+                  setSelectedSiteId(null);
+                  setSelectedBuilding(null);
+                }
+              : undefined
+          }
+          showAdminLink={Boolean(isAdminTester && webPurchaseAllowed)}
+          syncStatus={{
+            isOnline,
+            isSyncing,
+            pendingCount: totalPendingSyncItems,
+            failedCount: failedPhotoCount + failedSyncCount,
+          }}
+          onOpenSyncDetails={async () => {
+            const logs = await getSyncDiagnosticLogs();
+            setDiagnosticLogs(logs);
+            setShowSyncDiagnostics(true);
+          }}
+          unreadNotificationsCount={notifications.filter((n: any) => !n.isRead).length}
+          onOpenNotifications={() => setShowNotificationsDrawer(true)}
+        >
 
           {/* Section 2 [A] & 4.3: Session Expired Alert with Re-Auth */}
           {sessionExpiredAlert && (
@@ -3137,7 +2990,7 @@ export default function TechnicianPWA() {
               </button>
             </div>
           )}
-        </header>
+        </TechnicianHeader>
 
         {/* =========================================================================
             TAB 1: MY SITES (Grouped by Building + Unified Equipment Service & Site Checklist)
@@ -4262,101 +4115,28 @@ export default function TechnicianPWA() {
 
 
       {/* =========================================================================
-          NOTIFICATIONS DRAWER (Item 3 & 6: Real In-App Notification Feed)
+          REFINED NOTIFICATION CENTER
       ========================================================================= */}
-      {showNotificationsDrawer && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white border border-[#FED7AA] rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 space-y-4 max-h-[85vh] flex flex-col shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#FED7AA] pb-3">
-              <div className="flex items-center gap-2">
-                <Bell className="w-5 h-5 text-[#C2410C]" />
-                <h3 className="text-base font-bold text-slate-900">Task Notifications</h3>
-              </div>
-              <div className="flex items-center gap-2">
-                {notifications.some((n: any) => !n.isRead) && (
-                  <button
-                    type="button"
-                    onClick={() => handleMarkNotificationRead()}
-                    className="text-[11px] font-bold text-[#C2410C] hover:underline"
-                  >
-                    Mark all read
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setShowNotificationsDrawer(false)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
-              {typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default' && (
-                <div className="p-3 rounded-2xl bg-[#FFF8F2] border border-[#FED7AA] flex items-center justify-between gap-2 shadow-xs">
-                  <div className="space-y-0.5 min-w-0">
-                    <p className="text-xs font-bold text-slate-900">Enable Push Alerts</p>
-                    <p className="text-[11px] text-slate-500">Get notified immediately when new tasks are assigned.</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        const res = await Notification.requestPermission();
-                        if (res === 'granted') triggerToast('Push notifications enabled!');
-                      } catch {
-                        // ignore
-                      }
-                    }}
-                    className="px-3 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold shrink-0 transition-colors"
-                  >
-                    Allow
-                  </button>
-                </div>
-              )}
-              {notifications.length === 0 ? (
-                <div className="text-center py-10 space-y-2 text-slate-400">
-                  <Bell className="w-8 h-8 mx-auto text-slate-300" />
-                  <p className="text-xs font-semibold">No notifications yet</p>
-                  <p className="text-[11px] text-slate-400 max-w-xs mx-auto">
-                    When admins assign tasks or update AMC schedules, you will see alerts here.
-                  </p>
-                </div>
-              ) : (
-                notifications.map((notif: any) => (
-                  <div
-                    key={notif.id}
-                    onClick={() => {
-                      if (!notif.isRead) handleMarkNotificationRead(notif.id);
-                      if (notif.linkUrl?.includes('tasks') || notif.title?.toLowerCase().includes('task')) {
-                        setShowNotificationsDrawer(false);
-                        setActiveTab('SITES');
-                      }
-                    }}
-                    className={`p-3.5 rounded-2xl border text-xs space-y-1 cursor-pointer transition-all active:scale-[0.99] ${
-                      notif.isRead
-                        ? 'bg-white border-stone-200 text-[#44403C]'
-                        : 'bg-[#FFF8F2] border-[#FED7AA] text-[#1C1917] ring-1 ring-[#EA580C]/20 shadow-xs'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-sm text-[#1C1917] flex items-center gap-1.5">
-                        {!notif.isRead && <span className="w-2 h-2 rounded-full bg-[#EA580C]" />}
-                        {notif.title}
-                      </span>
-                      <span className="text-xs text-[#57534E] font-mono shrink-0">
-                        {formatLocalizedTime(notif.createdAt, currentLang, '')}
-                      </span>
-                    </div>
-                    <p className="text-xs text-[#44403C] break-words">{notif.message}</p>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <TechnicianNotificationCenter
+        open={showNotificationsDrawer}
+        onClose={() => setShowNotificationsDrawer(false)}
+        notifications={notifications as TechnicianNotificationItem[]}
+        isOnline={isOnline}
+        currentLang={currentLang}
+        onMarkRead={handleMarkNotificationRead}
+        onPushGranted={() => triggerToast('Task alerts enabled')}
+        onSelectNotification={(notif) => {
+          if (notif.linkUrl?.includes('messages')) {
+            setShowNotificationsDrawer(false);
+            router.push('/technician/messages');
+            return;
+          }
+          if (notif.linkUrl?.includes('tasks') || notif.title?.toLowerCase().includes('task')) {
+            setShowNotificationsDrawer(false);
+            setActiveTab('SITES');
+          }
+        }}
+      />
 
       {/* =========================================================================
           SUPPORT & FAQ SHEET (Item 6: Real answers + mailto:vigilamc@gmail.com)
@@ -4387,7 +4167,7 @@ export default function TechnicianPWA() {
               {[
                 { q: t.faqQ1 || 'How does offline mode work?', a: t.faqA1 || 'All inspections and stamped photos are saved securely on your device. When your internet reconnects, they sync to the dashboard automatically.' },
                 { q: t.faqQ2 || 'Why do photos require GPS stamps?', a: t.faqA2 || 'Auditors and building safety laws require timestamp and geo-location proof for verified AMC equipment inspection.' },
-                { q: t.faqQ3 || 'What should I do if sync is pending?', a: t.faqA3 || 'Keep the app open or tap "Sync Now". If you are in a basement without cellular signal, sync will complete as soon as you step outside.' },
+                { q: t.faqQ3 || 'What should I do if sync is pending?', a: 'Saved records and photos upload automatically in the background as soon as signal returns. No manual sync is needed.' },
                 { q: t.faqQ4 || 'How do I change the app language?', a: t.faqA4 || 'Tap the navigation menu or the globe icon in the top header. You can pick between English and 9 Indian languages anytime.' },
                 { q: t.faqQ5 || 'What is my security PIN used for?', a: t.faqA5 || 'Your 6-digit PIN is provided by your agency administrator for secure account identity verification and account management.' },
                 { q: t.faqQ6 || 'Can I dictate inspection remarks by voice?', a: t.faqA6 || 'Yes! Tap the microphone icon beside Remarks during any inspection to speak in Hindi or your preferred language.' },
@@ -4657,10 +4437,10 @@ export default function TechnicianPWA() {
                 className="w-full min-h-[48px] p-3 rounded-xl border border-slate-200 hover:border-[#FED7AA] flex items-center justify-between text-left transition-colors"
               >
                 <div className="flex items-center gap-2.5">
-                  <RefreshCw className="w-4 h-4 text-blue-600" />
+                  <RefreshCw className="w-4 h-4 text-[#EA580C]" />
                   <span>{t.refreshData || 'Refresh App Data'}</span>
                 </div>
-                <span className="text-slate-500 text-[11px]">Sync ›</span>
+                <span className="text-slate-500 text-[11px]">Refresh ›</span>
               </button>
             </div>
 

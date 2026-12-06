@@ -163,10 +163,73 @@ export function verifyImageStructuralIntegrity(
   }
 
   if (mime === 'image/jpeg') {
-    // Valid JPEGs end with EOI marker FF D9 (some cameras append up to a few trailing 0x00/metadata bytes)
-    const searchStart = Math.max(2, len - 64);
+    // Parse JPEG marker segments from offset 2 to find Start of Scan (FF DA),
+    // cleanly skipping APP1/EXIF thumbnails (which contain their own FF D9),
+    // then verify a real End of Image (FF D9) exists AFTER the primary scan stream.
+    // This catches genuinely truncated JPEGs while allowing Samsung/Pixel/Xiaomi
+    // camera files that append XMP/MPF/Motion-Photo trailers after EOI.
+    let offset = 2;
+    let sosOffset = -1;
+
+    while (offset + 3 < len) {
+      if (bytes[offset] !== 0xff) {
+        // Malformed marker stream before SOS
+        break;
+      }
+      // Skip fill 0xFF padding bytes
+      while (offset < len && bytes[offset] === 0xff) {
+        offset++;
+      }
+      if (offset >= len) break;
+      const marker = bytes[offset];
+      offset++;
+
+      // Standalone markers without length (RST0..RST7, SOI, TEM)
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
+        continue;
+      }
+      if (marker === 0xd9) {
+        // Premature EOI before any scan data
+        return {
+          ok: false,
+          code: 'TRUNCATED_JPEG',
+          error: 'JPEG photo has no image scan data. Please retake the photo.',
+        };
+      }
+      if (offset + 2 > len) {
+        return {
+          ok: false,
+          code: 'TRUNCATED_JPEG',
+          error: 'JPEG header is truncated. Please retake the photo.',
+        };
+      }
+      const segLen = (bytes[offset] << 8) | bytes[offset + 1];
+      if (segLen < 2 || offset + segLen > len) {
+        return {
+          ok: false,
+          code: 'TRUNCATED_JPEG',
+          error: 'JPEG segment is truncated. Please retake the photo.',
+        };
+      }
+      if (marker === 0xda) {
+        // Start of Scan found; entropy-coded image data begins right after SOS header
+        sosOffset = offset + segLen;
+        break;
+      }
+      offset += segLen;
+    }
+
+    if (sosOffset < 0 || sosOffset >= len - 1) {
+      return {
+        ok: false,
+        code: 'TRUNCATED_JPEG',
+        error: 'JPEG photo is incomplete or corrupted. Please retake the photo.',
+      };
+    }
+
+    // Verify EOI (FF D9) appears somewhere after SOS (scan backwards from end; fast on normal JPEGs)
     let foundEoi = false;
-    for (let i = len - 2; i >= searchStart; i--) {
+    for (let i = len - 2; i >= sosOffset; i--) {
       if (bytes[i] === 0xff && bytes[i + 1] === 0xd9) {
         foundEoi = true;
         break;
@@ -183,32 +246,56 @@ export function verifyImageStructuralIntegrity(
   }
 
   if (mime === 'image/png') {
-    // Valid PNGs contain the IEND chunk ("IEND" = 49 45 4E 44) near the end of the file
-    const searchStart = Math.max(8, len - 64);
+    // Walk PNG chunks from byte 8: [4B length][4B type][length bytes data][4B CRC]
+    // Ensures every chunk is intact and a valid IEND chunk terminates the image.
+    let offset = 8;
+    let foundIhdr = false;
+    let foundIdat = false;
     let foundIend = false;
-    for (let i = len - 8; i >= searchStart; i--) {
-      if (
-        bytes[i] === 0x49 &&
-        bytes[i + 1] === 0x45 &&
-        bytes[i + 2] === 0x4e &&
-        bytes[i + 3] === 0x44
-      ) {
+
+    while (offset + 12 <= len) {
+      const chunkLen =
+        ((bytes[offset] << 24) |
+          (bytes[offset + 1] << 16) |
+          (bytes[offset + 2] << 8) |
+          bytes[offset + 3]) >>>
+        0;
+      const t0 = bytes[offset + 4];
+      const t1 = bytes[offset + 5];
+      const t2 = bytes[offset + 6];
+      const t3 = bytes[offset + 7];
+
+      const nextOffset = offset + 12 + chunkLen;
+      if (nextOffset > len) {
+        return {
+          ok: false,
+          code: 'TRUNCATED_PNG',
+          error: 'PNG photo is truncated mid-chunk. Please retake or re-select the image.',
+        };
+      }
+
+      if (t0 === 0x49 && t1 === 0x48 && t2 === 0x44 && t3 === 0x52) foundIhdr = true; // IHDR
+      else if (t0 === 0x49 && t1 === 0x44 && t2 === 0x41 && t3 === 0x54) foundIdat = true; // IDAT
+      else if (t0 === 0x49 && t1 === 0x45 && t2 === 0x4e && t3 === 0x44) {
         foundIend = true;
         break;
       }
+
+      offset = nextOffset;
     }
-    if (!foundIend) {
+
+    if (!foundIhdr || !foundIdat || !foundIend) {
       return {
         ok: false,
         code: 'TRUNCATED_PNG',
-        error: 'PNG photo is truncated (missing IEND footer). Please retake the photo.',
+        error: 'PNG photo is truncated (missing IEND footer). Please retake or re-select the image.',
       };
     }
     return { ok: true };
   }
 
   if (mime === 'image/webp') {
-    // Bytes 4..7 hold little-endian RIFF payload size (total file length = riffSize + 8)
+    // Bytes 4..7 hold little-endian RIFF payload size (total payload length = riffSize + 8)
     const riffSize =
       (bytes[4] | (bytes[5] << 8) | (bytes[6] << 16) | (bytes[7] << 24)) >>> 0;
     if (riffSize < 12 || riffSize + 8 > len + 16) {

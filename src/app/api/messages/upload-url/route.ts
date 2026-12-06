@@ -66,7 +66,7 @@ export async function POST(request: Request) {
       if (sizeBytes > MAX_IMAGE_BYTES) {
         return NextResponse.json(
           {
-            error: `File exceeds maximum allowed size of 2 MB (${(sizeBytes / (1024 * 1024)).toFixed(2)} MB provided)`,
+            error: `File exceeds maximum allowed size of ${(MAX_IMAGE_BYTES / (1024 * 1024)).toFixed(1)} MB (${(sizeBytes / (1024 * 1024)).toFixed(2)} MB provided)`,
           },
           { status: 400, headers: NO_STORE_HEADERS }
         );

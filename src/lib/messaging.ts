@@ -14,7 +14,7 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 
 export const CHAT_MEDIA_BUCKET = 'chat-media';
 export const MAX_MESSAGE_BODY_LEN = 2000;
-export const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB hard cap
+export const MAX_IMAGE_BYTES = Math.floor(3.5 * 1024 * 1024); // 3.5 MB hard cap (aligned with evidence photos)
 export const SIGNED_READ_URL_TTL_SEC = 900; // 15 min short-lived read URL
 export const RATE_LIMIT_MAX_PER_MIN = 30;
 export const RATE_LIMIT_WINDOW_MS = 60_000;

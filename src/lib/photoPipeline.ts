@@ -3,8 +3,8 @@
  * VigilAMC Technician Shared Evidence Photo Stamping & Normalization Pipeline
  * - Shared across Task Completion, Checklist/Unit Inspection, and Report Evidence
  * - Validates raw file integrity (magic bytes, structural completeness, size) & extracts EXIF BEFORE canvas processing
- * - Stamps crisp DAY + TIME (IST) + GPS overlay on max-1600px canvas
- * - Normalizes with balanced quality (q=0.85, max edge 1600px, cap <= 3.5MB) — never over-compresses into corrupt KB stubs
+ * - Stamps crisp DAY + TIME (IST) + GPS overlay on high-fidelity max-2048px canvas
+ * - Preserves visual clarity (starts at q=0.92, max edge 2048px, cap <= 3.5MB) — never aggressively compresses into blurry/corrupt stubs
  * - Verifies encoded output binary integrity + computes SHA-256 digest before queuing
  * - Assigns stable clientPhotoId (UUID) and authoritative capturedAt timestamp at capture time
  */
@@ -61,7 +61,7 @@ export interface StampPhotoOptions {
     isBasementCached?: boolean;
   } | null;
   isBasementCached?: boolean;
-  maxEdge?: number; // default 1600
+  maxEdge?: number; // default 2048
   maxBytes?: number; // default 3.5MB (safe headroom under Vercel 4.5MB serverless cap)
 }
 
@@ -248,7 +248,7 @@ export async function stampAndNormalizeEvidencePhoto(
     formattedDateTime,
     gps = null,
     isBasementCached = false,
-    maxEdge = 1600,
+    maxEdge = 2048,
     maxBytes = MAX_EVIDENCE_PHOTO_BYTES,
   } = options;
 
@@ -384,13 +384,13 @@ export async function stampAndNormalizeEvidencePhoto(
     return canvas;
   };
 
-  // Gentle quality ladder: starts crisp at q=0.85, never crushes below q=0.68 / 640px
+  // High-fidelity quality ladder: preserves crisp detail at q=0.92 and steps gently only if > 3.5MB
   const ladder = [
-    { scale: 1.0, quality: 0.85 },
-    { scale: 1.0, quality: 0.78 },
-    { scale: 0.85, quality: 0.76 },
-    { scale: 0.72, quality: 0.72 },
-    { scale: 0.6, quality: 0.68 },
+    { scale: 1.0, quality: 0.92 },
+    { scale: 1.0, quality: 0.88 },
+    { scale: 0.9, quality: 0.84 },
+    { scale: 0.8, quality: 0.8 },
+    { scale: 0.72, quality: 0.76 },
   ];
 
   let finalEncoded: { blob: Blob; bytes: Uint8Array; contentType: AllowedImageMime } | null = null;
@@ -398,8 +398,8 @@ export async function stampAndNormalizeEvidencePhoto(
   let finalH = height;
 
   for (const step of ladder) {
-    const w = Math.max(640, Math.round(width * step.scale));
-    const h = Math.max(480, Math.round(height * step.scale));
+    const w = Math.max(Math.min(width, 1024), Math.round(width * step.scale));
+    const h = Math.max(Math.min(height, 768), Math.round(height * step.scale));
     const canvas = drawStampedCanvas(w, h);
     try {
       const encoded = await canvasToValidatedBytes(canvas, 'image/jpeg', step.quality, maxBytes);
@@ -501,10 +501,10 @@ export async function compressPhotoToBudget(
   }
 
   const steps = [
-    { maxDim: 1600, quality: 0.82 },
-    { maxDim: 1280, quality: 0.78 },
-    { maxDim: 1024, quality: 0.74 },
-    { maxDim: 800, quality: 0.7 },
+    { maxDim: 2048, quality: 0.92 },
+    { maxDim: 1600, quality: 0.88 },
+    { maxDim: 1440, quality: 0.84 },
+    { maxDim: 1200, quality: 0.78 },
   ];
 
   let bestDataUrl = '';

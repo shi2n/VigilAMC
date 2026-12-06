@@ -6,15 +6,24 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
   ArrowLeft,
-  Bell,
   Building2,
-  Flame,
   Lock,
   RefreshCw,
   Search,
   X,
 } from 'lucide-react';
 import { TechnicianBottomNav } from '@/components/technician/SiteCardsAndDetail';
+import { TechnicianHeader } from '@/components/technician/TechnicianHeader';
+import {
+  TechnicianNotificationCenter,
+  TechnicianNotificationItem,
+} from '@/components/technician/TechnicianNotificationCenter';
+import {
+  onBackgroundSyncComplete,
+  requestBackgroundSync,
+  subscribeSyncEngine,
+} from '@/lib/offline/autoSyncEngine';
+import type { SupportedLanguage } from '@/lib/i18n/technician';
 import { createClient } from '@/lib/supabase/client';
 import {
   formatMsgTemplate,
@@ -114,8 +123,10 @@ export default function TechnicianMessagesPage() {
   const [contactsError, setContactsError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [pendingSyncTotal, setPendingSyncTotal] = useState<number>(0);
+  const [failedSyncTotal, setFailedSyncTotal] = useState<number>(0);
   const [isSyncingNow, setIsSyncingNow] = useState<boolean>(false);
-  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState<number>(0);
+  const [notifications, setNotifications] = useState<TechnicianNotificationItem[]>([]);
+  const [showNotificationsCenter, setShowNotificationsCenter] = useState<boolean>(false);
 
   const [activeDmKey, setActiveDmKey] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
@@ -389,22 +400,29 @@ export default function TechnicianMessagesPage() {
     loadThread(activeDmKey, null, false);
   }, [activeDmKey, loadThread]);
 
-  // Auto-drain offline outbox on reconnect & sync events
+  // Subscribe to singleton AutoSyncEngine + refresh active chat thread on automatic background sync
   useEffect(() => {
-    const handleOnline = async () => {
-      setIsOnline(true);
-      setOfflinePhotoNotice(false);
-      await drainOutbox({ force: true }).catch(() => null);
+    const unsubState = subscribeSyncEngine((snap) => {
+      setIsOnline(snap.isOnline);
+      setIsSyncingNow(snap.isSyncing);
+      setPendingSyncTotal(snap.totalPending);
+      setFailedSyncTotal(snap.failedRecords + snap.failedPhotos);
+      if (snap.isOnline) {
+        setOfflinePhotoNotice(false);
+      }
+    });
+
+    const unsubComplete = onBackgroundSyncComplete(async (res) => {
       const currentDm = activeDmKeyRef.current;
       await refreshQueuedFromOutbox(technicianId || undefined, currentDm);
-      await loadContacts(true);
-      if (currentDm) {
-        await loadThread(currentDm, null, true);
+      if (res.syncedCount > 0) {
+        await loadContacts(true);
+        if (currentDm) {
+          await loadThread(currentDm, null, true);
+        }
       }
-    };
-    const handleOffline = () => {
-      setIsOnline(false);
-    };
+    });
+
     const handleOutboxSynced = (ev: Event) => {
       const detail = (ev as CustomEvent).detail as {
         clientMsgId?: string;
@@ -431,19 +449,11 @@ export default function TechnicianMessagesPage() {
       }
     };
 
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
     window.addEventListener('vigil:message-outbox-synced', handleOutboxSynced);
 
-    if (typeof navigator !== 'undefined' && navigator.onLine) {
-      drainOutbox({ force: false })
-        .then(() => refreshQueuedFromOutbox(technicianId || undefined, activeDmKeyRef.current))
-        .catch(() => null);
-    }
-
     return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
+      unsubState();
+      unsubComplete();
       window.removeEventListener('vigil:message-outbox-synced', handleOutboxSynced);
     };
   }, [technicianId, refreshQueuedFromOutbox, loadContacts, loadThread]);
@@ -655,8 +665,8 @@ export default function TechnicianMessagesPage() {
     const target = activeContact.target;
     const recipientId = activeContact.kind === 'TECHNICIAN' ? activeContact.id : undefined;
 
-    // OFFLINE TEXT PATH -> enqueue in IndexedDB outbox (works for BOTH Office and Tech<->Tech DMs)
-    if (!isOnline && trimmed && !pendingPhoto) {
+    // OFFLINE-FIRST TEXT PATH -> persist to IndexedDB outbox first, then sync automatically in background
+    if (trimmed && !pendingPhoto) {
       setComposerText('');
       try {
         await enqueueOutboxItem({
@@ -676,6 +686,9 @@ export default function TechnicianMessagesPage() {
         });
         await refreshQueuedFromOutbox(technicianId || undefined, dmKey);
         setTimeout(() => scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 30);
+        if (navigator.onLine) {
+          requestBackgroundSync({ force: false, debounceMs: 50 });
+        }
       } catch (err: any) {
         setComposerText(trimmed);
         toast.error(err?.message || msgT.sendFailed);
@@ -820,27 +833,17 @@ export default function TechnicianMessagesPage() {
     [contacts]
   );
 
-  // Sync Now handler for the global status bar
-  const handleManualSync = async () => {
-    setIsSyncingNow(true);
-    try {
-      await drainOutbox({ force: true }).catch(() => null);
-      const counts = await getOutboxCount().catch(() => ({ pending: 0, failed: 0 }));
-      setPendingSyncTotal((counts?.pending || 0) + (counts?.failed || 0));
-      await loadContacts(true);
-      if (activeDmKeyRef.current) {
-        await loadThread(activeDmKeyRef.current, null, true);
-      }
-      toast.success('All messages synced');
-    } catch {
-      toast.error('Could not sync right now');
-    } finally {
-      setIsSyncingNow(false);
-    }
-  };
-
-  // Load unread notification indicator for the global top header bell
+  // Load cached + live notifications for the shared Notification Center
   useEffect(() => {
+    let active = true;
+    getLocalCache<TechnicianNotificationItem[]>('technician_notifications_v2')
+      .then((cached) => {
+        if (active && Array.isArray(cached?.data)) {
+          setNotifications(cached.data);
+        }
+      })
+      .catch(() => null);
+
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
     fetch('/api/technician/notifications', {
       credentials: 'include',
@@ -849,79 +852,78 @@ export default function TechnicianMessagesPage() {
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        const list = Array.isArray(data?.notifications) ? data.notifications : [];
-        setUnreadNotificationsCount(list.filter((n: any) => !n.isRead).length);
+        if (!active) return;
+        const list = Array.isArray(data?.notifications)
+          ? data.notifications.map((n: any) => ({
+              ...n,
+              isRead: n.read ?? n.isRead ?? false,
+            }))
+          : [];
+        setNotifications(list);
+        void setLocalCache('technician_notifications_v2', list).catch(() => {});
       })
       .catch(() => null);
+
+    return () => {
+      active = false;
+    };
   }, []);
+
+  const handleMarkNotificationRead = useCallback(
+    async (id?: string) => {
+      const prevNotifs = notifications;
+      const nextNotifs = id
+        ? prevNotifs.map((n) => (n.id === id ? { ...n, isRead: true } : n))
+        : prevNotifs.map((n) => ({ ...n, isRead: true }));
+      setNotifications(nextNotifs);
+      await setLocalCache('technician_notifications_v2', nextNotifs).catch(() => {});
+
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      try {
+        const res = await fetch('/api/technician/notifications', {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            ...getTechAuthHeaders(),
+          },
+          body: JSON.stringify(id ? { id } : { markAllRead: true, markAll: true }),
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          setNotifications(prevNotifs);
+          await setLocalCache('technician_notifications_v2', prevNotifs).catch(() => {});
+          toast.error(errData.error || 'Could not update notification status');
+        }
+      } catch (err: any) {
+        setNotifications(prevNotifs);
+        await setLocalCache('technician_notifications_v2', prevNotifs).catch(() => {});
+        toast.error(err?.message || 'Could not update notification status');
+      }
+    },
+    [notifications]
+  );
+
+  const unreadNotificationsCount = useMemo(
+    () => notifications.filter((n) => !n.isRead).length,
+    [notifications]
+  );
 
   return (
     <div className="h-[100dvh] w-full bg-[#FDF2EB] text-[#1F1916] flex flex-col overflow-x-clip">
       <div className="max-w-3xl w-full mx-auto flex-1 min-h-0 flex flex-col pb-[76px] md:border-x md:border-[#E8D5C8] bg-[#FDF2EB]">
-        {/* GLOBAL TOP HEADER (identical across all 4 main tabs) */}
-        <header className="shrink-0 px-4 py-3 space-y-2.5 bg-white border-b border-[#E8D5C8]">
-          <div className="flex items-center justify-between gap-3 min-w-0">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-11 h-11 rounded-xl bg-[#D94E1F] text-white flex items-center justify-center shrink-0">
-                <Flame className="w-6 h-6 stroke-[2.25]" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <div className="font-display font-bold text-lg text-[#1F1916] leading-tight">
-                  VigilAMC
-                </div>
-                <p className="text-sm sm:text-base text-[#5C524B] font-medium truncate">
-                  {agencyName || 'Fire Safety Operations'}
-                </p>
-              </div>
-            </div>
-
-            <Link
-              href="/technician?tab=SITES"
-              data-testid="tech-header-notifications-btn"
-              className="relative w-12 h-12 rounded-xl bg-[#FDF2EB] border border-[#E8D5C8] text-[#1F1916] hover:border-[#D94E1F] flex items-center justify-center shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F]"
-              title="Notifications"
-              aria-label="Notifications"
-            >
-              <Bell className="w-6 h-6 text-[#D94E1F]" aria-hidden="true" />
-              {unreadNotificationsCount > 0 && (
-                <span className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-[#D94E1F] ring-2 ring-white" />
-              )}
-            </Link>
-          </div>
-
-          {/* Simplified Status Bar */}
-          <div
-            data-testid="tech-sync-status-pill"
-            className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-[#FDF2EB] border border-[#E8D5C8]"
-          >
-            {isOnline && pendingSyncTotal === 0 ? (
-              <span className="text-[#047857] font-bold text-base flex items-center gap-2 leading-snug">
-                <span className="w-3 h-3 rounded-full bg-[#10B981] shrink-0" aria-hidden="true" />
-                <span>Online • All Saved</span>
-              </span>
-            ) : isOnline ? (
-              <span className="text-[#B45309] font-bold text-base flex items-center gap-2 leading-snug">
-                <span className="w-3 h-3 rounded-full bg-[#D97706] shrink-0" aria-hidden="true" />
-                <span>Online • {pendingSyncTotal} Pending Sync</span>
-              </span>
-            ) : (
-              <span className="text-[#B45309] font-bold text-base flex items-center gap-2 leading-snug">
-                <span className="w-3 h-3 rounded-full bg-[#D97706] shrink-0" aria-hidden="true" />
-                <span>Offline • {pendingSyncTotal} Pending Sync</span>
-              </span>
-            )}
-
-            <button
-              type="button"
-              disabled={isSyncingNow}
-              onClick={handleManualSync}
-              className="min-h-[48px] px-4 py-2 rounded-xl bg-white hover:bg-[#FCE6D8] text-[#D94E1F] font-bold text-base flex items-center gap-2 border border-[#D94E1F] shrink-0 whitespace-nowrap active:scale-[0.98] transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E1F]"
-            >
-              <RefreshCw className={`w-4 h-4 ${isSyncingNow ? 'motion-safe:animate-spin' : ''}`} aria-hidden="true" />
-              <span>{isSyncingNow ? 'Syncing...' : 'Sync Now'}</span>
-            </button>
-          </div>
-        </header>
+        {/* GLOBAL TOP HEADER (Redesigned: Brand Logo, Auto-Sync Pill, Notification Center — No Manual Sync Button) */}
+        <TechnicianHeader
+          agencyName={agencyName}
+          syncStatus={{
+            isOnline,
+            isSyncing: isSyncingNow,
+            pendingCount: pendingSyncTotal,
+            failedCount: failedSyncTotal,
+          }}
+          unreadNotificationsCount={unreadNotificationsCount}
+          onOpenNotifications={() => setShowNotificationsCenter(true)}
+        />
 
         {/* MESSAGES WORKSPACE */}
         <div className="flex flex-1 min-h-0 w-full">
@@ -1328,6 +1330,23 @@ export default function TechnicianMessagesPage() {
         activeTab="MESSAGES"
         unreadMessagesCount={totalUnreadMessages}
         pendingSyncCount={pendingSyncTotal}
+      />
+
+      {/* Refined Notification Center */}
+      <TechnicianNotificationCenter
+        open={showNotificationsCenter}
+        onClose={() => setShowNotificationsCenter(false)}
+        notifications={notifications}
+        isOnline={isOnline}
+        currentLang={currentLang as SupportedLanguage}
+        onMarkRead={handleMarkNotificationRead}
+        onPushGranted={() => toast.success('Task alerts enabled')}
+        onSelectNotification={(notif) => {
+          setShowNotificationsCenter(false);
+          if (!notif.linkUrl?.includes('messages')) {
+            router.push('/technician');
+          }
+        }}
       />
 
       {/* Photo Lightbox */}

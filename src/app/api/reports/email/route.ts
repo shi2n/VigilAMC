@@ -5,6 +5,7 @@ import { generateFormBReportPdf, FormBReportData } from '@/lib/pdf/generateFormB
 import { sendFormBReportEmail, EmailSenderInfo } from '@/lib/email';
 import { calculateBuildingCompliance, computeReportIntegrityHash } from '@/lib/compliance-engine';
 import { toCalendarDateInput, formatCalendarDate } from '@/lib/dateUtils';
+import { parsePhotosField, resolveSignedEvidenceUrlMap } from '@/lib/evidencePhotos';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -68,6 +69,10 @@ export async function POST(request: Request) {
               orderBy: { date: 'desc' },
               take: 1,
               include: {
+                inspectionPhotos: {
+                  orderBy: { createdAt: 'desc' },
+                  take: 2,
+                },
                 technician: {
                   select: {
                     id: true,
@@ -142,6 +147,86 @@ export async function POST(request: Request) {
       };
     }
 
+    // Collect verified evidence photos from recent building inspections + completed work orders for PDF appendix
+    const [recentInspections, completedWorkOrders] = await Promise.all([
+      (db as any).inspection
+        .findMany({
+          where: { buildingId: building.id, organizationId: orgId },
+          orderBy: { date: 'desc' },
+          take: 10,
+          include: {
+            equipment: { select: { qrCode: true, location: true } },
+            inspectionPhotos: { orderBy: { createdAt: 'desc' }, take: 2 },
+          },
+        })
+        .catch(() => []),
+      (db as any).workOrder
+        .findMany({
+          where: { buildingId: building.id, organizationId: orgId, status: 'COMPLETED' },
+          orderBy: { completedAt: 'desc' },
+          take: 8,
+          include: {
+            equipment: { select: { qrCode: true, location: true } },
+            photos: { orderBy: { createdAt: 'desc' }, take: 2 },
+          },
+        })
+        .catch(() => []),
+    ]);
+
+    const rawPhotoCandidates: Array<{ rawUrl: string; caption: string }> = [];
+    const seenRawUrls = new Set<string>();
+    const addCandidate = (rawUrl: unknown, caption: string) => {
+      if (typeof rawUrl !== 'string') return;
+      const trimmed = rawUrl.trim();
+      if (!trimmed || seenRawUrls.has(trimmed)) return;
+      seenRawUrls.add(trimmed);
+      rawPhotoCandidates.push({ rawUrl: trimmed, caption });
+    };
+
+    for (const ins of recentInspections || []) {
+      const label = ins.equipment?.qrCode
+        ? `${ins.equipment.qrCode}${ins.equipment.location ? ` (${ins.equipment.location})` : ''}`
+        : ins.remarks || 'Field Inspection Photo';
+      if (Array.isArray(ins.inspectionPhotos)) {
+        for (const p of ins.inspectionPhotos) {
+          addCandidate(p?.photoUrl, p?.caption || label);
+        }
+      }
+      for (const legacyUrl of parsePhotosField(ins.photos)) {
+        addCandidate(legacyUrl, label);
+      }
+    }
+    for (const wo of completedWorkOrders || []) {
+      const label = wo.equipment?.qrCode
+        ? `${wo.equipment.qrCode} - ${wo.title || 'Service Photo'}`
+        : wo.title || 'Work Order Photo';
+      if (Array.isArray(wo.photos)) {
+        for (const p of wo.photos) {
+          addCandidate(p?.photoUrl, p?.caption || label);
+        }
+      }
+      if (wo.photoUrl) {
+        addCandidate(wo.photoUrl, label);
+      }
+    }
+
+    const signedPhotoMap =
+      rawPhotoCandidates.length > 0
+        ? await resolveSignedEvidenceUrlMap(
+            rawPhotoCandidates.slice(0, 8).map((c) => c.rawUrl),
+            orgId
+          )
+        : new Map<string, string | null>();
+
+    const resolvedReportPhotos = rawPhotoCandidates
+      .slice(0, 8)
+      .map((c) => {
+        const signed = signedPhotoMap.get(c.rawUrl);
+        return signed ? { url: signed, caption: c.caption } : null;
+      })
+      .filter((item): item is { url: string; caption: string } => Boolean(item))
+      .slice(0, 4);
+
     const reportData: FormBReportData = {
       building: {
         id: building.id,
@@ -187,6 +272,7 @@ export async function POST(request: Request) {
       equipments: building.equipments,
       defects: building.defects,
       latestGpsInspection: latestGps,
+      photos: resolvedReportPhotos,
     };
 
     const pdfBuffer = await generateFormBReportPdf(reportData);

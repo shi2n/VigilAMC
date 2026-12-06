@@ -46,14 +46,21 @@ export async function PATCH(request: Request) {
     }
 
     const userId = auth.user.id;
+    const organizationId = auth.organization?.id;
     const body = await request.json().catch(() => ({}));
     const { id, markAllRead } = body;
     const isMarkAll = Boolean(markAllRead || body.markAll);
+    const scopeWhere = {
+      OR: [
+        { userId },
+        ...(organizationId ? [{ organizationId, userId: null }] : []),
+      ],
+    };
 
     if (isMarkAll) {
       await (db as any).notification.updateMany({
         where: {
-          userId,
+          ...scopeWhere,
           read: false,
         },
         data: { read: true },
@@ -65,7 +72,7 @@ export async function PATCH(request: Request) {
       await (db as any).notification.updateMany({
         where: {
           id,
-          userId,
+          ...scopeWhere,
         },
         data: { read: true },
       });

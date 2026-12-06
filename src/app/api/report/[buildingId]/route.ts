@@ -23,6 +23,7 @@ import { todayCalendarDateString, addCalendarMonths, parseCalendarDate } from '@
 import {
   EVIDENCE_NO_STORE_HEADERS,
   resolveSignedEvidenceUrlMap,
+  signEquipmentRecords,
   signInspectionRecords,
   signWorkOrderRecords,
 } from '@/lib/evidencePhotos';
@@ -386,21 +387,25 @@ export async function GET(
             (r) => r.jurisdictionCode === activeJurisdictionCode || r.jurisdictionCode === 'GENERAL'
           );
 
-    // Sign equipment-level photoUrls scoped strictly to building.organizationId
+    // Sign equipment-level photoUrls AND nested equipment inspection photos scoped strictly to building.organizationId
+    const signedRawEquipments = reportOrgId
+      ? await signEquipmentRecords(rawEquipments, reportOrgId)
+      : rawEquipments;
     const eqRawPhotoUrls = rawEquipments.map((eq: any) => extractPhotoUrl(eq, eq.inspections?.[0] || null));
     const eqSignedPhotoMap = reportOrgId
       ? await resolveSignedEvidenceUrlMap(eqRawPhotoUrls, reportOrgId)
       : new Map<string, string | null>();
 
     // Map equipment items for backward compatibility + new 5-page report fields
-    const evaluatedEquipments = rawEquipments.map((eq: any, idx: number) => {
+    const evaluatedEquipments = signedRawEquipments.map((eq: any, idx: number) => {
       const calcItem = complianceResult.evaluatedEquipments[idx];
-      const latestInspection = eq.inspections?.[0] || null;
+      const rawEq = rawEquipments[idx];
+      const latestInspection = rawEq?.inspections?.[0] || null;
       const latestLog = eq.serviceLogs?.[0] || null;
-      const rawResolvedPhoto = extractPhotoUrl(eq, latestInspection);
-      const resolvedPhotoUrl = rawResolvedPhoto
-        ? eqSignedPhotoMap.get(rawResolvedPhoto.trim()) ?? null
-        : null;
+      const rawResolvedPhoto = extractPhotoUrl(rawEq, latestInspection);
+      const resolvedPhotoUrl =
+        eq.photoUrl ||
+        (rawResolvedPhoto ? eqSignedPhotoMap.get(rawResolvedPhoto.trim()) ?? null : null);
 
       // Step 1 & 6: Never invent "Routine IS 2190 physical & pressure verification" when no inspection exists
       const inspectionNotes = calcItem.hasActualInspectionRecord

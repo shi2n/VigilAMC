@@ -143,9 +143,8 @@ export function InspectionsView({
     try {
       setUploadingPhoto(true);
       const uploaded = await uploadCompressedPhoto(file, 'inspections', {
-        maxDimension: 1600,
-        quality: 0.82,
-        mimeType: 'image/jpeg',
+        maxDimension: 2048,
+        quality: 0.92,
       });
       if (!uploaded?.url || !uploaded.url.startsWith('https://')) {
         throw new Error('Server did not return a confirmed photo URL');

@@ -908,11 +908,10 @@ export default function AdminDashboardPage() {
     try {
       setCompressingPhoto(true);
       const { uploadCompressedPhoto } = await import('@/lib/compressImage');
-      // Compress once, await confirmed HTTPS storage upload before updating form state (never leave unuploaded data:/blob: URLs)
+      // Validate raw file integrity and upload directly (pass-through when <= 4MB; gentle fallback only if oversized)
       const uploaded = await uploadCompressedPhoto(file, 'equipment', {
-        maxDimension: 1280,
-        quality: 0.75,
-        mimeType: 'image/webp',
+        maxDimension: 2048,
+        quality: 0.92,
       });
       if (!uploaded?.url || !uploaded.url.startsWith('https://')) {
         throw new Error('Server did not return a confirmed photo URL.');
@@ -1982,21 +1981,33 @@ export default function AdminDashboardPage() {
       <main ref={mainRef} className="flex-1 min-w-0 h-full p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto">
         
         {/* Top Header Bar permanently mounted */}
-        <div data-testid="dashboard-glass-topbar" className="glass-panel-dense rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+        <div data-testid="dashboard-glass-topbar" className="glass-panel-dense rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 flex items-center justify-between gap-3 min-w-0">
+          <div className="flex items-center gap-3 min-w-0 flex-1 overflow-hidden">
             <button
               onClick={() => setMobileSidebarOpen(true)}
-              className="lg:hidden p-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 hover:text-slate-900"
+              className="lg:hidden p-2 rounded-xl bg-[#FFF8F2] border border-[#FED7AA] text-[#1C1917] hover:border-[#EA580C] shrink-0"
               aria-label="Open navigation menu"
             >
               <Menu className="w-5 h-5" />
             </button>
 
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-[#C2410C]">VigilAMC</span>
-                <span className="text-slate-400">/</span>
-                <h1 className="text-lg sm:text-xl font-black text-[#1C1917] tracking-tight">
+            {/* Cohesive brand mark visible when sidebar is collapsed/mobile */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/brand/logo-tile-192.png"
+              alt="VigilAMC"
+              width={32}
+              height={32}
+              className="lg:hidden w-8 h-8 rounded-xl object-cover shrink-0 shadow-xs ring-1 ring-[#1C1917]/10"
+            />
+
+            <div className="min-w-0 flex-1 overflow-hidden">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="hidden sm:inline font-display text-xs font-bold tracking-tight text-[#1C1917] whitespace-nowrap shrink-0">
+                  Vigil<span className="text-[#C2410C]">AMC</span>
+                </span>
+                <span className="hidden sm:inline text-slate-300 shrink-0">/</span>
+                <h1 className="text-base sm:text-xl font-black text-[#1C1917] tracking-tight truncate">
                   {(activeTab === 'OVERVIEW' || activeTab === 'HOME') && (t.navOverview || 'Home')}
                   {(activeTab === 'CLIENTS_SITES' || activeTab === 'SITES' || activeTab === 'BUILDINGS') && (t.navClients || 'Buildings')}
                   {(activeTab === 'FIRE_EQUIPMENT' || activeTab === 'EQUIPMENT') && (t.navEquipment || 'Equipment')}
@@ -2008,20 +2019,20 @@ export default function AdminDashboardPage() {
                   {activeTab === 'SETTINGS' && (t.navSettings || 'Settings')}
                 </h1>
                 {isRevalidating && (
-                  <span title="Syncing latest data..." className="inline-flex items-center ml-1">
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin text-slate-400" />
+                  <span title="Refreshing latest data..." className="inline-flex items-center shrink-0">
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#EA580C]" />
                   </span>
                 )}
               </div>
-              <p className="text-xs text-[#64748B] mt-0.5">
-                Managing operations for <strong className="text-slate-800 font-semibold">{agencyName}</strong>
+              <p className="text-xs text-[#64748B] mt-0.5 truncate">
+                <strong className="text-slate-800 font-semibold">{agencyName}</strong>
                 {licenseNo && <> &bull; License: <strong className="text-slate-800 font-semibold">{licenseNo}</strong></>}
               </p>
             </div>
           </div>
 
-          {/* Top Bar Controls: Notifications, Help Menu, Logout (dashboard is online-only — no Sync control) */}
-          <div className="flex items-center gap-2.5 flex-wrap self-end md:self-auto">
+          {/* Top Bar Controls: Notification Center, Help Menu, Logout */}
+          <div className="flex items-center gap-2 shrink-0">
             {/* Notifications Bell */}
             <button
               type="button"

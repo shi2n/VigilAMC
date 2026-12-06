@@ -10,7 +10,7 @@
  * 5. skipWaiting on install, clientsClaim on activate
  */
 
-const CACHE_VERSION = 'v2-20261123-1';
+const CACHE_VERSION = 'v2-20261206-1';
 const SHELL_CACHE = `vigilamc-field-shell-${CACHE_VERSION}`;
 const STATIC_CACHE = `vigilamc-field-static-${CACHE_VERSION}`;
 const CURRENT_CACHES = [SHELL_CACHE, STATIC_CACHE];
@@ -30,24 +30,27 @@ function isHtmlResponse(response) {
 }
 
 // The first launch's HTML and JS load before this worker controls the page,
-// so fetch the shell and every chunk it references up front.
+// so fetch the shells and every chunk they reference up front.
 async function precacheTechnicianShell() {
-  try {
-    const response = await fetch('/technician', { credentials: 'include', cache: 'no-store' });
-    if (!response.ok || !isHtmlResponse(response)) return;
+  const routes = ['/technician', '/technician/messages'];
+  for (const route of routes) {
+    try {
+      const response = await fetch(route, { credentials: 'include', cache: 'no-store' });
+      if (!response.ok || !isHtmlResponse(response)) continue;
 
-    const html = await response.clone().text();
-    const shellCache = await caches.open(SHELL_CACHE);
-    await shellCache.put('/technician', response);
+      const html = await response.clone().text();
+      const shellCache = await caches.open(SHELL_CACHE);
+      await shellCache.put(route, response);
 
-    const assetPaths = new Set();
-    for (const match of html.match(/(?:\/_next\/)?static\/(?:chunks|css|media)\/[^"'\s)\\]+/g) || []) {
-      assetPaths.add(match.startsWith('/_next/') ? match : `/_next/${match}`);
+      const assetPaths = new Set();
+      for (const match of html.match(/(?:\/_next\/)?static\/(?:chunks|css|media)\/[^"'\s)\\]+/g) || []) {
+        assetPaths.add(match.startsWith('/_next/') ? match : `/_next/${match}`);
+      }
+      const staticCache = await caches.open(STATIC_CACHE);
+      await Promise.all([...assetPaths].map((path) => staticCache.add(path).catch(() => null)));
+    } catch (err) {
+      console.warn(`[sw-field-v2] Shell precache skipped for ${route}:`, err);
     }
-    const staticCache = await caches.open(STATIC_CACHE);
-    await Promise.all([...assetPaths].map((path) => staticCache.add(path).catch(() => null)));
-  } catch (err) {
-    console.warn('[sw-field-v2] Shell precache skipped:', err);
   }
 }
 
@@ -79,6 +82,23 @@ self.addEventListener('activate', (event) => {
     )
   );
   self.clients.claim();
+});
+
+// Automatic Background Sync API hook: wakes open technician windows to drain IndexedDB outbox
+self.addEventListener('sync', (event) => {
+  if (event.tag !== 'vigil-outbox-sync') return;
+  event.waitUntil(
+    (async () => {
+      try {
+        const allClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        for (const client of allClients) {
+          client.postMessage({ type: 'TRIGGER_OUTBOX_SYNC', tag: event.tag });
+        }
+      } catch (err) {
+        console.warn('[sw-field-v2] Background sync wake failed:', err);
+      }
+    })()
+  );
 });
 
 // Warm additional /_next/static/* or /brand/* assets reported by the client after first paint

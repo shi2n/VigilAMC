@@ -10,6 +10,40 @@ import {
   formatDisplay,
   todayCalendarDateString,
 } from '@/lib/dates';
+import { validateImageBytes } from '@/lib/imageIntegrity';
+
+async function fetchValidatedPdfPhoto(
+  url: string
+): Promise<{ dataUrl: string; format: 'JPEG' | 'PNG' } | null> {
+  if (!url || !url.startsWith('https://')) return null;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 6000) : null;
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: controller?.signal,
+    });
+    if (!res.ok) return null;
+    const arr = await res.arrayBuffer();
+    const bytes = new Uint8Array(arr);
+    const check = validateImageBytes(bytes, { maxBytes: 4 * 1024 * 1024 });
+    if (!check.valid || !check.detectedMime) return null;
+    if (check.detectedMime !== 'image/jpeg' && check.detectedMime !== 'image/png') {
+      // jsPDF supports JPEG & PNG natively; skip WebP cleanly without crashing report generation
+      return null;
+    }
+    const base64 = Buffer.from(bytes).toString('base64');
+    return {
+      dataUrl: `data:${check.detectedMime};base64,${base64}`,
+      format: check.detectedMime === 'image/png' ? 'PNG' : 'JPEG',
+    };
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 export interface FormBReportData {
   building: {
@@ -688,6 +722,10 @@ export async function generateFormBReportPdf(data: FormBReportData): Promise<Buf
     doc.text('Field inspection photographs captured with hardware-stamped GPS coordinates and UTC timestamps.', 14, 25);
 
     const photosToDraw = data.photos.slice(0, 4);
+    const fetchedPhotos = await Promise.all(
+      photosToDraw.map((photo) => fetchValidatedPdfPhoto(photo.url))
+    );
+
     photosToDraw.forEach((photo, pIdx) => {
       const col = pIdx % 2;
       const row = Math.floor(pIdx / 2);
@@ -701,17 +739,27 @@ export async function generateFormBReportPdf(data: FormBReportData): Promise<Buf
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.5);
       doc.setTextColor(28, 25, 23);
-      doc.text(photo.caption || `Photo Evidence #${pIdx + 1}`, px + 4, py + 7);
+      doc.text((photo.caption || `Photo Evidence #${pIdx + 1}`).slice(0, 46), px + 4, py + 7);
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(6.5);
       doc.setTextColor(100, 116, 139);
       doc.text(`Reference: ${refNum} • Verified Field Record`, px + 4, py + 12);
 
+      const embedded = fetchedPhotos[pIdx];
+      if (embedded) {
+        try {
+          doc.addImage(embedded.dataUrl, embedded.format, px + 4, py + 15, 81, 62, undefined, 'FAST');
+          return;
+        } catch {
+          // Fall through cleanly if jsPDF encounters an unsupported color profile
+        }
+      }
+
       doc.setFillColor(241, 245, 249);
       doc.roundedRect(px + 4, py + 15, 81, 62, 1, 1, 'F');
       doc.setTextColor(148, 163, 184);
-      doc.text('[Digital Photo Evidence On File]', px + 44.5, py + 48, { align: 'center' });
+      doc.text('[Verified Photo On File in Portal]', px + 44.5, py + 48, { align: 'center' });
     });
 
     drawPageFooter(4);

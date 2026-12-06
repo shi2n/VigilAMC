@@ -39,6 +39,61 @@ export interface PhotoUploadProgressEvent {
   error?: string;
 }
 
+function emitOutboxChanged(reason: 'enqueued' | 'updated' | 'synced' | 'failed' | 'deleted') {
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(new CustomEvent('vigil:outbox-changed', { detail: { reason, at: Date.now() } }));
+  } catch {}
+  if (reason === 'enqueued' || reason === 'failed') {
+    registerServiceWorkerBackgroundSync();
+  }
+}
+
+export function registerServiceWorkerBackgroundSync(): void {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  try {
+    navigator.serviceWorker.ready
+      .then((reg) => {
+        const syncManager = (reg as unknown as { sync?: { register: (tag: string) => Promise<void> } }).sync;
+        if (syncManager && typeof syncManager.register === 'function') {
+          return syncManager.register('vigil-outbox-sync');
+        }
+      })
+      .catch(() => {});
+  } catch {}
+}
+
+export async function getNextRetryDelayMs(): Promise<number | null> {
+  if (typeof window === 'undefined') return null;
+  try {
+    const [items, photos] = await Promise.all([getPendingOutboxItems(), getPendingQueuedPhotos()]);
+    const now = Date.now();
+    let earliest: number | null = null;
+
+    const consider = (entry: { status: string; attempts?: number; lastAttemptAt?: number; integrityError?: boolean }) => {
+      if (entry.integrityError) return;
+      if ((entry.attempts || 0) >= 15 && entry.status !== 'PENDING') return;
+      if (entry.status === 'PENDING') {
+        earliest = 0;
+        return;
+      }
+      if (entry.status === 'FAILED') {
+        const delay = getBackoffDelayMs(entry.attempts || 1);
+        const remaining = entry.lastAttemptAt ? Math.max(0, entry.lastAttemptAt + delay - now) : 0;
+        if (earliest === null || remaining < earliest) {
+          earliest = remaining;
+        }
+      }
+    };
+
+    for (const p of photos) consider(p);
+    for (const i of items) consider(i);
+    return earliest;
+  } catch {
+    return null;
+  }
+}
+
 function emitPhotoProgress(
   evt: PhotoUploadProgressEvent,
   callback?: (evt: PhotoUploadProgressEvent) => void
@@ -379,7 +434,10 @@ export async function enqueuePhotoUpload(item: QueuedPhotoItem): Promise<void> {
     const tx = db.transaction(PHOTO_QUEUE_STORE, 'readwrite');
     const store = tx.objectStore(PHOTO_QUEUE_STORE);
     store.put(recordToStore);
-    tx.oncomplete = () => resolve();
+    tx.oncomplete = () => {
+      emitOutboxChanged('enqueued');
+      resolve();
+    };
     tx.onerror = () => reject(tx.error || new Error('Failed to save photo to offline storage'));
     tx.onabort = () => reject(tx.error || new Error('Offline photo save transaction aborted'));
   });
@@ -459,7 +517,10 @@ export async function deleteQueuedPhoto(clientPhotoId: string): Promise<void> {
     const tx = db.transaction(PHOTO_QUEUE_STORE, 'readwrite');
     const store = tx.objectStore(PHOTO_QUEUE_STORE);
     store.delete(clientPhotoId);
-    tx.oncomplete = () => resolve();
+    tx.oncomplete = () => {
+      emitOutboxChanged('deleted');
+      resolve();
+    };
     tx.onerror = () => reject(tx.error);
   });
 }
@@ -534,7 +595,10 @@ export async function enqueueOutboxItem(item: OutboxItem): Promise<void> {
       ...item,
       schemaVersion: item.schemaVersion || 2,
     });
-    tx.oncomplete = () => resolve();
+    tx.oncomplete = () => {
+      emitOutboxChanged('enqueued');
+      resolve();
+    };
     tx.onerror = () => reject(tx.error);
   });
 }
@@ -576,7 +640,10 @@ export async function markOutboxItemSynced(clientSyncId: string): Promise<void> 
     const tx = db.transaction(OUTBOX_STORE, 'readwrite');
     const store = tx.objectStore(OUTBOX_STORE);
     store.delete(clientSyncId);
-    tx.oncomplete = () => resolve();
+    tx.oncomplete = () => {
+      emitOutboxChanged('synced');
+      resolve();
+    };
     tx.onerror = () => reject(tx.error);
   });
 }
@@ -603,7 +670,10 @@ export async function markOutboxItemFailed(
       }
     };
     getReq.onerror = () => reject(getReq.error);
-    tx.oncomplete = () => resolve();
+    tx.oncomplete = () => {
+      emitOutboxChanged('failed');
+      resolve();
+    };
     tx.onerror = () => reject(tx.error || new Error('Failed to update outbox item'));
     tx.onabort = () => reject(tx.error || new Error('Outbox failure update transaction aborted'));
   });
@@ -615,7 +685,10 @@ export async function discardOutboxItem(clientSyncId: string): Promise<void> {
     const tx = db.transaction(OUTBOX_STORE, 'readwrite');
     const store = tx.objectStore(OUTBOX_STORE);
     store.delete(clientSyncId);
-    tx.oncomplete = () => resolve();
+    tx.oncomplete = () => {
+      emitOutboxChanged('deleted');
+      resolve();
+    };
     tx.onerror = () => reject(tx.error);
   });
 }

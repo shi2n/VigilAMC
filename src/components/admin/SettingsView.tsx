@@ -273,7 +273,7 @@ export function SettingsView({
       const uploaded = await uploadCompressedPhoto(
         file,
         'branding',
-        { maxDimension: 600, quality: 0.85 }
+        { maxDimension: 1600, quality: 0.92 }
       );
       setCompanyForm((prev: any) => ({ ...prev, [targetField]: uploaded.url }));
       toast.success(

@@ -13,7 +13,7 @@ import {
   ExternalLink,
   Plus,
 } from 'lucide-react';
-import { compressImageToDataUrl } from '@/lib/compressImage';
+import { uploadCompressedPhoto } from '@/lib/compressImage';
 import type { AdminDictionary } from '@/lib/i18n/admin';
 import { dueState } from '@/lib/dates';
 
@@ -134,17 +134,16 @@ export function FloorPlansModal({
   const handleUploadPlanFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      showToast('Floor plan image must be ≤ 2MB (PNG or JPEG)');
+    if (file.size > 10 * 1024 * 1024) {
+      showToast('Floor plan image must be 10 MB or smaller (PNG, JPEG, or WebP)');
       return;
     }
 
     try {
       setUploading(true);
-      const dataUrl = await compressImageToDataUrl(file, {
-        maxDimension: 1600,
-        quality: 0.85,
-        mimeType: 'image/webp',
+      const uploaded = await uploadCompressedPhoto(file, 'equipment', {
+        maxDimension: 2048,
+        quality: 0.92,
       });
 
       const res = await fetch('/api/admin/floor-plans', {
@@ -154,7 +153,7 @@ export function FloorPlansModal({
           action: 'CREATE_PLAN',
           buildingId: building.id,
           floorLabel: floorLabel.trim() || 'Floor Plan',
-          imageUrl: dataUrl,
+          imageUrl: uploaded.url,
         }),
       });
       const json = await res.json().catch(() => ({}));
