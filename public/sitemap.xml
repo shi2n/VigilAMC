@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://vigilamc.com</loc>
     <lastmod>2026-11-26T00:00:00.000Z</lastmod>
@@ -34,7 +34,31 @@
     <loc>https://vigilamc.com/help</loc>
     <lastmod>2026-12-06T00:00:00.000Z</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
+    <priority>0.85</priority>
+    <image:image>
+      <image:loc>https://vigilamc.com/images/help/admin-profile-branding.png</image:loc>
+      <image:title>VigilAMC Agency Admin Profile and White-Label Report Branding Settings</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://vigilamc.com/images/help/admin-compliance-cycles.png</image:loc>
+      <image:title>VigilAMC Compliance Cycles, Service Categories, and SLA Auto-Scheduler Settings</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://vigilamc.com/images/help/admin-dispatch-automation.png</image:loc>
+      <image:title>VigilAMC Work Order Dispatch and Automation Rules</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://vigilamc.com/images/help/tech-profile.png</image:loc>
+      <image:title>VigilAMC Technician Profile, Staff ID, and Field Settings</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://vigilamc.com/images/help/tech-notifications.png</image:loc>
+      <image:title>VigilAMC Technician Push Alerts and Task Notifications Drawer</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://vigilamc.com/images/help/workflow-matching-lifecycle.png</image:loc>
+      <image:title>VigilAMC Work Order Status and Dispatch Matching Lifecycle</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://vigilamc.com/pricing</loc>

@@ -1,5 +1,7 @@
 User-agent: *
 Allow: /
+Allow: /help
+Allow: /images/help/
 Allow: /llms.txt
 Disallow: /login
 Disallow: /portal/login

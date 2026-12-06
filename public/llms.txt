@@ -21,10 +21,17 @@
 - [Book a Demo](https://vigilamc.com/demo): Schedule a live VigilAMC walkthrough with the team.
 
 ## Tools & Resources
+- [Help & Settings Guide](https://vigilamc.com/help): Self-serve documentation with real screen previews for Agency Admin settings, Technician field app preferences, dispatch workflows, and troubleshooting.
 - [Blog](https://blog.vigilamc.com): Practical technical guides on Indian fire safety standards (IS 2190, IS 15301, IS 3844, IS 15105, NBC 2016), Form B compliance, and AMC operations.
 - [Extinguisher Calculator](https://vigilamc.com/tools/extinguisher-calculator): Free interactive fire extinguisher requirement calculator for Indian buildings.
 - [Sample Report](https://vigilamc.com/sample-report): Example white-labeled Form B fire safety inspection and compliance PDF report.
 - [Verify Certificate](https://vigilamc.com/verify): Public verification page for VigilAMC inspection records and compliance reports.
+
+## Help & Settings Guide (Self-Serve Documentation)
+- [Agency Admin Settings Guide](https://vigilamc.com/help#agency-admin): Covers Agency Profile and White-Label Form-B Report Branding (logo, authorized signatory, support contact, operating hours/timezone), Team and Role Management (Agency Admin, Dispatcher/Manager, Technician permissions and reassigning open work orders), Service Categories, Pricing Rate Cards and Compliance Cycle SLAs, Dispatch Automation and Approval Workflows, and Subscription Billing plus Excel (.xlsx) accounting exports.
+- [Technician Settings Guide](https://vigilamc.com/help#technician): Covers Personal Profile and Skill Tags/Certifications for auto-dispatch matching, Availability and Shift Schedules (`Available`, `Busy / On-Job`, `Offline`), Notification Preferences (Push, SMS, Email, 30-minute SLA warnings, and message sound), and Security and Device Access (passwords, 6-digit PINs, 2FA, GPS/camera permissions, and shared-device logout).
+- [How Agency & Technician Settings Work Together](https://vigilamc.com/help#workflows): 3-step workflow connecting (1) Admin Setup of service categories, rate cards, and SLA rules, (2) Technician Setup of skill tags, shift hours, and alerts, and (3) System Matching that routes incoming jobs to an available certified technician with the agency rate card applied automatically.
+- [Self-Serve Troubleshooting & FAQs](https://vigilamc.com/help#troubleshooting): Direct resolutions for not receiving new job assignments (check `Available` status, working hours, skill tags, and push permissions), locked/greyed-out settings (RBAC restricted to Agency Admins), changes not saving (click the panel Save button and check notification permissions), and Pending Sync or GPS issues in basements (automatic offline outbox drain and Sync Diagnostics).
 
 ## Featured Fire Safety Compliance Guides (Blog)
 - [Fire Pump Room, Hydrant, and Sprinkler Maintenance Checklist for Indian Buildings (IS 15301, IS 3844, IS 15105)](https://blog.vigilamc.com/fire-pump-room-hydrant-sprinkler-maintenance-checklist-india): Complete weekly, monthly, quarterly, and annual schedule for jockey, main electric, and standby diesel fire pumps, wet risers, hose reels, and automatic sprinklers under NBC 2016 Part 4.

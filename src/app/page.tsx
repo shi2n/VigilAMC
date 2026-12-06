@@ -100,6 +100,11 @@ export default function HomePage() {
       description:
         'Fire safety Annual Maintenance Contract (AMC) software for Indian fire-safety service companies to track extinguishers, pumps and alarms, log GPS and photo proof, collect client signatures, and generate compliance reports.',
       url: SITE_CONFIG.SITE_URL,
+      softwareHelp: {
+        '@type': 'CreativeWork',
+        name: 'VigilAMC Help & Settings Guide',
+        url: `${SITE_CONFIG.SITE_URL}/help`,
+      },
       author: {
         '@type': 'Organization',
         name: 'VigilAMC Technologies',
