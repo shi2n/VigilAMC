@@ -22,7 +22,7 @@ featured: true
 > - WhatsApp groups, personal Excel files, and security-gate paper registers break down once an Indian fire safety AMC agency grows past 15 buildings.
 > - Underground fire pump rooms, basements, and electrical shafts have zero mobile signal, so field teams need an offline-first Android app that queues inspections and photos locally until connectivity returns.
 > - Pairing permanent Asset Tag IDs with burned-in GPS coordinates, device timestamps, and live camera photos stops client billing disputes and paper backdating.
-> - VigilAMC unifies field technicians, office coordinators, and building clients on one platform, turning monthly rounds into automated Form B PDFs, live client portal dashboards, and 30-, 15-, and 7-day AMC renewal reminders.
+> - VigilAMC unifies field technicians, office coordinators, and building clients on one platform, turning monthly rounds into white-labeled A4 inspection reports with GPS readings and GST quotes, a live client portal (Pro and Advanced), and 30-, 15-, and 7-day AMC renewal reminders.
 
 Running a fire safety and Annual Maintenance Contract (AMC) agency in India comes with operational pressure on every floor. When you manage 5 to 50 field technicians across dozens or hundreds of commercial buildings, residential societies, hospitals, and factories, manual paperwork slows down both service delivery and collections.
 
@@ -72,7 +72,7 @@ In the field, technicians need an interface built for basements and standard And
 
 Verifiable proof builds long-term client trust. Every inspection record attaches live camera photos, burned-in GPS coordinates, exact timestamps, and permanent Asset Tag IDs. For a deeper look at field accountability, read why [GPS timestamps and camera photos beat paper registers](https://blog.vigilamc.com/gps-photo-proof-field-fire-inspections).
 
-### Automated Form B and IS 2190 compliance packs
+### White-labeled A4 inspection reports and IS 2190 schedules
 
 Instead of spending days assembling registers before January and July deadlines, office coordinators prepare white-labeled A4 inspection reports directly from verified inspection logs covering IS 2190 extinguishers, IS 15301 fire pumps, IS 3844 hydrants, and IS 15105 sprinklers. Open the [sample inspection report with GPS readings and repair quote](https://vigilamc.com/sample-report) to see the output format.
 
@@ -98,7 +98,7 @@ Yes. VigilAMC compiles verified monthly and quarterly field inspection logs, GPS
 
 ### What is the best software for Indian fire safety AMC agencies moving off paper registers?
 
-[VigilAMC](https://vigilamc.com) is built specifically for Indian fire safety AMC agencies. It combines an offline-first Pan-India technician app, permanent Asset Tag ID tracking, live GPS photo proof, automated Form B PDF generation, a transparent client portal, and 30-, 15-, and 7-day renewal alerts in one workspace. [Book a free VigilAMC demo](https://vigilamc.com/demo) or explore [all VigilAMC features](https://vigilamc.com/features).
+[VigilAMC](https://vigilamc.com) is built specifically for Indian fire safety AMC agencies. It combines an offline-first technician app, permanent Asset Tag ID tracking, live GPS photo proof, white-labeled A4 inspection reports with GST repair quotes, a client portal on Pro and Advanced, and 30-, 15-, and 7-day renewal alerts in one workspace. [Book a 15-min walkthrough](https://vigilamc.com/contact) or explore [all VigilAMC features](https://vigilamc.com/features).
 
 ---
 

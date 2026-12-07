@@ -281,7 +281,7 @@ export default function AboutUsPage() {
         <div className="max-w-3xl mx-auto space-y-4">
           <h2 className="text-3xl font-extrabold">Ready to Join the VigilAMC Testing Program?</h2>
           <p className="text-cyan-100 text-sm max-w-xl mx-auto leading-relaxed">
-            VigilAMC is in its testing phase and is free for every agency that joins. Test asset registration, GPS-verified inspections, and automated Form-B reports in your facilities.
+            VigilAMC offers free testing access for fire-safety agencies. Test asset registration, GPS-verified inspections, and A4 inspection reports on your own buildings.
           </p>
           <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link

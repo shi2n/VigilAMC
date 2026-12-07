@@ -111,7 +111,7 @@ const FEATURE_CLUSTERS: FeatureCluster[] = [
     id: 'reports-compliance',
     badge: 'Cluster 03 · Audit & Client Proof',
     title: 'Reports & Compliance',
-    subtitle: 'Turn verified field work into Form B PDFs, proactive due-date digests, and trackable repair closures.',
+    subtitle: 'Turn verified field visits into white-label A4 inspection reports, GST repair quotes, and due-date digests.',
     surface: 'white',
     tiles: [
       {
@@ -122,7 +122,7 @@ const FEATURE_CLUSTERS: FeatureCluster[] = [
       {
         icon: MailCheck,
         label: 'Email reports & due alerts',
-        detail: 'Send Form B links and automated 30 / 15 / 7-day expiry reminders straight to clients.',
+        detail: 'Send inspection report links and automated 30 / 15 / 7-day expiry reminders straight to clients.',
       },
       {
         icon: History,
@@ -255,7 +255,7 @@ export default function FeaturesPage() {
               Ready to run every building without Excel chaos?
             </h2>
             <p className="text-[15px] sm:text-[16px] text-orange-50 leading-relaxed">
-              Bring one building register to a 15-minute live walkthrough to see offline inspections and Form B export on your own data.
+              Bring one building register to a 15-minute walkthrough. We import the sheet, show an offline basement check, and print a sample inspection report on your letterhead.
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-4 shrink-0">

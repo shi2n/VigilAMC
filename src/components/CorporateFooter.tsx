@@ -278,22 +278,43 @@ export function CorporateFooter() {
               <div className="space-y-2 text-sm">
                 <div>
                   <span className="block text-[11px] font-bold uppercase tracking-wider text-[#C2410C]">
-                    Email Support &amp; Sales
+                    Email Directory
                   </span>
                   <div className="flex flex-col items-start">
                     <a
-                      href={`mailto:${SITE_CONFIG.EMAILS.support}`}
-                      className="inline-flex items-center min-h-[36px] text-sm text-[#44403C] hover:text-[#EA580C] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C] rounded"
+                      href={`mailto:${SITE_CONFIG.EMAILS.sales}`}
+                      className="inline-flex items-center min-h-[32px] text-sm text-[#44403C] hover:text-[#EA580C] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C] rounded"
                     >
                       <Mail className="w-3.5 h-3.5 mr-1.5 text-[#C2410C] shrink-0" aria-hidden="true" />
-                      <span>{SITE_CONFIG.EMAILS.support}</span>
+                      <span>Sales: {SITE_CONFIG.EMAILS.sales}</span>
                     </a>
                     <a
-                      href={`mailto:${SITE_CONFIG.EMAILS.sales}`}
-                      className="inline-flex items-center min-h-[36px] text-sm text-[#44403C] hover:text-[#EA580C] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C] rounded"
+                      href={`mailto:${SITE_CONFIG.EMAILS.support}`}
+                      className="inline-flex items-center min-h-[32px] text-sm text-[#44403C] hover:text-[#EA580C] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C] rounded"
                     >
                       <Mail className="w-3.5 h-3.5 mr-1.5 text-[#C2410C] shrink-0" aria-hidden="true" />
-                      <span>Sales &amp; Demos: {SITE_CONFIG.EMAILS.sales}</span>
+                      <span>Support: {SITE_CONFIG.EMAILS.support}</span>
+                    </a>
+                    <a
+                      href={`mailto:${SITE_CONFIG.EMAILS.founder}`}
+                      className="inline-flex items-center min-h-[28px] text-xs text-[#57534E] hover:text-[#EA580C] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C] rounded"
+                    >
+                      <Mail className="w-3 h-3 mr-1.5 text-[#C2410C] shrink-0" aria-hidden="true" />
+                      <span>Founder: {SITE_CONFIG.EMAILS.founder}</span>
+                    </a>
+                    <a
+                      href={`mailto:${SITE_CONFIG.EMAILS.cofounder}`}
+                      className="inline-flex items-center min-h-[28px] text-xs text-[#57534E] hover:text-[#EA580C] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C] rounded"
+                    >
+                      <Mail className="w-3 h-3 mr-1.5 text-[#C2410C] shrink-0" aria-hidden="true" />
+                      <span>Co-Founder: {SITE_CONFIG.EMAILS.cofounder}</span>
+                    </a>
+                    <a
+                      href={`mailto:${SITE_CONFIG.EMAILS.general}`}
+                      className="inline-flex items-center min-h-[28px] text-xs text-[#57534E] hover:text-[#EA580C] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C] rounded"
+                    >
+                      <Mail className="w-3 h-3 mr-1.5 text-[#C2410C] shrink-0" aria-hidden="true" />
+                      <span>General: {SITE_CONFIG.EMAILS.general}</span>
                     </a>
                   </div>
                 </div>

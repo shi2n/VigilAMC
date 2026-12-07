@@ -5,8 +5,6 @@ import Link from 'next/link';
 import {
   Mail,
   Phone,
-  MapPin,
-  Clock,
   CheckCircle2,
   Building,
   User,
@@ -497,90 +495,51 @@ export default function ContactPage() {
           )}
         </div>
 
-        {/* Secondary Paths & Direct Contact Details BELOW the Form */}
-        <div className="mt-10 pt-8 border-t border-[#FED7AA]/70 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-[#FFF8F2] border border-[#FED7AA]">
-            <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-xl bg-white border border-[#FED7AA] flex items-center justify-center text-[#059669] shrink-0">
-                <MessageCircle className="w-4 h-4" aria-hidden="true" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-[#1C1917]">Prefer to message first?</h3>
-                <p className="text-xs text-[#44403C] mt-0.5">
-                  Send a quick WhatsApp message with your building count, or start free testing on your own.
-                </p>
-              </div>
+        {/* Single Secondary Message Row BELOW the Form (no 5-inbox grid) */}
+        <div
+          data-testid="contact-secondary-row"
+          className="mt-8 p-5 rounded-2xl bg-[#FFF8F2] border border-[#FED7AA] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-xl bg-white border border-[#FED7AA] flex items-center justify-center text-[#059669] shrink-0">
+              <MessageCircle className="w-4 h-4" aria-hidden="true" />
             </div>
-            <div className="flex flex-wrap items-center gap-4 shrink-0 pl-12 sm:pl-0">
-              <a
-                href={SITE_CONFIG.WHATSAPP_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs font-bold text-[#047857] hover:text-[#065F46] underline underline-offset-4"
-              >
-                WhatsApp ({SITE_CONFIG.PHONE_DISPLAY})
-              </a>
-              <Link
-                href="/login?mode=signup"
-                className="text-xs font-bold text-[#C2410C] hover:text-[#9A3412] underline underline-offset-4"
-              >
-                Start free testing
-              </Link>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-[#44403C]">
-            <div className="p-4 rounded-2xl bg-white border border-[#E7E5E4] space-y-1.5">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#C2410C]">
-                <Phone className="w-3.5 h-3.5" aria-hidden="true" />
-                Phones
-              </span>
-              <div>
-                <a href={SITE_CONFIG.PHONE_TEL} className="font-semibold text-[#1C1917] hover:text-[#C2410C] block">
-                  Helpline: {SITE_CONFIG.PHONE_DISPLAY}
-                </a>
-                <a href={SITE_CONFIG.SALES_PHONE_TEL} className="font-semibold text-[#1C1917] hover:text-[#C2410C] block mt-0.5">
-                  Sales: {SITE_CONFIG.SALES_PHONE_DISPLAY}
-                </a>
-              </div>
-              <p className="text-[11px] text-[#57534E] flex items-center gap-1 pt-1">
-                <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
-                Mon to Sat, 9:00 AM to 7:00 PM IST
+            <div>
+              <h3 className="text-sm font-bold text-[#1C1917]">Prefer to message first?</h3>
+              <p className="text-xs text-[#44403C] mt-0.5">
+                Reach sales on WhatsApp, phone, or email, or start free testing on your own.
               </p>
             </div>
-
-            <div className="p-4 rounded-2xl bg-white border border-[#E7E5E4] space-y-1.5">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#C2410C]">
-                <Mail className="w-3.5 h-3.5" aria-hidden="true" />
-                Email
-              </span>
-              <div className="space-y-0.5">
-                <a href={`mailto:${SITE_CONFIG.SALES_EMAIL}`} className="font-semibold text-[#1C1917] hover:text-[#C2410C] block break-all">
-                  Sales: {SITE_CONFIG.SALES_EMAIL}
-                </a>
-                <a href={`mailto:${SITE_CONFIG.SUPPORT_EMAIL}`} className="font-semibold text-[#1C1917] hover:text-[#C2410C] block break-all">
-                  Support: {SITE_CONFIG.SUPPORT_EMAIL}
-                </a>
-                <a href={`mailto:${SITE_CONFIG.FOUNDER_EMAIL}`} className="text-[#57534E] hover:text-[#C2410C] block break-all">
-                  Founder: {SITE_CONFIG.FOUNDER_EMAIL}
-                </a>
-                <a href={`mailto:${SITE_CONFIG.COFOUNDER_EMAIL}`} className="text-[#57534E] hover:text-[#C2410C] block break-all">
-                  Co-Founder: {SITE_CONFIG.COFOUNDER_EMAIL}
-                </a>
-                <a href={`mailto:${SITE_CONFIG.PRIMARY_GMAIL}`} className="text-[#57534E] hover:text-[#C2410C] block break-all">
-                  General: {SITE_CONFIG.PRIMARY_GMAIL}
-                </a>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-white border border-[#E7E5E4] space-y-1.5">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#C2410C]">
-                <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
-                Office
-              </span>
-              <p className="font-semibold text-[#1C1917]">{SITE_CONFIG.LEGAL_NAME}</p>
-              <p className="text-[#57534E]">{SITE_CONFIG.ADDRESS_DISPLAY}</p>
-            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 shrink-0 pl-12 sm:pl-0 text-xs">
+            <a
+              href={SITE_CONFIG.WHATSAPP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold text-[#047857] hover:text-[#065F46] underline underline-offset-4 whitespace-nowrap"
+            >
+              WhatsApp ({SITE_CONFIG.PHONE_DISPLAY})
+            </a>
+            <a
+              href={SITE_CONFIG.SALES_PHONE_TEL}
+              className="inline-flex items-center gap-1 font-semibold text-[#1C1917] hover:text-[#C2410C] whitespace-nowrap"
+            >
+              <Phone className="w-3.5 h-3.5 text-[#C2410C]" aria-hidden="true" />
+              <span>{SITE_CONFIG.SALES_PHONE_DISPLAY}</span>
+            </a>
+            <a
+              href={`mailto:${SITE_CONFIG.SALES_EMAIL}`}
+              className="inline-flex items-center gap-1 font-semibold text-[#1C1917] hover:text-[#C2410C] whitespace-nowrap"
+            >
+              <Mail className="w-3.5 h-3.5 text-[#C2410C]" aria-hidden="true" />
+              <span>{SITE_CONFIG.SALES_EMAIL}</span>
+            </a>
+            <Link
+              href="/login?mode=signup"
+              className="font-bold text-[#C2410C] hover:text-[#9A3412] underline underline-offset-4 whitespace-nowrap"
+            >
+              Start free testing
+            </Link>
           </div>
         </div>
       </section>

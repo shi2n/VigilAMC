@@ -64,7 +64,7 @@ export function HowItWorksContent({ embedded = false }: { embedded?: boolean }) 
               Get your agency live <span className="text-[#C2410C]">in one day.</span>
             </h2>
             <p className="mt-3.5 text-[16px] sm:text-[18px] leading-relaxed text-[#44403C] max-w-[640px] mx-auto">
-              Three clear steps take your agency from scattered spreadsheets and WhatsApp updates to GPS-stamped proof and automated Form B compliance.
+              Three steps from Excel and WhatsApp to GPS-stamped visits and an A4 inspection report the facility head can sign.
             </p>
           </div>
         </section>
@@ -245,7 +245,7 @@ export function HowItWorksContent({ embedded = false }: { embedded?: boolean }) 
               <span>STEP 03 · REPORT &amp; RELAX</span>
             </div>
             <h2 className="font-sans font-bold text-[30px] sm:text-[40px] leading-[1.1] tracking-[-0.03em] text-[#1C1917]">
-              Form B reports, client alerts &amp; renewals go out automatically.
+              Inspection reports, GST quotes &amp; due-date alerts on schedule.
             </h2>
             <p className="text-[17px] text-[#44403C] leading-relaxed">
               No Sunday nights stitching photos into Word documents. Prepare your white-label A4 inspection report with GPS readings and a GST repair quote in minutes, email due-date alerts, and let clients check their Portal on Pro and Advanced.
@@ -262,7 +262,7 @@ export function HowItWorksContent({ embedded = false }: { embedded?: boolean }) 
           </AppleReveal>
 
           <AppleReveal delayMs={70} className="lg:col-span-7">
-            <LightBrowserFrame url="vigilamc.com/reports · Automated Form B & Digests">
+            <LightBrowserFrame url="vigilamc.com/sample-report · Inspection Report & Due Digests">
               <div className="p-5 sm:p-6 bg-[#FFFDFB] grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
                 <div className="sm:col-span-7 space-y-3">
                   <div className="rounded-xl bg-[#FFF8F2] border border-[#FED7AA] p-4 space-y-2">

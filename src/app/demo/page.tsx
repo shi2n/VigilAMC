@@ -1038,7 +1038,7 @@ export default function DemoPage() {
               <div>
                 <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#EA580C] uppercase tracking-wider mb-1">
                   <FileText className="w-3.5 h-3.5" />
-                  Step 4 · Statutory Form-B Audit
+                  Step 4 · A4 Inspection Report &amp; Quote
                 </div>
                 <h1 className="text-xl sm:text-2xl font-extrabold text-[#1C1917] tracking-tight">
                   Instant Statutory Audit Generation
@@ -1590,7 +1590,7 @@ export default function DemoPage() {
                 Ready to automate your agency&rsquo;s AMC operations?
               </h2>
               <p className="text-xs sm:text-sm text-stone-300 max-w-2xl leading-relaxed">
-                VigilAMC replaces lost clipboards and disputed bills with GPS-verified proof, Form-B statutory reports, and automated client receipts.
+                VigilAMC replaces lost clipboards and disputed bills with GPS-verified proof, A4 inspection reports on your letterhead, and timestamped client receipts.
               </p>
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 <Link

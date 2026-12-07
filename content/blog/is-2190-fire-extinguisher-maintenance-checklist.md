@@ -22,7 +22,7 @@ featured: true
 > - IS 2190 (Selection, Installation, and Maintenance of First-Aid Fire Extinguishers) defines monthly visual checks, 6-month CO2 weight checks, 3- to 5-year refilling and hydrostatic pressure testing (HPT) cycles, and 10- to 15-year cylinder service limits in India.
 > - Every monthly inspection checks six items per Asset Tag ID without discharging the unit: unobstructed bracket access, green-band gauge pressure, intact safety pin and tamper seal, nozzle and hose integrity, corrosion-free body and label, and readable service dates.
 > - CO2 extinguishers lack pressure gauges and must be weighed on a calibrated scale every 6 months; any gas loss exceeding 10 percent requires immediate refilling and valve testing.
-> - Indian fire safety AMC agencies run IS 2190 floor checklists on VigilAMC with offline basement support, GPS-stamped camera photos, and automated Form B compliance reports.
+> - Indian fire safety AMC agencies run IS 2190 floor checklists on VigilAMC with offline basement support, GPS-stamped camera photos, and white-labeled A4 inspection reports with GST repair quotes.
 
 Most fire extinguisher failures discovered during an audit start months earlier as small skips: a pressure needle sitting just below the green zone, a cracked discharge hose in a basement stairwell, or a cylinder whose hydro-test window passed unnoticed. IS 2190 lays out clear maintenance and testing cycles for portable fire extinguishers in India, and breaking those rules into a repeatable floor-by-floor checklist keeps AMC teams ahead of renewal dates.
 
