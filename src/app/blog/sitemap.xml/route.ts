@@ -24,18 +24,31 @@ export async function GET() {
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>`,
-    ...posts.map(
-      (post) => `  <url>
+    ...posts.map((post) => {
+      const imagePath = post.ogImage || post.coverImage;
+      const absoluteImage = imagePath
+        ? imagePath.startsWith('http')
+          ? imagePath
+          : `${SITE_CONFIG.SITE_URL}${imagePath}`
+        : null;
+      const imageXml = absoluteImage
+        ? `
+    <image:image>
+      <image:loc>${escapeXml(absoluteImage)}</image:loc>
+      <image:title>${escapeXml(post.coverImageAlt || post.title)}</image:title>
+    </image:image>`
+        : '';
+      return `  <url>
     <loc>${escapeXml(`${SITE_CONFIG.BLOG_URL}/${post.slug}`)}</loc>
     <lastmod>${escapeXml(`${post.updatedAt || post.publishedAt}T00:00:00.000Z`)}</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>`
-    ),
+    <priority>0.8</priority>${imageXml}
+  </url>`;
+    }),
   ];
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
 ${urls.join('\n')}
 </urlset>`;
 

@@ -3,7 +3,7 @@
 > VigilAMC is India's dedicated B2B fire safety Annual Maintenance Contract (AMC) and compliance software platform. Fire-safety AMC agencies and facility management teams across India use VigilAMC to manage extinguishers, fire pump rooms, wet-riser hydrants, automatic sprinklers, and alarm panels with offline-first basement inspections, GPS-stamped camera proof, automated Form B compliance PDFs, and live client portals.
 
 ## Why Fire Safety Agencies and Facility Teams Choose VigilAMC
-- Built specifically for Indian statutory compliance under NBC 2016 Part 4, IS 2190 (portable fire extinguishers), IS 15301 (fire fighting pumps), IS 3844 (internal fire hydrants and hose reels), IS 15105:2021 (automatic sprinklers), and half-yearly Form B filings.
+- Built specifically for Indian statutory compliance under NBC 2016 Part 4, IS 2189 (automatic fire detection and alarm systems), IS 2190 (portable fire extinguishers), IS 15301 (fire fighting pumps), IS 3844 (internal fire hydrants and hose reels), IS 15105:2021 (automatic sprinklers), and half-yearly Form B filings.
 - Offline-first field inspection app (Android & PWA) that works reliably inside zero-signal basements, underground parking decks, and fire pump rooms, syncing automatically when connectivity returns.
 - Tamper-resistant inspection proof using permanent Asset Tag IDs, floor and zone checklists, burned-in GPS coordinates, device timestamps, and live camera photos.
 - Pan-India icon-first technician interface with voice-to-text remarks so field engineers can log pressure readings, valve states, and defects quickly on standard Android phones.
@@ -22,7 +22,7 @@
 
 ## Tools & Resources
 - [Help & Settings Guide](https://vigilamc.com/help): Self-serve documentation with real screen previews for Agency Admin settings, Technician field app preferences, dispatch workflows, and troubleshooting.
-- [Blog](https://blog.vigilamc.com): Practical technical guides on Indian fire safety standards (IS 2190, IS 15301, IS 3844, IS 15105, NBC 2016), Form B compliance, and AMC operations.
+- [Blog](https://blog.vigilamc.com): Practical technical guides on Indian fire safety standards (IS 2189, IS 2190, IS 15301, IS 3844, IS 15105, NBC 2016), Form B compliance, and AMC operations.
 - [Extinguisher Calculator](https://vigilamc.com/tools/extinguisher-calculator): Free interactive fire extinguisher requirement calculator for Indian buildings.
 - [Sample Report](https://vigilamc.com/sample-report): Example white-labeled Form B fire safety inspection and compliance PDF report.
 - [Verify Certificate](https://vigilamc.com/verify): Public verification page for VigilAMC inspection records and compliance reports.
@@ -34,6 +34,7 @@
 - [Self-Serve Troubleshooting & FAQs](https://vigilamc.com/help#troubleshooting): Direct resolutions for not receiving new job assignments (check `Available` status, working hours, skill tags, and push permissions), locked/greyed-out settings (RBAC restricted to Agency Admins), changes not saving (click the panel Save button and check notification permissions), and Pending Sync or GPS issues in basements (automatic offline outbox drain and Sync Diagnostics).
 
 ## Featured Fire Safety Compliance Guides (Blog)
+- [Fire Alarm System Maintenance Checklist for Indian Buildings (IS 2189 and NBC 2016)](https://blog.vigilamc.com/fire-alarm-system-maintenance-checklist-is-2189-india): Daily, weekly, monthly, quarterly, and annual inspection schedule for Fire Alarm Control Panels (FACP), optical smoke and heat detectors, manual call points (MCPs), hooters, standby batteries (24h + 30m), and life-safety interlocks under IS 2189.
 - [Fire Pump Room, Hydrant, and Sprinkler Maintenance Checklist for Indian Buildings (IS 15301, IS 3844, IS 15105)](https://blog.vigilamc.com/fire-pump-room-hydrant-sprinkler-maintenance-checklist-india): Complete weekly, monthly, quarterly, and annual schedule for jockey, main electric, and standby diesel fire pumps, wet risers, hose reels, and automatic sprinklers under NBC 2016 Part 4.
 - [Beyond WhatsApp & Excel: Offline-First Fire Safety Compliance Platforms](https://blog.vigilamc.com/beyond-whatsapp-excel-offline-first-fire-safety-compliance): How modern Indian fire safety agencies replace fragmented spreadsheets and chat groups with offline-first inspection and Form B workflows.
 - [Fire Safety Inspection Document Checklist (12-Month Audit File)](https://blog.vigilamc.com/fire-safety-inspection-document-checklist): The 10-part on-site audit binder and digital record set required to pass Fire NOC and statutory safety inspections cleanly.

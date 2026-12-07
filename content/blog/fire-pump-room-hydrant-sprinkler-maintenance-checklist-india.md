@@ -41,7 +41,7 @@ Active water-based fire protection in India connects three Bureau of Indian Stan
 | IS 15105:2021 | Design, installation, and maintenance of fixed automatic sprinkler systems | Daily 5-minute pump runs, weekly installation valve gauge logs, quarterly alarm gong tests, bi-annual strainer and discharge checks, unobstructed sprinkler heads | Permanent sprinkler logbook, defect closure notes, and qualified AMC visit records |
 | NBC 2016 Part 4 | National Building Code Fire and Life Safety framework | Mandatory fire water storage, auto-start and manual-stop logic for main and diesel pumps, continuous AMC records for Fire NOC renewal | Rolling 12-month maintenance file and bi-annual Form B certificates where state law applies |
 
-Portable fire extinguishers follow a separate standard. If your team also services floor cylinders, pair this guide with our [IS 2190 fire extinguisher inspection checklist](https://blog.vigilamc.com/is-2190-fire-extinguisher-maintenance-checklist) and our [10-document fire safety inspection audit file](https://blog.vigilamc.com/fire-safety-inspection-document-checklist).
+Portable fire extinguishers and automatic fire alarms follow separate Indian Standards. If your team services the full building scope, pair this guide with our [IS 2189 fire alarm system maintenance checklist](https://blog.vigilamc.com/fire-alarm-system-maintenance-checklist-is-2189-india), our [IS 2190 fire extinguisher inspection checklist](https://blog.vigilamc.com/is-2190-fire-extinguisher-maintenance-checklist), and our [10-document fire safety inspection audit file](https://blog.vigilamc.com/fire-safety-inspection-document-checklist).
 
 ## Fire pump room maintenance checklist (IS 15301 and NBC 2016)
 
