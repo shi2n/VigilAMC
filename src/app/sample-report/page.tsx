@@ -443,7 +443,7 @@ export default function SampleReportPage() {
                 <span className="font-bold text-red-700">VIGIL-CO-0102</span>
                 <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-800 font-bold">DEFECT</span>
               </div>
-              <div className="h-24 rounded-lg bg-[#FFF8F2] text-[#1C1917] flex flex-col items-center justify-center p-2 text-center border border-[#FED7AA] relative">
+              <div className="min-h-[96px] rounded-lg bg-[#FFF8F2] text-[#1C1917] flex flex-col items-center justify-center p-2.5 text-center border border-[#FED7AA]">
                 <Gauge className="w-5 h-5 text-[#DC2626] mb-1" />
                 <span className="text-[9px] font-mono font-bold text-[#9A3412]">
                   DIGITAL SCALE CHECK
@@ -454,9 +454,9 @@ export default function SampleReportPage() {
                 <span className="text-[9px] text-[#44403C]">
                   Tare 10.20kg · Net 3.80kg (-15.5%)
                 </span>
-                <div className="absolute bottom-1 right-2 text-[8px] font-mono text-[#57534E]">
-                  15/01/26 10:28 AM
-                </div>
+                <span className="text-[8px] font-mono text-[#57534E] mt-1">
+                  15/01/26 · 10:28 AM
+                </span>
               </div>
               <div className="text-[10px] text-slate-700 space-y-0.5">
                 <p>
@@ -477,7 +477,7 @@ export default function SampleReportPage() {
                 <span className="font-bold text-red-700">VIGIL-HY-0103</span>
                 <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-800 font-bold">DEFECT</span>
               </div>
-              <div className="h-24 rounded-lg bg-[#FFF8F2] text-[#1C1917] flex flex-col items-center justify-center p-2 text-center border border-[#FED7AA] relative">
+              <div className="min-h-[96px] rounded-lg bg-[#FFF8F2] text-[#1C1917] flex flex-col items-center justify-center p-2.5 text-center border border-[#FED7AA]">
                 <AlertTriangle className="w-5 h-5 text-[#D97706] mb-1" />
                 <span className="text-[9px] font-mono font-bold text-[#9A3412]">
                   HYDRANT LEAKAGE CHECK
@@ -488,9 +488,9 @@ export default function SampleReportPage() {
                 <span className="text-[9px] text-[#44403C]">
                   Flange Washer Seepage Detected
                 </span>
-                <div className="absolute bottom-1 right-2 text-[8px] font-mono text-[#57534E]">
-                  15/01/26 10:45 AM
-                </div>
+                <span className="text-[8px] font-mono text-[#57534E] mt-1">
+                  15/01/26 · 10:45 AM
+                </span>
               </div>
               <div className="text-[10px] text-slate-700 space-y-0.5">
                 <p>
@@ -513,7 +513,7 @@ export default function SampleReportPage() {
                   PASS
                 </span>
               </div>
-              <div className="h-24 rounded-lg bg-[#ECFDF5] text-[#1C1917] flex flex-col items-center justify-center p-2 text-center border border-emerald-200 relative">
+              <div className="min-h-[96px] rounded-lg bg-[#ECFDF5] text-[#1C1917] flex flex-col items-center justify-center p-2.5 text-center border border-emerald-200">
                 <Gauge className="w-5 h-5 text-[#059669] mb-1" />
                 <span className="text-[9px] font-mono font-bold text-[#065F46]">
                   MAIN PUMP AUTO-START
@@ -524,9 +524,9 @@ export default function SampleReportPage() {
                 <span className="text-[9px] text-[#44403C]">
                   Cut-In 5.5 Bar / Cut-Out 7.0 Bar
                 </span>
-                <div className="absolute bottom-1 right-2 text-[8px] font-mono text-[#57534E]">
-                  15/01/26 12:10 PM
-                </div>
+                <span className="text-[8px] font-mono text-[#57534E] mt-1">
+                  15/01/26 · 12:10 PM
+                </span>
               </div>
               <div className="text-[10px] text-slate-700 space-y-0.5">
                 <p>
@@ -575,7 +575,7 @@ export default function SampleReportPage() {
                   <td className="py-2 px-3 font-semibold text-slate-800 border-r border-slate-200">
                     4.5kg CO2 Gas Refill (IS 2878) + Safety Pin &amp; Tamper Seal
                   </td>
-                  <td className="py-2 px-2.5 font-mono text-center border-r border-slate-200">
+                  <td className="py-2 px-2.5 font-mono text-center border-r border-slate-200 whitespace-nowrap">
                     VIGIL-CO-0102
                   </td>
                   <td className="py-2 px-2.5 text-center border-r border-slate-200 font-mono">1</td>
@@ -590,7 +590,7 @@ export default function SampleReportPage() {
                   <td className="py-2 px-3 font-semibold text-slate-800 border-r border-slate-200">
                     63mm Gunmetal Landing Valve Rubber Flange Washer &amp; Gland Repacking
                   </td>
-                  <td className="py-2 px-2.5 font-mono text-center border-r border-slate-200">
+                  <td className="py-2 px-2.5 font-mono text-center border-r border-slate-200 whitespace-nowrap">
                     VIGIL-HY-0103
                   </td>
                   <td className="py-2 px-2.5 text-center border-r border-slate-200 font-mono">1</td>
@@ -605,7 +605,7 @@ export default function SampleReportPage() {
                   <td className="py-2 px-3 font-semibold text-slate-800 border-r border-slate-200">
                     4kg Clean Agent FE-36 Annual Refilling &amp; Leak Test
                   </td>
-                  <td className="py-2 px-2.5 font-mono text-center border-r border-slate-200">
+                  <td className="py-2 px-2.5 font-mono text-center border-r border-slate-200 whitespace-nowrap">
                     VIGIL-CA-0107
                   </td>
                   <td className="py-2 px-2.5 text-center border-r border-slate-200 font-mono">1</td>
