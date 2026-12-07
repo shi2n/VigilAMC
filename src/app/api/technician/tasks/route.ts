@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getAuthenticatedActor } from '@/lib/techSession';
-import { calendarDayDiff, dueChip } from '@/lib/dates';
+import { calendarDayDiff, dueChip, todayCalendarDateString } from '@/lib/dates';
+import { logEquipmentHistory } from '@/lib/equipmentHistory';
 import { validateTaskCompletionAction } from '@/lib/i18n/taskAction';
 import { logAuditActivity } from '@/lib/auth';
 import {
@@ -392,6 +393,24 @@ export async function PATCH(request: Request) {
     const [updated] = await signWorkOrderRecords([updatedRaw], organizationId);
 
     if (status === 'COMPLETED') {
+      if (!isPatchAdmin && updated.equipmentId) {
+        await logEquipmentHistory({
+          equipmentId: updated.equipmentId,
+          actorName: auth.profile?.fullName || auth.user.email || 'Field Technician',
+          actorRole: 'TECHNICIAN',
+          action: 'SERVICE_UPDATE',
+          changes: [
+            { field: 'Visit Task', old: 'ASSIGNED', new: updated.title || 'Field Service' },
+            { field: 'Service Date', old: 'Visit', new: todayCalendarDateString() },
+            ...(updated.actionTaken
+              ? [{ field: 'Action Taken', old: 'Checked', new: String(updated.actionTaken).replace(/_/g, ' ') }]
+              : []),
+            ...(updated.notes && String(updated.notes).trim()
+              ? [{ field: 'Technician Notes', old: 'Visit', new: String(updated.notes).trim().slice(0, 140) }]
+              : []),
+          ],
+        }).catch(() => null);
+      }
       await logAuditActivity({
         organizationId,
         userId: auth.user.id,

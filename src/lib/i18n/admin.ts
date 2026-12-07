@@ -346,8 +346,8 @@ const DICTIONARY_EN: AdminDictionary = {
   actionExport: 'Export Excel',
   actionImport: 'Import Excel',
   tabHistory: 'History',
-  historyTitle: 'Audit & Service History',
-  historyEmpty: 'History starts from the first change after this update.',
+  historyTitle: 'Technician Visit History',
+  historyEmpty: 'History records entries when a technician completes a site visit or inspection for this asset.',
 
   guideTitle: 'Platform guide',
   guideSubtitle: 'Setup instructions for managing fire AMC compliance',
@@ -565,8 +565,8 @@ const DICTIONARY_HI: Partial<AdminDictionary> = {
   actionExport: 'एक्सेल निर्यात',
   actionImport: 'एक्सेल आयात',
   tabHistory: 'इतिहास',
-  historyTitle: 'ऑडिट और सेवा इतिहास',
-  historyEmpty: 'इस अपडेट के बाद पहले बदलाव से इतिहास शुरू होता है।',
+  historyTitle: 'तकनीशियन विज़िट इतिहास',
+  historyEmpty: 'जब तकनीशियन इस उपकरण का निरीक्षण या सर्विस विज़िट पूरा करता है, तब इतिहास यहाँ दर्ज होता है।',
 
   guideTitle: 'VigilAMC प्लेटफ़ॉर्म मार्गदर्शिका',
   guideSubtitle: 'अग्नि सुरक्षा एएमसी का सुचारू प्रबंधन करने के लिए हर अनुभाग की जानकारी',

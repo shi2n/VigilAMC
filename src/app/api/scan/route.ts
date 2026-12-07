@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
 import { sanitizeAgencyCredentials } from '@/lib/compliance-engine';
-import { addCalendarMonths, todayCalendarDateString, toDbDate } from '@/lib/dates';
+import { addCalendarMonths, fromDbDate, todayCalendarDateString, toDbDate } from '@/lib/dates';
+import { logEquipmentHistory } from '@/lib/equipmentHistory';
 
 export const dynamic = 'force-dynamic';
 
@@ -162,6 +163,23 @@ export async function POST(request: Request) {
         notes: remarks || '',
       },
     });
+
+    if (auth.profile?.role === 'TECHNICIAN') {
+      await logEquipmentHistory({
+        equipmentId: equipment.id,
+        actorName: auth.profile?.fullName || technicianName || 'Field Service Technician',
+        actorRole: 'TECHNICIAN',
+        action: 'SERVICE_UPDATE',
+        changes: [
+          { field: 'Live Status', old: equipment.status, new: safeStatus },
+          { field: 'Service Date', old: equipment.lastServiceDate ? fromDbDate(equipment.lastServiceDate) : 'None', new: todayStr },
+          { field: 'Next Service Due', old: equipment.nextDueDate ? fromDbDate(equipment.nextDueDate) : 'None', new: nextDueStr },
+          ...(remarks && String(remarks).trim()
+            ? [{ field: 'Technician Notes', old: 'Visit', new: String(remarks).trim().slice(0, 140) }]
+            : []),
+        ],
+      }).catch(() => null);
+    }
 
     return NextResponse.json({ success: true, equipment: updatedEquipment, log });
   } catch (error: any) {

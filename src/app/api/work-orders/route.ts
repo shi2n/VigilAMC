@@ -460,6 +460,25 @@ export async function PATCH(request: Request) {
         .catch(() => null);
     }
 
+    if (status === 'COMPLETED' && !isAdminActor && existing.equipmentId) {
+      await logEquipmentHistory({
+        equipmentId: existing.equipmentId,
+        actorName: (auth as any).fullName || (auth as any).name || (auth as any).profile?.fullName || 'Field Technician',
+        actorRole: 'TECHNICIAN',
+        action: 'SERVICE_UPDATE',
+        changes: [
+          { field: 'Visit Task', old: existing.status, new: existing.title || 'Field Service' },
+          { field: 'Service Date', old: 'Visit', new: toDateInputString(new Date()) },
+          ...(updateData.actionTaken
+            ? [{ field: 'Action Taken', old: 'Checked', new: String(updateData.actionTaken).replace(/_/g, ' ') }]
+            : []),
+          ...(updateData.notes && String(updateData.notes).trim()
+            ? [{ field: 'Technician Notes', old: 'Visit', new: String(updateData.notes).trim().slice(0, 140) }]
+            : []),
+        ],
+      }).catch(() => null);
+    }
+
     if (isReschedulingAction) {
       if (existing.equipmentId) {
         await logEquipmentHistory({

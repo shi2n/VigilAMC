@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { requireAdmin, logAuditActivity } from '@/lib/auth';
 import { notifyOnAssignment } from '@/lib/notify';
 import { addCalendarMonths, toDateInputString, toDbDate } from '@/lib/dates';
+import { logEquipmentHistory } from '@/lib/equipmentHistory';
 import {
   EVIDENCE_NO_STORE_HEADERS,
   parsePhotosField,
@@ -162,7 +163,10 @@ export async function POST(request: Request) {
         include: {
           building: { select: { id: true, name: true } },
           equipment: {
-            select: { id: true, qrCode: true, serviceIntervalMonths: true },
+            select: { id: true, qrCode: true, serviceIntervalMonths: true, lastServiceDate: true, nextDueDate: true, status: true },
+          },
+          technician: {
+            select: { fullName: true, role: true },
           },
           inspectionPhotos: {
             orderBy: { createdAt: 'desc' },
@@ -239,6 +243,33 @@ export async function POST(request: Request) {
               },
             })
             .catch((err: any) => console.warn('ServiceLog approval create warning:', err));
+
+          if (!row.technician || row.technician.role === 'TECHNICIAN') {
+            const techName = row.technician?.fullName || row.technicianName || 'Field Technician';
+            const serviceDateStr = toDateInputString(authoritativeDate);
+            await logEquipmentHistory({
+              equipmentId: row.equipmentId,
+              actorName: techName,
+              actorRole: 'TECHNICIAN',
+              action: 'SERVICE_UPDATE',
+              changes: [
+                { field: 'Visit Status', old: row.equipment.status || 'Previous', new: isDefect ? 'DEFECTIVE' : 'COMPLIANT' },
+                {
+                  field: 'Service Date',
+                  old: row.equipment.lastServiceDate ? toDateInputString(row.equipment.lastServiceDate) : 'None',
+                  new: serviceDateStr,
+                },
+                {
+                  field: 'Next Service Due',
+                  old: row.equipment.nextDueDate ? toDateInputString(row.equipment.nextDueDate) : 'None',
+                  new: isDefect ? serviceDateStr : nextDueStr,
+                },
+                ...(row.remarks && String(row.remarks).trim()
+                  ? [{ field: 'Technician Notes', old: 'Visit', new: String(row.remarks).trim().slice(0, 140) }]
+                  : []),
+              ],
+            }).catch((err: any) => console.warn('EquipmentHistory approval log warning:', err));
+          }
         }
 
         await logAuditActivity({

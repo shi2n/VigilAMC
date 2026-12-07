@@ -4,8 +4,6 @@ import { getCurrentUser } from '@/lib/auth';
 import { ensureR2PhotoUrl, deleteFromR2 } from '@/lib/r2';
 import { EVIDENCE_NO_STORE_HEADERS, signEquipmentRecords } from '@/lib/evidencePhotos';
 import { getCalendarDayDiff, parseCalendarDateToUtc } from '@/lib/dateUtils';
-import { toDateInputString } from '@/lib/dates';
-import { logEquipmentHistory, FieldChange } from '@/lib/equipmentHistory';
 
 export const dynamic = 'force-dynamic';
 
@@ -149,55 +147,9 @@ export async function PUT(
       },
     });
 
-    // Record field-level diff in EquipmentHistory
-    try {
-      const changes: FieldChange[] = [];
-      if (qrCode && qrCode.trim().toUpperCase() !== existing.qrCode) {
-        changes.push({ field: 'Asset ID', old: existing.qrCode, new: qrCode.trim().toUpperCase() });
-      }
-      if (capacity !== undefined && String(capacity).trim() !== String(existing.capacity).trim()) {
-        changes.push({ field: 'Capacity', old: existing.capacity, new: capacity });
-      }
-      if (location !== undefined && String(location).trim() !== String(existing.location).trim()) {
-        changes.push({ field: 'Location', old: existing.location, new: location });
-      }
-      if (type !== undefined && String(type).trim() !== String(existing.type).trim()) {
-        changes.push({ field: 'Type', old: existing.type, new: type });
-      }
-      if (finalLastServiceDate && existing.lastServiceDate) {
-        const oldStr = toDateInputString(existing.lastServiceDate);
-        const newStr = toDateInputString(finalLastServiceDate);
-        if (oldStr !== newStr) {
-          changes.push({ field: 'Last Service Date', old: oldStr, new: newStr });
-        }
-      }
-      if (finalNextDueDate && existing.nextDueDate) {
-        const oldStr = toDateInputString(existing.nextDueDate);
-        const newStr = toDateInputString(finalNextDueDate);
-        if (oldStr !== newStr) {
-          changes.push({ field: 'Next Service Due Date', old: oldStr, new: newStr });
-        }
-      }
-      if (serviceIntervalMonths !== undefined && Number(serviceIntervalMonths) !== existing.serviceIntervalMonths) {
-        changes.push({ field: 'Service Interval', old: `${existing.serviceIntervalMonths} mos`, new: `${serviceIntervalMonths} mos` });
-      }
-      if (photoUrl !== undefined && photoUrl !== existing.photoUrl) {
-        changes.push({ field: 'Photo', old: 'Previous Photo', new: 'Updated Photo' });
-      }
-
-      if (changes.length > 0) {
-        const isOnlyPhoto = changes.length === 1 && changes[0].field === 'Photo';
-        await logEquipmentHistory({
-          equipmentId: existing.id,
-          actorName: auth.profile?.fullName || auth.user?.email || 'Admin',
-          actorRole: (auth.profile?.role === 'TECHNICIAN' ? 'TECHNICIAN' : 'ADMIN'),
-          action: isOnlyPhoto ? 'PHOTO_UPDATE' : 'EDIT',
-          changes,
-        });
-      }
-    } catch (histErr) {
-      console.warn('Failed to record equipment history:', histErr);
-    }
+    // Note: Admin edits (including manual refill/service date adjustments in Inspect / Edit)
+    // intentionally do NOT write to EquipmentHistory or ServiceLog. Service history is
+    // recorded only when a technician completes an actual site visit or inspection.
 
     const [signedUpdated] = await signEquipmentRecords([updated], auth.organization.id);
     return NextResponse.json(

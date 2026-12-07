@@ -3801,8 +3801,8 @@ export default function AdminDashboardPage() {
                   <div className="flex-1 overflow-y-auto pt-3.5 pr-1 space-y-3">
                     <div className="flex items-center justify-between pb-2 border-b border-[#FED7AA]">
                       <div>
-                        <h4 className="text-sm font-bold text-[#1C1917]">{t.historyTitle || 'Audit & Service History'}</h4>
-                        <p className="text-xs text-[#44403C]">Chronological log of inspections, edits, task assignments, and re-schedules.</p>
+                        <h4 className="text-sm font-bold text-[#1C1917]">{t.historyTitle || 'Technician Visit History'}</h4>
+                        <p className="text-xs text-[#44403C]">Completed technician visits and field inspections for this asset. Manual refill date edits are not recorded here.</p>
                       </div>
                       <button
                         type="button"
@@ -3833,9 +3833,9 @@ export default function AdminDashboardPage() {
                     ) : equipmentHistoryList.length === 0 ? (
                       <div className="p-12 text-center bg-[#FFF8F2]/60 border border-[#FED7AA] rounded-2xl space-y-2">
                         <Clock className="w-8 h-8 text-[#C2410C]/60 mx-auto" />
-                        <h5 className="font-bold text-sm text-[#1C1917]">No Prior Log Recorded</h5>
+                        <h5 className="font-bold text-sm text-[#1C1917]">No Technician Visits Recorded</h5>
                         <p className="text-xs text-slate-600 max-w-sm mx-auto">
-                          {t.historyEmpty || 'History starts from the first change after this update.'}
+                          {t.historyEmpty || 'History records entries when a technician completes a site visit or inspection for this asset.'}
                         </p>
                       </div>
                     ) : (
@@ -3854,7 +3854,7 @@ export default function AdminDashboardPage() {
                           let labelText = entry.action ? entry.action.replace('_', ' ') : 'EVENT';
                           if (entry.action === 'SERVICE_UPDATE') {
                             badgeColor = 'bg-emerald-50 text-emerald-800 border-emerald-300';
-                            labelText = 'Service / Inspection';
+                            labelText = 'Technician Visit';
                           } else if (entry.action === 'RE_SCHEDULE') {
                             badgeColor = 'bg-amber-50 text-amber-800 border-amber-300';
                             labelText = 'Re-schedule';
