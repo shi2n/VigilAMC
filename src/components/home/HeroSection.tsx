@@ -18,15 +18,11 @@ import {
   type AdminMockupView,
 } from './mockups/AdminDashboardMockup';
 import { TechnicianAppMockup } from './mockups/TechnicianAppMockup';
-import { GooglePlayBadge } from '@/components/GooglePlayBadge';
-import { AppStoreBadge } from '@/components/AppStoreBadge';
 
 const HERO_TRUTHS = [
-  '10 technician languages',
-  '22 admin languages',
-  'Offline-first sync',
-  'GPS-stamped inspections',
-  '5-page Form B in minutes',
+  'Offline outbox',
+  'GPS photo on the visit',
+  'Signed inspection report',
 ];
 
 const HERO_VIEWS: {
@@ -93,33 +89,38 @@ export function HeroSection() {
             <span className="text-[#C2410C]">one place.</span>
           </h1>
 
-          <p className="mt-5 sm:mt-6 text-[17px] sm:text-[19px] text-[#44403C] max-w-[640px] mx-auto leading-[1.55]">
-            Keep inspections, AMC schedules, Form B reports, field technicians, and clients in one connected system that works online or offline.
+          <p className="mt-5 sm:mt-6 text-[17px] sm:text-[19px] text-[#44403C] max-w-[680px] mx-auto leading-[1.55]">
+            A basement check with no signal stays on the technician&apos;s phone, then syncs to the office with the GPS photo. The inspection report carries your letterhead and license number.
           </p>
 
-          {/* Primary + Secondary CTAs */}
-          <div className="mt-7 sm:mt-8 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3.5">
-            <Link
-              href="/contact"
-              data-testid="hero-book-demo-btn"
-              className="btn-flame min-h-[48px] inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-semibold text-[15px] shadow-[0_8px_24px_-6px_rgba(194,65,12,0.4)]"
-            >
-              <span>Book a Free Demo</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </Link>
-            <Link
-              href="/start-trial"
-              data-testid="hero-start-trial-btn"
-              className="min-h-[48px] inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-semibold text-[15px] bg-transparent border-2 border-[#EA580C] text-[#C2410C] hover:bg-[#FFF0E6] hover:border-[#C2410C] hover:-translate-y-0.5 transition-all duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
-            >
-              <span>Start Free Trial</span>
-            </Link>
+          {/* Primary CTA (single filled button) + Secondary text link */}
+          <div className="mt-7 sm:mt-8 flex flex-col items-center justify-center gap-3">
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+              <Link
+                href="/contact"
+                data-testid="hero-book-demo-btn"
+                className="btn-flame min-h-[48px] inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-semibold text-[15px] shadow-[0_8px_24px_-6px_rgba(194,65,12,0.4)]"
+              >
+                <span>Book a 15-min walkthrough</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </Link>
+              <Link
+                href="/login?mode=signup"
+                data-testid="hero-start-trial-btn"
+                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-2 py-2 font-semibold text-[15px] text-[#C2410C] hover:text-[#9A3412] underline underline-offset-4 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
+              >
+                <span>Start free testing</span>
+              </Link>
+            </div>
+            <p className="text-[13px] text-[#57534E] font-medium">
+              Bring one building&apos;s Excel register. We map the columns on the call.
+            </p>
           </div>
 
-          {/* Factual Stat Strip */}
+          {/* Proof Chips */}
           <div
             data-testid="hero-stat-strip"
-            className="mt-6 sm:mt-7 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[13px] font-medium text-[#44403C]"
+            className="mt-6 sm:mt-7 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[13px] font-semibold text-[#1C1917]"
           >
             {HERO_TRUTHS.map((item, idx) => (
               <React.Fragment key={item}>
@@ -136,14 +137,13 @@ export function HeroSection() {
             ))}
           </div>
 
-          {/* App Store & Google Play Download Badges */}
-          <div
-            data-testid="hero-store-badges"
-            className="mt-5 flex flex-wrap items-center justify-center gap-2.5"
+          {/* Verbatim Offline Micro-copy under Hero Chips */}
+          <p
+            data-testid="hero-offline-microcopy"
+            className="mt-3 text-[13px] sm:text-sm text-[#44403C] max-w-[660px] mx-auto leading-relaxed"
           >
-            <GooglePlayBadge size="sm" theme="dark" />
-            <AppStoreBadge size="sm" theme="dark" />
-          </div>
+            The phone saves the checklist and the photos in an outbox. When the signal returns, that visit syncs to the office with the GPS coordinates, the time, and the Asset Tag ID on the photo.
+          </p>
         </div>
 
         {/* Hero Product Visual Stage: Interactive Dashboard + Field Technician App + On-Site Proof */}

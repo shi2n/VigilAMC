@@ -50,19 +50,19 @@ const CHART_SERIES: Record<
       labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
       values: [5, 7, 6, 9, 8, 5, 2],
       unit: 'checks',
-      delta: '+18.4% vs prior 7d',
+      delta: '42 checks logged',
     },
     '30D': {
       labels: ['Wk 1', 'Wk 2', 'Wk 3', 'Wk 4'],
       values: [34, 41, 46, 54],
       unit: 'checks',
-      delta: '+24.1% vs prior 30d',
+      delta: '175 checks logged',
     },
     '90D': {
       labels: ['Oct', 'Nov', 'Dec'],
       values: [148, 169, 196],
       unit: 'checks',
-      delta: '+32.4% vs prior 90d',
+      delta: '513 checks logged',
     },
   },
   COMPLIANCE: {
@@ -70,19 +70,19 @@ const CHART_SERIES: Record<
       labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
       values: [93, 94, 94, 95, 96, 96, 97],
       unit: '%',
-      delta: '+4.0% vs prior 7d',
+      delta: '97% current week',
     },
     '30D': {
       labels: ['Wk 1', 'Wk 2', 'Wk 3', 'Wk 4'],
       values: [91, 93, 95, 97],
       unit: '%',
-      delta: '+6.0% vs prior 30d',
+      delta: '97% verified',
     },
     '90D': {
       labels: ['Oct', 'Nov', 'Dec'],
       values: [88, 93, 97],
       unit: '%',
-      delta: '+9.0% vs prior 90d',
+      delta: '97% verified',
     },
   },
 };
@@ -396,9 +396,9 @@ export function AdminDashboardMockup({
             {/* Mini Flame Trend Card */}
             <div className="rounded-lg bg-white border border-[#FED7AA]/80 p-2">
               <div className="flex items-center justify-between mb-1">
-                <span className="text-[8px] font-bold text-[#1C1917]">Compliance &amp; Audit Velocity</span>
+                <span className="text-[8px] font-bold text-[#1C1917]">Logged Inspections (30d)</span>
                 <span className="text-[7px] font-bold text-[#059669] bg-[#ECFDF5] px-1.5 py-0.5 rounded-full">
-                  +24.1%
+                  175 checks
                 </span>
               </div>
               <svg viewBox="0 0 220 56" className="w-full h-11 overflow-visible" aria-hidden="true">
@@ -717,7 +717,7 @@ export function AdminDashboardMockup({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="text-xs font-bold text-[#1C1917]">
-                      Compliance &amp; Field Velocity
+                      Inspection Activity
                     </span>
                     <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#ECFDF5] text-[#059669] border border-[#059669]/25">
                       <TrendingUp className="w-2.5 h-2.5" aria-hidden="true" />

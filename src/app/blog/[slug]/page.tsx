@@ -360,21 +360,21 @@ export default function BlogArticlePage({ params }: BlogArticlePageProps) {
                 Digitize your fire AMC registers
               </h2>
               <p className="text-sm text-[#44403C] leading-relaxed">
-                Assign floor checklists, capture live GPS photo proof in basements, and send Form B compliance reports in minutes.
+                Run offline basement checklists, capture GPS-stamped photos, and prepare A4 inspection reports with a GST repair quote on your letterhead.
               </p>
               <div className="flex flex-col gap-2.5 pt-1">
                 <a
                   href={`${SITE_CONFIG.SITE_URL}/contact`}
                   className="btn-flame min-h-[44px] w-full rounded-xl text-white text-sm font-bold inline-flex items-center justify-center gap-1.5"
                 >
-                  <span>Book a Free Demo</span>
+                  <span>Book a 15-min walkthrough</span>
                   <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
                 </a>
                 <a
                   href={`${SITE_CONFIG.SITE_URL}/sample-report`}
-                  className="btn-ghost-flame min-h-[44px] w-full rounded-xl text-sm font-bold inline-flex items-center justify-center"
+                  className="min-h-[40px] w-full text-sm font-semibold text-[#C2410C] hover:text-[#9A3412] underline underline-offset-4 inline-flex items-center justify-center"
                 >
-                  View Sample Form B Report
+                  Open the sample report
                 </a>
               </div>
             </div>

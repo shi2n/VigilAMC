@@ -22,7 +22,7 @@ featured: false
 > - Form B is the bi-annual fire safety compliance certificate submitted in January and July under the Maharashtra Fire Prevention and Life Safety Measures Act (and comparable state fire safety rules across India), issued only by a government-licensed fire agency.
 > - A Form B inspection verifies six core active systems across the building: portable extinguishers, wet-riser hydrants and hose reels, basement fire pumps, automatic sprinklers, fire alarm panels, and static fire water tanks.
 > - Most Form B delays happen because agencies discover dead diesel pump batteries, expired extinguisher hydro-tests, or unclosed floor defects during week 25 instead of monthly rounds.
-> - VigilAMC helps licensed fire AMC agencies collect monthly GPS-stamped inspections offline and export white-labeled, audit-ready Form B compliance PDFs in minutes.
+> - VigilAMC helps licensed fire AMC agencies collect monthly GPS-stamped inspections offline and prepare white-labeled A4 inspection reports with photo annexures and GST repair quotes from those visits.
 
 Every January and July, housing society managers and commercial facility heads rush to collect inspection paperwork for Form B submission. Under the Maharashtra Fire Prevention and Life Safety Measures Act (and comparable bi-annual compliance filings in other Indian states), building owners and occupiers must submit a certificate from a licensed fire safety agency confirming that all active fire prevention and life safety installations work as designed.
 
@@ -67,7 +67,7 @@ Treating Form B as six predictable monthly checkpoints keeps every society and c
 
 > Societies and commercial tenants now ask for proof before releasing AMC payments. Sharing a clean, timestamped compliance report with photo evidence builds trust and speeds up invoice approvals.
 
-With [VigilAMC](https://vigilamc.com), licensed Indian fire safety agencies run basement and floor checks offline, maintain a continuous 12-month [fire safety inspection audit file](https://blog.vigilamc.com/fire-safety-inspection-document-checklist), and export white-labeled Form B compliance PDFs in minutes. Preview a [sample Form B compliance report](https://vigilamc.com/sample-report) or [book a free VigilAMC demo](https://vigilamc.com/demo).
+With [VigilAMC](https://vigilamc.com), licensed Indian fire safety agencies run basement and floor checks offline, maintain a continuous 12-month [fire safety inspection audit file](https://blog.vigilamc.com/fire-safety-inspection-document-checklist), and prepare inspection reports with GPS readings, photo proof, and GST repair quotes for licensed agency sign-off. Open the [sample inspection report with GPS readings and repair quote](https://vigilamc.com/sample-report) or [book a 15-min walkthrough](https://vigilamc.com/contact).
 
 ## Frequently asked questions
 

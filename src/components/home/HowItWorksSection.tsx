@@ -38,7 +38,7 @@ const STEPS: StepItem[] = [
   {
     num: '03',
     title: 'Reports and alerts go out automatically',
-    desc: 'Generate 5-page white-label Form B PDFs, track client portal receipts, and send due-date reminders on schedule.',
+    desc: 'Generate white-label inspection reports on your agency letterhead, track client portal receipts on Pro and Advanced, and send due-date reminders on schedule.',
     icon: FileCheck2,
     photo: sceneSignoff,
     alt: 'Facility manager signing digital inspection record in a building lobby',

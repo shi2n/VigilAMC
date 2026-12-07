@@ -208,15 +208,14 @@ Building Type: ${buildingType.toUpperCase()}
 Total Built-up Area: ${area} m² (${floors} floor${floors > 1 ? 's' : ''})
 Assessed Risk Level: ${risk.toUpperCase()} Hazard (Coverage: 1 unit per ${coverageFactor} m²)
 
-Recommended Total Extinguishers: ${totalRecommended} Units
-Formula: Max(Floors × MinUnits, Ceil(Area / CoverageFactor)) = Max(${floors} × ${minPerFloor}, Ceil(${area} / ${coverageFactor}))
+Recommended Total Extinguishers: ${totalRecommended} Units (coverage: 1 unit per ${coverageFactor} m², minimum ${minPerFloor} per floor)
 
 Recommended Mix:
-${breakdown.map((b) => `• ${b.count}× ${b.type} (${b.capacity}) — ${b.reason}`).join('\n')}
+${breakdown.map((b) => `• ${b.count}× ${b.type} (${b.capacity}): ${b.reason}`).join('\n')}
 
 IS 2190 Travel Distance Guidance: Maximum 15 meters to the nearest unit.
 
-Indicative estimate based on IS 2190 coverage guidance — not statutory advice.
+Indicative estimate based on IS 2190 coverage guidance. Not statutory advice.
 Calculate live at: ${SITE_CONFIG.SITE_URL}/tools/extinguisher-calculator
 `.trim();
 
@@ -253,18 +252,18 @@ Calculate live at: ${SITE_CONFIG.SITE_URL}/tools/extinguisher-calculator
             </div>
           </Link>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-4">
             <Link
-              href="/contact"
-              className="text-xs font-semibold text-[#44403C] hover:text-[#EA580C] hidden sm:inline-block"
+              href="/login?mode=signup"
+              className="text-xs font-semibold text-[#C2410C] hover:text-[#9A3412] underline underline-offset-4 hidden sm:inline-block"
             >
-              Book a Demo
+              Start free testing
             </Link>
             <Link
-              href="/login"
-              className="px-4 py-2 bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold rounded-xl shadow-sm shadow-orange-500/25 transition-colors"
+              href="/contact"
+              className="px-4 py-2 bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-bold rounded-xl shadow-sm transition-colors"
             >
-              Start Free Testing
+              Book a 15-min walkthrough
             </Link>
           </div>
         </div>
@@ -409,21 +408,40 @@ Calculate live at: ${SITE_CONFIG.SITE_URL}/tools/extinguisher-calculator
                 </button>
               </div>
 
-              {/* On-Page Heuristic Formula */}
+              {/* IS 2190 Travel Distance Note (no Math.max code formula) */}
               <div
-                data-testid="calculator-formula-box"
-                className="p-3.5 bg-orange-50/70 border border-orange-200 rounded-2xl text-xs space-y-1"
+                data-testid="calculator-travel-distance-note"
+                className="p-3.5 bg-orange-50/70 border border-orange-200 rounded-2xl text-xs flex items-start gap-2"
               >
-                <span className="font-bold text-[#9A3412] flex items-center gap-1.5">
-                  <Info className="w-3.5 h-3.5 text-[#EA580C]" /> On-Page Calculation Formula:
-                </span>
-                <p className="font-mono text-[#1C1917] text-[11px] pl-5">
-                  Total = Math.max(Floors × MinUnits, Math.ceil(Area / CoverageFactor))
-                  <br />= Math.max({floors} × {minPerFloor}, Math.ceil({area} / {coverageFactor})) = {totalRecommended} units
+                <Info className="w-4 h-4 text-[#EA580C] shrink-0 mt-0.5" />
+                <p className="text-[#44403C] leading-relaxed">
+                  <strong className="text-[#9A3412]">IS 2190 travel distance:</strong> Place extinguishers so travel distance from any point on the floor to the nearest unit is 15 meters or less (minimum {minPerFloor} units per floor, 1 unit per {coverageFactor} m²).
                 </p>
-                <p className="text-[11px] text-[#78716C] pl-5">
-                  Travel distance requirement: Extinguishers must be located so that travel distance from any point is ≤ 15 meters.
+              </div>
+
+              {/* Agency Next Step directly after the count */}
+              <div
+                data-testid="calculator-agency-cta"
+                className="p-4 bg-[#FFF8F2] border border-[#FED7AA] rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
+                <p className="text-xs sm:text-sm font-semibold text-[#1C1917] leading-snug">
+                  This society needs {totalRecommended} extinguishers. Track each tag, pressure, and next due date in VigilAMC.
                 </p>
+                <div className="flex flex-wrap items-center gap-3 shrink-0">
+                  <Link
+                    href="/contact"
+                    className="btn-flame py-2.5 px-4 text-white font-bold text-xs rounded-xl shadow-sm inline-flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <span>Book a 15-min walkthrough</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                  <Link
+                    href="/login?mode=signup"
+                    className="text-xs font-semibold text-[#C2410C] hover:text-[#9A3412] underline underline-offset-4 whitespace-nowrap"
+                  >
+                    Start free testing
+                  </Link>
+                </div>
               </div>
 
               {/* Extinguisher Types Mix Breakdown */}
@@ -463,26 +481,8 @@ Calculate live at: ${SITE_CONFIG.SITE_URL}/tools/extinguisher-calculator
               >
                 <ShieldAlert className="w-5 h-5 flex-shrink-0 text-[#D97706] mt-0.5" />
                 <p className="leading-relaxed">
-                  <strong>Disclaimer:</strong> Indicative estimate based on IS 2190 coverage guidance — not statutory advice. Consult a licensed fire-safety agency for site-specific requirements.
+                  <strong>Disclaimer:</strong> Indicative estimate based on IS 2190 coverage guidance. Not statutory advice. Consult a licensed fire-safety agency for site-specific requirements.
                 </p>
-              </div>
-
-              {/* Action Buttons (F3) */}
-              <div className="pt-2 flex flex-col sm:flex-row gap-3">
-                <Link
-                  href="/login"
-                  className="flex-1 py-3 px-4 bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-xs rounded-xl shadow-md shadow-orange-500/25 text-center flex items-center justify-center gap-2 transition-colors"
-                >
-                  <span>Start Free Testing</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-                <Link
-                  href="/contact"
-                  className="flex-1 py-3 px-4 bg-white hover:bg-orange-50 border border-[#FED7AA] text-[#1C1917] font-bold text-xs rounded-xl text-center flex items-center justify-center gap-2 transition-colors shadow-2xs"
-                >
-                  <PhoneCall className="w-3.5 h-3.5 text-[#EA580C]" />
-                  <span>Book an Agency Demo</span>
-                </Link>
               </div>
             </div>
           </div>

@@ -139,20 +139,20 @@ export function CorporateHeader({ onOpenDemoModal: _onOpenDemoModal }: Corporate
           })}
         </nav>
 
-        {/* Desktop CTA Button Group: [ Login ] [ Book a Free Demo ↗ ] */}
-        <div className="hidden md:flex items-center gap-3 shrink-0">
+        {/* Desktop CTA Group: Login text link + single primary filled CTA */}
+        <div className="hidden md:flex items-center gap-4 shrink-0">
           <Link
             href="/login"
-            className="min-h-[44px] h-[44px] px-5 rounded-xl border border-[#C2410C] text-[#C2410C] hover:bg-[#FFF0E6] font-bold text-sm inline-flex items-center justify-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] transition-colors"
+            className="min-h-[44px] px-2 text-[#44403C] hover:text-[#C2410C] font-semibold text-sm inline-flex items-center justify-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] transition-colors"
           >
             <LogIn className="w-4 h-4" aria-hidden="true" />
             <span>Login</span>
           </Link>
           <Link
             href="/contact"
-            className="btn-flame min-h-[44px] inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl text-white text-sm font-bold shadow-[0_6px_20px_-4px_rgba(194,65,12,0.38)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
+            className="btn-flame min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 lg:px-5 py-2.5 rounded-xl text-white text-sm font-bold shadow-[0_6px_20px_-4px_rgba(194,65,12,0.38)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] whitespace-nowrap"
           >
-            <span>Book a Free Demo</span>
+            <span>Book a 15-min walkthrough</span>
             <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
           </Link>
         </div>
@@ -163,8 +163,8 @@ export function CorporateHeader({ onOpenDemoModal: _onOpenDemoModal }: Corporate
             href="/contact"
             className="btn-flame min-h-[44px] inline-flex items-center justify-center px-3.5 py-2 rounded-xl text-white text-xs font-bold whitespace-nowrap shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
           >
-            <span className="sm:hidden">Book Demo</span>
-            <span className="hidden sm:inline">Book a Free Demo</span>
+            <span className="sm:hidden">15-min call</span>
+            <span className="hidden sm:inline">Book a 15-min walkthrough</span>
           </Link>
           <button
             type="button"
@@ -200,8 +200,15 @@ export function CorporateHeader({ onOpenDemoModal: _onOpenDemoModal }: Corporate
               onClick={() => setMobileMenuOpen(false)}
               className="btn-flame min-h-[48px] h-12 w-full rounded-xl text-white font-bold text-sm inline-flex items-center justify-center gap-1.5 shadow-[0_6px_20px_-4px_rgba(194,65,12,0.38)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
             >
-              <span>Book a Free Demo</span>
+              <span>Book a 15-min walkthrough</span>
               <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
+            <Link
+              href="/login?mode=signup"
+              onClick={() => setMobileMenuOpen(false)}
+              className="min-h-[40px] w-full text-[#C2410C] hover:text-[#9A3412] font-semibold text-sm inline-flex items-center justify-center underline underline-offset-4"
+            >
+              <span>Start free testing</span>
             </Link>
           </div>
 

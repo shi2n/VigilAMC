@@ -54,7 +54,7 @@ Fire safety inspections rarely happen in bright ground-floor lobbies with 5G rec
 | :--- | :--- | :--- |
 | Basement and pump room connectivity | Forms time out underground; technicians transcribe notes later at the gate | Offline-first Android app logs full floor, pump, and extinguisher checks with zero signal and syncs automatically |
 | Proof of technician site visits | Unsigned gate sheets or recycled gallery photos uploaded to chat | Permanent Asset Tag IDs paired with live camera photos, burned-in GPS coordinates, and device timestamps |
-| Form B and audit pack assembly | Manual Word and Excel formatting over 2 to 4 days before filing deadlines | One-click white-labeled 5-page Form B compliance PDFs generated directly from verified monthly rounds |
+| Form B and audit pack assembly | Manual Word and Excel formatting over 2 to 4 days before filing deadlines | White-labeled A4 inspection reports with GPS readings, photo annexures, and GST repair quotes compiled directly from verified monthly rounds |
 | AMC and HPT renewal tracking | Spreadsheets go stale across personal laptops; renewals slip into open tenders | Automated 30-, 15-, and 7-day alerts for AMC renewals, IS 2190 refilling, and hydro-testing batches |
 | Client transparency and collections | Facility managers call repeatedly for status updates and delay cheques | Dedicated client portal shows live compliance scores, equipment health, and signed delivery receipts |
 
@@ -74,7 +74,7 @@ Verifiable proof builds long-term client trust. Every inspection record attaches
 
 ### Automated Form B and IS 2190 compliance packs
 
-Instead of spending days assembling registers before January and July deadlines, office coordinators export white-labeled, audit-ready Form B PDFs directly from verified inspection logs covering IS 2190 extinguishers, IS 15301 fire pumps, IS 3844 hydrants, and IS 15105 sprinklers. Inspect a [live sample Form B compliance report](https://vigilamc.com/sample-report) to see the output format.
+Instead of spending days assembling registers before January and July deadlines, office coordinators prepare white-labeled A4 inspection reports directly from verified inspection logs covering IS 2190 extinguishers, IS 15301 fire pumps, IS 3844 hydrants, and IS 15105 sprinklers. Open the [sample inspection report with GPS readings and repair quote](https://vigilamc.com/sample-report) to see the output format.
 
 ### Transparent client portals
 

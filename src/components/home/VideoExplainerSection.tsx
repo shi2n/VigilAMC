@@ -27,7 +27,7 @@ export function VideoExplainerSection() {
   const videoSrc = '/videos/vigilamc-explainer.mp4';
 
   const transcript =
-    'Still chasing Excel sheets and WhatsApp messages for fire safety AMCs? VigilAMC is built for Indian fire-safety agencies. Import your Excel asset register and set up monthly, quarterly, and annual AMC service cycles in minutes. Field technicians use the offline mobile app to take rear-camera photos stamped with GPS coordinates even in basements with no signal, record voice-to-text remarks in 10 Indian languages, and collect digital guard or client sign-offs. From there, generate 5-page NBC 2016 and IS 2190 statutory Form B reports with 30, 15, and 7-day due alerts, with no extra hardware to buy.';
+    'Still chasing Excel sheets and WhatsApp messages for fire safety AMCs? VigilAMC is built for Indian fire-safety agencies. Import your Excel asset register and set up monthly, quarterly, and annual AMC service cycles in minutes. Field technicians use the offline mobile app to take rear-camera photos stamped with GPS coordinates even in basements with no signal, record voice-to-text remarks in 10 Indian languages, and collect digital guard or client sign-offs. From there, prepare NBC 2016 and IS 2190 inspection reports with GPS photos, GST repair quotes, and 30, 15, and 7-day due alerts, with no extra hardware to buy.';
 
   const handleTogglePlay = async () => {
     const video = videoRef.current;
@@ -95,31 +95,31 @@ export function VideoExplainerSection() {
             Watch how Indian fire-safety agencies connect field inspections, office scheduling, and Form B reports in one flow.
           </p>
 
-          {/* High-Contrast CTAs Placed Above the Video Fold */}
+          {/* Single Primary CTA + Secondary Text Links Above the Video Fold */}
           <div
             data-testid="video-above-fold-ctas"
-            className="mt-6 sm:mt-7 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3.5"
+            className="mt-6 sm:mt-7 flex flex-col sm:flex-row items-center justify-center gap-4"
           >
             <Link
               href="/contact"
               data-testid="video-cta-book-demo"
               className="btn-flame min-h-[50px] inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-bold text-[15px] shadow-[0_10px_28px_-8px_rgba(194,65,12,0.45)]"
             >
-              <span>Book a Free Demo</span>
+              <span>Book a 15-min walkthrough</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
             <Link
-              href="/start-trial"
+              href="/login?mode=signup"
               data-testid="video-cta-start-trial"
-              className="min-h-[50px] inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-bold text-[15px] bg-[#1C1917] hover:bg-[#292524] text-white shadow-[0_10px_24px_-10px_rgba(28,25,23,0.35)] transition-all duration-150 hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
+              className="min-h-[44px] inline-flex items-center justify-center px-2 py-2 font-semibold text-[15px] text-[#C2410C] hover:text-[#9A3412] underline underline-offset-4 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
             >
-              <span>Start Free Trial</span>
+              <span>Start free testing</span>
             </Link>
             <Link
-              href="/demo"
-              className="min-h-[50px] inline-flex items-center justify-center gap-1.5 px-5 py-3.5 rounded-xl font-bold text-sm text-[#C2410C] bg-[#FFF8F2] hover:bg-[#FFF0E6] border border-[#FED7AA] transition-colors"
+              href="/sample-report"
+              className="min-h-[44px] inline-flex items-center justify-center px-2 py-2 font-semibold text-sm text-[#44403C] hover:text-[#1C1917] underline underline-offset-4 transition-colors"
             >
-              <span>Interactive Demo</span>
+              <span>Open the sample report</span>
             </Link>
           </div>
         </AppleReveal>

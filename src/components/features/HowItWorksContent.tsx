@@ -36,7 +36,7 @@ const FIRST_WEEK = [
   {
     day: 'Day 4',
     title: 'First reports to clients',
-    detail: 'Export your first 5-page white-label Form B PDF and share Portal access in one click.',
+    detail: 'Export your first white-label A4 inspection report PDF and share Client Portal access (Pro and Advanced).',
   },
   {
     day: 'Day 5',
@@ -248,14 +248,14 @@ export function HowItWorksContent({ embedded = false }: { embedded?: boolean }) 
               Form B reports, client alerts &amp; renewals go out automatically.
             </h2>
             <p className="text-[17px] text-[#44403C] leading-relaxed">
-              No Sunday nights stitching photos into Word documents. Generate your 5-page white-label Form B PDF in minutes, email due-date alerts, and let clients check their Portal anytime.
+              No Sunday nights stitching photos into Word documents. Prepare your white-label A4 inspection report with GPS readings and a GST repair quote in minutes, email due-date alerts, and let clients check their Portal on Pro and Advanced.
             </p>
             <div className="pt-2">
               <Link
                 href="/sample-report"
                 className="inline-flex items-center gap-2 text-sm font-bold text-[#C2410C] hover:text-[#9A3412] underline underline-offset-4"
               >
-                <span>Inspect sample 5-page Form B report</span>
+                <span>Open the sample report</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>
             </div>
@@ -269,10 +269,10 @@ export function HowItWorksContent({ embedded = false }: { embedded?: boolean }) 
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-[#1C1917] flex items-center gap-1.5">
                         <FileCheck2 className="w-4 h-4 text-[#C2410C]" aria-hidden="true" />
-                        <span>Form B Biannual Declaration</span>
+                        <span>Inspection Report &amp; Quote</span>
                       </span>
                       <span className="px-2 py-0.5 rounded-full bg-[#D1FAE5] text-[#065F46] text-[10px] font-bold">
-                        5 Pages Ready
+                        A4 PDF Ready
                       </span>
                     </div>
                     <p className="text-xs text-[#44403C]">
@@ -359,7 +359,7 @@ export function HowItWorksContent({ embedded = false }: { embedded?: boolean }) 
           <div className="mt-10 max-w-[900px] mx-auto rounded-2xl bg-white border border-[#FED7AA] p-5 flex items-start gap-3 text-xs sm:text-[13px] text-[#44403C]">
             <AlertTriangle className="w-5 h-5 text-[#C2410C] shrink-0 mt-0.5" aria-hidden="true" />
             <p className="leading-relaxed">
-              <strong className="text-[#1C1917]">Statutory Responsibility Note:</strong> VigilAMC compiles inspection records into standardized 5-page Form B formats aligned with IS 2190 and NBC 2016 Part 4. Final legal certification and authority submission remain signed and stamped by a licensed fire-safety contractor.
+              <strong className="text-[#1C1917]">Statutory Responsibility Note:</strong> VigilAMC prepares inspection reports aligned with IS 2190 and NBC 2016 Part 4 from your GPS field visits. It is not a fire NOC or government certificate. Your licensed fire-safety agency signs and stamps final statutory submissions.
             </p>
           </div>
         </div>

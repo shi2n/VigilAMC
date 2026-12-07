@@ -42,7 +42,7 @@ export default function ProductsPage() {
     <div className="w-full bg-[#FFFFFF] text-[#1C1917] overflow-x-clip">
       {/* Compact Hero with Dashboard + Phone Combo */}
       <section
-        aria-label="VigilAMC Three Products Overview"
+        aria-label="VigilAMC Product Suite Overview"
         className="pt-8 pb-14 sm:pt-12 sm:pb-16 lg:pt-14 lg:pb-20 border-b border-[#FED7AA]/40"
         style={{
           background: 'linear-gradient(180deg, #FFFFFF 0%, #FFF8F2 100%)',
@@ -57,9 +57,9 @@ export default function ProductsPage() {
               </span>
             </div>
 
-            <h1 className="font-display text-[38px] sm:text-[54px] lg:text-[66px] font-extrabold leading-[1.05] tracking-[-0.035em] text-[#1C1917] text-balance">
-              Three products.{' '}
-              <span className="text-[#C2410C]">One platform.</span>
+            <h1 className="font-display text-[36px] sm:text-[50px] lg:text-[60px] font-extrabold leading-[1.06] tracking-[-0.035em] text-[#1C1917] text-balance">
+              One record for the field, the office,{' '}
+              <span className="text-[#C2410C]">and the building.</span>
             </h1>
 
             <p className="mt-4 sm:mt-5 text-[17px] sm:text-[19px] leading-[1.55] text-[#44403C] max-w-[640px] mx-auto">
@@ -91,19 +91,19 @@ export default function ProductsPage() {
               </a>
             </div>
 
-            <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3.5">
+            <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-4">
               <Link
                 href="/contact"
                 className="btn-flame w-full sm:w-auto min-h-[48px] px-7 py-3 rounded-2xl text-white font-bold text-[15px] inline-flex items-center justify-center gap-2 shadow-[0_12px_28px_-8px_rgba(194,65,12,0.45)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
               >
-                <span>Book a Free Demo</span>
+                <span>Book a 15-min walkthrough</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>
               <Link
-                href="/start-trial"
-                className="btn-ghost-flame w-full sm:w-auto min-h-[48px] px-7 py-3 rounded-2xl font-bold text-[15px] inline-flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
+                href="/login?mode=signup"
+                className="min-h-[44px] px-2 py-2 font-semibold text-[15px] text-[#C2410C] hover:text-[#9A3412] underline underline-offset-4 inline-flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
               >
-                Start Free Trial
+                Start free testing
               </Link>
             </div>
           </div>

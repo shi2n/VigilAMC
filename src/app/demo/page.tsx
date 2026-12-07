@@ -257,7 +257,7 @@ export default function DemoPage() {
     { number: 1, title: 'Dashboard', sub: 'Portfolio & Expiry Radar' },
     { number: 2, title: 'Dispatch Task', sub: 'Technician Push Notification' },
     { number: 3, title: 'Field Checklist', sub: 'Interactive Check & GPS Photo' },
-    { number: 4, title: 'Build Report', sub: '5-Page Form-B Audit' },
+    { number: 4, title: 'Build Report', sub: 'A4 Inspection Report' },
     { number: 5, title: 'Client Portal', sub: 'Transparent Receipts' },
     { number: 6, title: 'Public Verify', sub: 'Live Asset Lookup' },
   ];
@@ -1030,7 +1030,7 @@ export default function DemoPage() {
         )}
 
         {/* ============================================================ */}
-        {/* STEP 4: BUILD REPORT (5-Page Form-B Audit) */}
+        {/* STEP 4: BUILD REPORT (A4 Inspection Report) */}
         {/* ============================================================ */}
         {currentStep === 4 && (
           <section className="space-y-6" data-testid="demo-step-4">

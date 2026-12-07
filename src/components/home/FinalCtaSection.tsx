@@ -26,66 +26,54 @@ export function FinalCtaSection() {
       <div className="relative z-10 max-w-[1000px] mx-auto px-4 sm:px-6 lg:px-8 text-center">
         <h2
           id="final-cta-heading"
-          className="font-sans font-bold text-[34px] sm:text-[44px] lg:text-[52px] leading-[1.08] tracking-[-0.03em] text-white"
+          className="font-sans font-bold text-[34px] sm:text-[44px] lg:text-[52px] leading-[1.08] tracking-[-0.03em] text-white text-balance"
         >
-          Keep every building ready for inspection.
+          Bring one register. Leave with a signed inspection report.
         </h2>
 
-        <p className="mt-4 sm:mt-5 text-[17px] sm:text-[19px] text-white max-w-[600px] mx-auto leading-relaxed">
-          Book a 15-minute walkthrough for your agency or start setting up your buildings and team right now.
+        <p className="mt-4 sm:mt-5 text-[17px] sm:text-[19px] text-white/95 max-w-[600px] mx-auto leading-relaxed">
+          Fifteen minutes with the person who will import the sheet. Your buildings stay yours.
         </p>
 
-        {/* Primary & Secondary CTAs */}
-        <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3.5">
+        {/* Primary filled button + Secondary text link */}
+        <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6">
           <Link
             href="/contact"
             data-testid="final-cta-book-demo"
             className="min-h-[50px] inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-xl bg-white hover:bg-[#FFF8F2] text-[#9A3412] font-bold text-[15px] shadow-lg transition-transform duration-150 hover:-translate-y-0.5"
           >
-            <span>Book a Free Demo</span>
+            <span>Book a 15-min walkthrough</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </Link>
 
           <Link
-            href="/start-trial"
+            href="/login?mode=signup"
             data-testid="final-cta-start-trial"
-            className="min-h-[50px] inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-xl bg-[#9A3412] hover:bg-[#7C2D12] border border-white/40 text-white font-bold text-[15px] transition-transform duration-150 hover:-translate-y-0.5"
+            className="min-h-[44px] inline-flex items-center justify-center px-2 py-2 text-white hover:text-orange-100 font-semibold text-[15px] underline underline-offset-4 transition-colors"
           >
-            <span>Start Free Trial</span>
+            <span>Start free testing</span>
           </Link>
         </div>
 
-        {/* Direct Phone & Support Email */}
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3 text-sm font-semibold">
+        {/* Short legal reminder */}
+        <p className="mt-6 text-xs text-white/85">
+          You still sign the report. We prepare the pages from GPS visits.
+        </p>
+
+        {/* Subtle Direct Phone & Email */}
+        <div className="mt-6 pt-6 border-t border-white/20 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-white/90">
           <a
             href={SITE_CONFIG.PHONE_TEL}
-            className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#9A3412] hover:bg-[#7C2D12] border border-white/30 text-white transition-colors"
+            className="inline-flex items-center gap-1.5 hover:underline underline-offset-4"
           >
-            <Phone className="w-4 h-4" aria-hidden="true" />
+            <Phone className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{SITE_CONFIG.PHONE_DISPLAY}</span>
           </a>
-
-          <a
-            href={SITE_CONFIG.SALES_PHONE_TEL}
-            className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#9A3412] hover:bg-[#7C2D12] border border-white/30 text-white transition-colors"
-          >
-            <Phone className="w-4 h-4" aria-hidden="true" />
-            <span>Sales &amp; Demos: {SITE_CONFIG.SALES_PHONE_DISPLAY}</span>
-          </a>
-
-          <a
-            href={`mailto:${SITE_CONFIG.SUPPORT_EMAIL}`}
-            className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#9A3412] hover:bg-[#7C2D12] border border-white/30 text-white transition-colors"
-          >
-            <Mail className="w-4 h-4" aria-hidden="true" />
-            <span>{SITE_CONFIG.SUPPORT_EMAIL}</span>
-          </a>
-
           <a
             href={`mailto:${SITE_CONFIG.SALES_EMAIL}`}
-            className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#9A3412] hover:bg-[#7C2D12] border border-white/30 text-white transition-colors"
+            className="inline-flex items-center gap-1.5 hover:underline underline-offset-4"
           >
-            <Mail className="w-4 h-4" aria-hidden="true" />
+            <Mail className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{SITE_CONFIG.SALES_EMAIL}</span>
           </a>
         </div>

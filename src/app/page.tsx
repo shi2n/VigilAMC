@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { SITE_CONFIG } from '@/lib/siteConfig';
 import { EmberLine } from '@/components/home/EmberLine';
 import { HeroSection } from '@/components/home/HeroSection';
+import { JanuaryFormBBand } from '@/components/home/JanuaryFormBBand';
 import { ProblemSection } from '@/components/home/ProblemSection';
 import { TrioOverviewSection } from '@/components/home/TrioOverviewSection';
 import { TechnicianAppSection } from '@/components/home/TechnicianAppSection';
@@ -14,16 +15,16 @@ import { VideoExplainerSection } from '@/components/home/VideoExplainerSection';
 import { FinalCtaSection } from '@/components/home/FinalCtaSection';
 
 export const metadata: Metadata = {
-  title: 'VigilAMC | Fire Safety Compliance Software for Agencies | Offline App, Dashboard & Form B',
+  title: 'VigilAMC | Fire Safety AMC Software for Indian Agencies',
   description:
-    'Fire safety compliance software for Indian agencies, with an offline technician app, admin dashboard, client portal, and 5-page Form B reports.',
+    'Run your entire fire-safety agency from one place. Offline technician app, GPS-stamped inspection photos, admin dashboard, client portal, and signed inspection reports.',
   alternates: {
     canonical: '/',
   },
   openGraph: {
-    title: 'VigilAMC | Fire Safety Compliance Software for Agencies | Offline App, Dashboard & Form B',
+    title: 'VigilAMC | Fire Safety AMC Software for Indian Agencies',
     description:
-      'Inspections, AMC schedules, compliance reports, your field team, and your clients in one place. Works online or offline.',
+      'A basement check with no signal stays on the technician phone, then syncs to the office with the GPS photo. Inspection reports carry your letterhead and license number.',
     url: SITE_CONFIG.SITE_URL,
     siteName: SITE_CONFIG.COMPANY_NAME,
     locale: 'en_IN',
@@ -39,9 +40,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'VigilAMC | Fire Safety Compliance Software for Agencies',
+    title: 'VigilAMC | Fire Safety AMC Software for Indian Agencies',
     description:
-      'Inspections, AMC schedules, Form B compliance reports, your field team, and your clients in one place. Works online or offline.',
+      'A basement check with no signal stays on the technician phone, then syncs to the office with the GPS photo. Inspection reports carry your letterhead and license number.',
     creator: '@vigilamc',
     images: [`${SITE_CONFIG.SITE_URL}/images/hero-technician-v2.jpg`],
   },
@@ -127,10 +128,13 @@ export default function HomePage() {
       {/* S1: Hero — static composition, no hero video */}
       <HeroSection />
 
+      {/* Dated January Form B filing window band (remove after January 2027) */}
+      <JanuaryFormBBand />
+
       {/* S2: The Problem — 5 agency-owner pains + flip to solution */}
       <ProblemSection />
 
-      {/* S3: Three Products. One Platform. */}
+      {/* S3: One record for the field, the office, and the building */}
       <TrioOverviewSection />
 
       {/* S4: Technician App (Flagship — offline, GPS-stamped proof, Play Store) */}

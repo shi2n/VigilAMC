@@ -41,42 +41,54 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, message: 'Enquiry received successfully.' });
     }
 
-    const email = body.email?.trim().toLowerCase();
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return NextResponse.json({ error: 'A valid email address is required.' }, { status: 400 });
-    }
+    const rawEmail = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const hasValidEmail = Boolean(rawEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail));
 
     const name = (body.name || body.fullName || '').trim();
     const phone = (body.phone || '').trim();
-    const company = (body.company || '').trim();
+    const phoneDigits = phone.replace(/[^0-9]/g, '');
+    const hasValidPhone = phoneDigits.length >= 8;
+
+    if (!hasValidEmail && !hasValidPhone) {
+      return NextResponse.json(
+        { error: 'Please enter a valid WhatsApp number or email address.' },
+        { status: 400 }
+      );
+    }
+
+    const email = hasValidEmail ? rawEmail : `WhatsApp lead (${phone})`;
+    const company = (body.company || '').trim() || null;
     const state = (body.state || '').trim();
     const city = (body.city || '').trim();
-    const locationString = [city, state].filter(Boolean).join(', ');
+    const locationString = [city, state].filter(Boolean).join(', ') || null;
     const type = (body.type || 'DEMO').trim(); // DEMO, CONTACT, QUICK_INQUIRY, NEWSLETTER
-    const facilityType = (body.facilityType || '').trim();
-    const assetCount = (body.assetCount || body.buildingsCount || '').trim();
-    const preferredDate = (body.preferredDate || '').trim();
-    const preferredTime = (body.preferredTime || '').trim();
+    const facilityType = (body.facilityType || '').trim() || null;
+    const assetCount = (body.assetCount || body.buildingsCount || '').trim() || null;
+    const preferredDate = (body.preferredDate || '').trim() || null;
+    const preferredTime = (body.preferredTime || '').trim() || null;
     const rawMessage = (body.message || '').trim();
     const technicianCount = (body.technicianCount || '').trim();
     const trackingMethod = (body.trackingMethod || '').trim();
-    const message = [
-      rawMessage,
-      state ? `State/UT: ${state}` : null,
-      technicianCount ? `Technicians: ${technicianCount}` : null,
-      trackingMethod ? `Current tracking method: ${trackingMethod}` : null,
-    ].filter(Boolean).join(' | ');
+    const message =
+      [
+        rawMessage,
+        state ? `State/UT: ${state}` : null,
+        technicianCount ? `Technicians: ${technicianCount}` : null,
+        trackingMethod ? `Current tracking method: ${trackingMethod}` : null,
+      ]
+        .filter(Boolean)
+        .join(' | ') || null;
     const source = (body.source || 'Website Lead Form').trim();
 
     // Store in Supabase PostgreSQL via Prisma
     const enquiry = await (db as any).enquiry.create({
       data: {
         type,
-        name,
+        name: name || null,
         email,
-        phone,
+        phone: phone || null,
         company,
-        city: locationString || city,
+        city: locationString,
         facilityType,
         assetCount,
         preferredDate,
@@ -87,19 +99,19 @@ export async function POST(request: Request) {
       },
     });
 
-    // Send email notification to admin (shaizan@vigilamc.com)
+    // Send email notification to admin
     sendInquiryNotification({
-      name,
-      company: company ? (locationString ? `${company} (${locationString})` : company) : locationString,
-      phone,
+      name: name || undefined,
+      company: company ? (locationString ? `${company} (${locationString})` : company) : (locationString || undefined),
+      phone: phone || undefined,
       email,
-      requirement: facilityType ? `${facilityType} (${assetCount || 'Standard'})` : assetCount,
-      message,
+      requirement: facilityType ? `${facilityType} (${assetCount || 'Standard'})` : (assetCount || undefined),
+      message: message || undefined,
       submittedAt: enquiry.createdAt,
       source,
       type,
-      preferredDate,
-      preferredTime,
+      preferredDate: preferredDate || undefined,
+      preferredTime: preferredTime || undefined,
     }).catch((err) => console.error('Email dispatch background error:', err));
 
     return NextResponse.json({

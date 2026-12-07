@@ -20,18 +20,18 @@ export function ClientPortalSection({ showDemoCta = false }: { showDemoCta?: boo
           <AppleReveal className="lg:col-span-5 space-y-5">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#FED7AA] text-xs font-bold text-[#C2410C]">
               <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Client Portal</span>
+              <span>Client Portal · Pro &amp; Advanced</span>
             </div>
 
             <h2
               id="client-portal-heading"
               className="font-sans font-bold text-[32px] sm:text-[42px] lg:text-[44px] leading-[1.1] tracking-[-0.03em] text-[#1C1917]"
             >
-              Your clients see you as the most professional agency in town.
+              The facility head downloads the report from their login, and the receipt is timestamped.
             </h2>
 
             <p className="text-[17px] text-[#44403C] leading-relaxed">
-              Clients log in to see their buildings&apos; live compliance status, verified assets, and Form B receipts instead of asking your office to resend PDFs on WhatsApp.
+              Clients log in to see live building status, verified units, and Form B delivery receipts instead of asking your office to resend PDFs on WhatsApp. Included on Pro and Advanced.
             </p>
 
             <ul className="space-y-3 pt-1 text-[15px] text-[#1C1917]">
@@ -61,7 +61,7 @@ export function ClientPortalSection({ showDemoCta = false }: { showDemoCta?: boo
                   href="/contact"
                   className="btn-flame min-h-[48px] px-7 py-3 rounded-2xl text-white font-bold text-[15px] inline-flex items-center justify-center gap-2 shadow-[0_12px_28px_-8px_rgba(194,65,12,0.45)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
                 >
-                  <span>Book a Free Demo</span>
+                  <span>Book a 15-min walkthrough</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </Link>
               )}

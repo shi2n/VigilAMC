@@ -37,7 +37,7 @@ const LEFT_CALLOUTS = [
   {
     icon: WifiOff,
     title: 'WORKS OFFLINE',
-    body: 'Full inspections, camera photos, and checklists work inside basements and pump rooms. Records stay queued in a local outbox and sync as soon as signal returns.',
+    body: 'The phone saves the checklist and the photos in an outbox. When the signal returns, that visit syncs to the office with the GPS coordinates, the time, and the Asset Tag ID on the photo.',
   },
   {
     icon: MapPin,
@@ -100,12 +100,12 @@ export function TechnicianAppSection({ showDemoCta = false }: { showDemoCta?: bo
             id="technician-app-heading"
             className="font-sans font-bold text-[32px] sm:text-[42px] lg:text-[48px] leading-[1.09] tracking-[-0.03em] text-[#1C1917] text-balance"
           >
-            India&apos;s first offline fire-compliance app with{' '}
-            <span className="text-[#C2410C]">GPS-stamped proof of service.</span>
+            Built for basements and pump rooms where{' '}
+            <span className="text-[#C2410C]">signal drops.</span>
           </h2>
 
           <p className="mt-4 text-[17px] sm:text-[18px] text-[#44403C] max-w-[620px] mx-auto leading-relaxed">
-            Built for field technicians across India, with 6-second extinguisher checks that save cleanly in basements with no network signal.
+            Technicians sign in with the Staff ID and 6-digit PIN your office issues, complete floor checklists in 10 Indian languages, and capture GPS-stamped photos offline.
           </p>
         </AppleReveal>
 
@@ -217,18 +217,13 @@ export function TechnicianAppSection({ showDemoCta = false }: { showDemoCta?: bo
           </div>
         </div>
 
-        {/* Honest substantiation fine print */}
-        <p className="mt-10 sm:mt-12 text-center text-xs text-[#44403C] max-w-[680px] mx-auto">
-          First means the first fire-compliance field app built with offline sync and GPS-stamped inspections for Indian agencies.
-        </p>
-
         {showDemoCta && (
           <div className="mt-8 text-center">
             <Link
               href="/contact"
               className="btn-flame min-h-[48px] px-7 py-3 rounded-2xl text-white font-bold text-[15px] inline-flex items-center justify-center gap-2 shadow-[0_12px_28px_-8px_rgba(194,65,12,0.45)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
             >
-              <span>Book a Free Demo</span>
+              <span>Book a 15-min walkthrough</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
           </div>

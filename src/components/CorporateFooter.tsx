@@ -15,7 +15,6 @@ import {
 import { SITE_CONFIG } from '@/lib/siteConfig';
 import { NewsletterForm } from '@/components/NewsletterForm';
 import { SkylineStrip } from '@/components/SkylineStrip';
-import { StartupDirectoryBadges } from '@/components/StartupDirectoryBadges';
 import { GooglePlayBadge } from '@/components/GooglePlayBadge';
 import { AppStoreBadge } from '@/components/AppStoreBadge';
 
@@ -216,7 +215,7 @@ export function CorporateFooter() {
                     href="/sample-report"
                     className="inline-flex items-center min-h-[44px] text-sm text-[#44403C] hover:text-[#EA580C] hover:translate-x-0.5 transition-all font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C] rounded"
                   >
-                    Sample Form-B Report
+                    Sample Inspection Report
                   </Link>
                 </li>
               </ul>
@@ -377,16 +376,13 @@ export function CorporateFooter() {
           </div>
         </div>
 
-        {/* Verified Startup Directory Badges */}
-        <StartupDirectoryBadges variant="footer" />
-
         {/* ══════════════════════════════════════════════════════
             ZONE C (BOTTOM BAND): Centered Dynamic Legal Line
             Positioned directly ABOVE the Skyline Strip
         ══════════════════════════════════════════════════════ */}
         <div className="py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#57534E]">
           <p className="text-center sm:text-left leading-relaxed">
-            VigilAMC is compliance software for fire-safety service agencies and building owners.
+            VigilAMC is fire-safety AMC software for Indian agencies. Licensed agencies sign and stamp statutory reports.
             <span className="block sm:inline sm:ml-1 text-[11px] text-[#57534E]">
               DPIIT-recognized startup · Made in India
             </span>

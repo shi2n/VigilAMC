@@ -116,8 +116,8 @@ const FEATURE_CLUSTERS: FeatureCluster[] = [
     tiles: [
       {
         icon: Award,
-        label: 'White-label Form B',
-        detail: '5-page biannual compliance reports carrying your agency name, logo, license number, and signature.',
+        label: 'White-label inspection reports',
+        detail: 'A4 inspection reports carrying your agency letterhead, logo, license number, GPS readings, photo annexure, and GST repair quote.',
       },
       {
         icon: MailCheck,
@@ -221,19 +221,19 @@ export default function FeaturesPage() {
             </a>
           </div>
 
-          <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3.5">
+          <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link
               href="/contact"
               className="btn-flame w-full sm:w-auto min-h-[48px] px-7 py-3 rounded-2xl text-white font-bold text-[15px] inline-flex items-center justify-center gap-2 shadow-[0_12px_28px_-8px_rgba(194,65,12,0.45)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
             >
-              <span>Book a Free Demo</span>
+              <span>Book a 15-min walkthrough</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
             <Link
-              href="/start-trial"
-              className="btn-ghost-flame w-full sm:w-auto min-h-[48px] px-7 py-3 rounded-2xl font-bold text-[15px] inline-flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
+              href="/login?mode=signup"
+              className="min-h-[44px] px-2 py-2 font-semibold text-[15px] text-[#C2410C] hover:text-[#9A3412] underline underline-offset-4 inline-flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
             >
-              Start Free Trial
+              Start free testing
             </Link>
           </div>
         </div>
@@ -258,20 +258,20 @@ export default function FeaturesPage() {
               Bring one building register to a 15-minute live walkthrough to see offline inspections and Form B export on your own data.
             </p>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-3 shrink-0">
+          <div className="flex flex-wrap items-center justify-center gap-4 shrink-0">
             <Link
               href="/contact"
               className="min-h-[48px] px-6 py-3 rounded-2xl bg-white text-[#9A3412] hover:bg-[#FFF8F2] font-bold text-sm inline-flex items-center gap-2 shadow-lg transition-colors"
             >
-              <span>Book a Free Demo</span>
+              <span>Book a 15-min walkthrough</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
             <Link
               href="/sample-report"
-              className="min-h-[48px] px-6 py-3 rounded-2xl bg-[#9A3412] hover:bg-[#7C2D12] text-white border border-white/40 font-bold text-sm inline-flex items-center gap-2 transition-colors"
+              className="min-h-[44px] px-2 py-2 text-white hover:text-orange-100 font-semibold text-sm inline-flex items-center gap-1.5 underline underline-offset-4 transition-colors"
             >
               <FileCheck2 className="w-4 h-4" aria-hidden="true" />
-              <span>Inspect Sample Form B</span>
+              <span>Open the sample report</span>
             </Link>
           </div>
         </div>
@@ -298,7 +298,7 @@ export default function FeaturesPage() {
                 Built for IS 2190 &amp; NBC 2016 Part 4 workflows
               </h3>
               <p className="mt-2 text-sm text-[#44403C] leading-relaxed">
-                Every checklist and 5-page Form B report compiles your verified inspection records, unit serials, and rectification notes. Final statutory submission must always be signed and sealed by your licensed fire-safety agency.
+                Every checklist and A4 inspection report compiles your GPS readings, unit serials, photo annexure, and GST repair quote. VigilAMC prepares the file from your inspection records. It is not a fire NOC. Your licensed agency signs and stamps it.
               </p>
             </div>
             <div className="flex items-center gap-2 text-xs font-semibold text-[#047857]">

@@ -70,7 +70,7 @@ const TECH_WORKFLOW_STEPS = [
     icon: ShieldCheck,
     title: 'Auto-Sync to Office & Form B Reports',
     description:
-      'Completed visits sync straight to the office dashboard, trigger defect work orders automatically, and feed directly into white-label 5-page Form B compliance PDFs.',
+      'Completed visits sync straight to the office dashboard, flag defect repair jobs, and feed directly into white-label A4 inspection reports on your agency letterhead.',
     highlight: 'Feeds straight into client Form B reports',
   },
 ] as const;
@@ -119,7 +119,7 @@ export default function TechnicianAppPage() {
               href="/contact"
               className="btn-flame w-full sm:w-auto min-h-[48px] px-7 py-3 rounded-2xl text-white font-bold text-[15px] inline-flex items-center justify-center gap-2 shadow-[0_12px_28px_-8px_rgba(194,65,12,0.45)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
             >
-              <span>Book a Free Demo</span>
+              <span>Book a 15-min walkthrough</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
             <Link

@@ -35,7 +35,7 @@ const DASHBOARD_MODULES: {
     id: 'OVERVIEW',
     label: 'Overview Summary',
     urlSuffix: 'Overview',
-    caption: 'Live overdue alerts, 30-day schedule queue, open repairs, and field velocity curve.',
+    caption: 'Live overdue alerts, 30-day schedule queue, open repairs, and logged inspections.',
     icon: LayoutDashboard,
   },
   {
@@ -347,38 +347,42 @@ export function AdminDashboardSection({ showDemoCta = false }: { showDemoCta?: b
             </AppleReveal>
           </div>
 
-          {/* ROW 4: Visual Left · Text Right — 5-Page White-Label Form B & Email Due Digests */}
+          {/* ROW 4: Visual Left · Text Right — Signed Inspection Report & Repair Quote */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             <AppleReveal delayMs={70} className="lg:col-span-7 order-2 lg:order-1">
-              <LightBrowserFrame url="vigilamc.com/report · 5-Page White-Label Form B">
+              <LightBrowserFrame url="vigilamc.com/sample-report · Inspection Report &amp; Quote">
                 <div className="p-4 sm:p-6 bg-[#FFFDFB] grid grid-cols-1 sm:grid-cols-12 gap-4 items-stretch">
-                  {/* White-label Form B Sheet Preview */}
+                  {/* White-label Inspection Report Preview */}
                   <div className="sm:col-span-7 rounded-xl bg-white border border-[#E7E5E4] p-4 shadow-xs flex flex-col justify-between space-y-3">
                     <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-[#E7E5E4]">
                       <div>
                         <div className="text-[10px] font-bold uppercase tracking-wider text-[#C2410C]">
-                          Your Agency Letterhead &amp; Logo
+                          Your Agency Letterhead &amp; License
                         </div>
                         <div className="text-xs font-bold text-[#1C1917] mt-0.5">
-                          STATUTORY FORM B REPORT
+                          FIRE SAFETY INSPECTION REPORT
                         </div>
                       </div>
                       <span className="px-2 py-0.5 rounded bg-[#FFF0E6] text-[#C2410C] text-[10px] font-bold">
-                        Page 1 of 5
+                        A4 Printable
                       </span>
                     </div>
                     <div className="space-y-1.5 text-[11px] text-[#44403C]">
                       <div className="flex justify-between">
-                        <span>Compliance Regime:</span>
+                        <span>Standards Reference:</span>
                         <span className="font-semibold text-[#1C1917]">NBC 2016 · IS 2190</span>
                       </div>
                       <div className="flex justify-between">
-                        <span>GPS &amp; Photo Log:</span>
+                        <span>GPS &amp; Photo Annexure:</span>
                         <span className="font-semibold text-[#047857]">Included</span>
                       </div>
                       <div className="flex justify-between">
+                        <span>GST Repair Quote:</span>
+                        <span className="font-semibold text-[#1C1917]">CO2 Refill &amp; Spares</span>
+                      </div>
+                      <div className="flex justify-between">
                         <span>Signatory Block:</span>
-                        <span className="font-semibold text-[#1C1917]">Your Seal &amp; Signature</span>
+                        <span className="font-semibold text-[#1C1917]">Client + Licensed Agency</span>
                       </div>
                     </div>
                   </div>
@@ -390,10 +394,10 @@ export function AdminDashboardSection({ showDemoCta = false }: { showDemoCta?: b
                       <span>Due-Date Email Digest</span>
                     </div>
                     <div className="text-xs text-[#1C1917] leading-relaxed">
-                      Automated 30, 15 &amp; 7-day due-date alerts and Form B PDF delivery emails sent straight to building managers.
+                      Automated 30, 15 &amp; 7-day due-date alerts and inspection report links sent straight to building managers.
                     </div>
                     <div className="text-[11px] font-semibold text-[#047857]">
-                      Delivery status tracked
+                      You still sign the report. We prepare the pages from GPS visits.
                     </div>
                   </div>
                 </div>
@@ -403,22 +407,26 @@ export function AdminDashboardSection({ showDemoCta = false }: { showDemoCta?: b
             <AppleReveal className="lg:col-span-5 space-y-4 order-1 lg:order-2">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF8F2] border border-[#FED7AA] text-xs font-bold text-[#C2410C]">
                 <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>White-Label Form B &amp; Email Digests</span>
+                <span>Inspection Report &amp; GST Quote</span>
               </div>
               <h3 className="font-sans font-bold text-[26px] sm:text-[32px] leading-[1.15] tracking-[-0.02em] text-[#1C1917]">
-                5-page white-label Form B reports &amp; automatic client alerts.
+                The basement readings come back as a report the facility head can sign.
               </h3>
               <p className="text-[16px] text-[#44403C] leading-relaxed">
-                Generate 5-page Form B compliance reports stamped with <strong>your</strong> agency logo, license number, and digital signature, and send due-date alerts and email digests to clients automatically.
+                Ten units on one building: tag, floor, GPS, pressure or weight, and the next due date. A CO2 cylinder 15.5% under weight is flagged against the IS 2190 line, and the refill is already a line on the quote. The facility head signs the quote. Your licensed representative signs the inspection.
               </p>
-              <div className="pt-2">
+              <div className="pt-2 space-y-2">
                 <Link
                   href="/sample-report"
-                  className="inline-flex items-center gap-2 text-sm font-bold text-[#C2410C] hover:text-[#9A3412] underline underline-offset-4"
+                  data-testid="home-open-sample-report-btn"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border-2 border-[#C2410C] text-sm font-bold text-[#C2410C] hover:bg-[#FFF0E6] transition-colors"
                 >
-                  <span>Inspect a live sample Form B report</span>
+                  <span>Open the sample report</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </Link>
+                <p className="text-xs text-[#57534E] leading-relaxed">
+                  VigilAMC prepares the file from your inspection records. It is not a fire NOC. You still sign it.
+                </p>
               </div>
             </AppleReveal>
           </div>
@@ -430,7 +438,7 @@ export function AdminDashboardSection({ showDemoCta = false }: { showDemoCta?: b
               href="/contact"
               className="btn-flame min-h-[48px] px-7 py-3 rounded-2xl text-white font-bold text-[15px] inline-flex items-center justify-center gap-2 shadow-[0_12px_28px_-8px_rgba(194,65,12,0.45)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
             >
-              <span>Book a Free Demo</span>
+              <span>Book a 15-min walkthrough</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
           </div>

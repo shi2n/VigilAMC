@@ -107,18 +107,19 @@ export default function RootLayout({
             })();
           `}
         </Script>
-        {/* Google Tag Manager / Google tag */}
-        <Script
-          src={`https://www.googletagmanager.com/gtm.js?id=${SITE_CONFIG.GTM_ID}`}
-          strategy="afterInteractive"
-        />
+        {/* Google Tag Manager */}
         <Script id="google-tag-init" strategy="afterInteractive">
           {`
             window.dataLayer = window.dataLayer || [];
+            window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
             function gtag(){dataLayer.push(arguments);}
             gtag('js', new Date());
           `}
         </Script>
+        <Script
+          src={`https://www.googletagmanager.com/gtm.js?id=${SITE_CONFIG.GTM_ID}`}
+          strategy="afterInteractive"
+        />
       </head>
       <body className="antialiased bg-white text-[#1C1917] min-h-screen flex flex-col font-sans selection:bg-[#EA580C] selection:text-white">
         <noscript>

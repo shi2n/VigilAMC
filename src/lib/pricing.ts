@@ -56,7 +56,7 @@ export const SUBSCRIPTION_PLANS: readonly SubscriptionPlanSpec[] = [
       '2 Technician Accounts',
       '20 Email Reports / month',
       'GPS + Asset Tag ID & Photo Proof',
-      'Form-B Compliance Report Generator',
+      'A4 Inspection Report & GST Quote Generator',
     ],
   },
   {

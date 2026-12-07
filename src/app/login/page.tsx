@@ -73,6 +73,19 @@ export default function LoginPage() {
   const [resendingForgotOtp, setResendingForgotOtp] = useState(false);
 
   useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (mode === 'SIGN_UP') {
+      document.title = 'Create Agency Account · Free Testing Access | VigilAMC';
+    } else if (mode === 'FORGOT_PASSWORD') {
+      document.title = 'Reset Password | VigilAMC';
+    } else if (mode === 'COMPLETE_PROFILE') {
+      document.title = 'Complete Agency Setup | VigilAMC';
+    } else {
+      document.title = 'Agency Login | VigilAMC';
+    }
+  }, [mode]);
+
+  useEffect(() => {
     if (signupResendCooldown <= 0) return;
     const timer = window.setInterval(() => {
       setSignupResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
@@ -1181,7 +1194,7 @@ export default function LoginPage() {
                 Proof that survives the audit.
               </h2>
               <p className="text-[11px] text-stone-200 mt-0.5">
-                Agency Workspace Login
+                {mode === 'SIGN_UP' ? 'Free Testing Access' : 'Agency Workspace Login'}
               </p>
             </div>
             <span className="inline-flex sm:hidden items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[9px] font-bold uppercase tracking-wider">
@@ -1298,8 +1311,8 @@ export default function LoginPage() {
                   : 'Log in to your VigilAMC workspace.')}
               {mode === 'SIGN_UP' &&
                 (signupStep === 'verify_otp'
-                  ? `Enter the verification code sent to ${signupNormalizedEmail} to activate your agency account.`
-                  : 'Enter your details and verify your email with an OTP code to start free testing access.')}
+                  ? `Enter the verification code sent to ${signupNormalizedEmail} to open your clean agency workspace.`
+                  : 'Create an agency account and verify your email with an OTP code. You start with a clean workspace ready for your first building or Excel register.')}
               {mode === 'FORGOT_PASSWORD' &&
                 (forgotStep === 'email'
                   ? 'Enter your registered email to receive a password recovery code.'

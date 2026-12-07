@@ -25,7 +25,7 @@ export function TrioOverviewSection() {
             id="trio-heading"
             className="font-sans font-bold text-[32px] sm:text-[42px] lg:text-[48px] leading-[1.1] tracking-[-0.03em] text-[#1C1917]"
           >
-            Three products. One platform.
+            One record for the field, the office, and the building.
           </h2>
           <p className="mt-4 text-[17px] sm:text-[18px] text-[#44403C] max-w-[580px] mx-auto leading-relaxed">
             Your field technicians, office coordinators, and building clients all work from the same live compliance record.
@@ -66,7 +66,7 @@ export function TrioOverviewSection() {
                   Technician App
                 </h3>
                 <p className="mt-2 text-[15px] text-[#44403C] leading-relaxed">
-                  Offline-first Android and iOS app built for basements, shafts, and industrial sites.
+                  A basement with no signal still gets a finished checklist and a GPS photo.
                 </p>
 
                 <div className="mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-[#C2410C] group-hover:translate-x-1 transition-transform">
@@ -114,7 +114,7 @@ export function TrioOverviewSection() {
                   Admin Dashboard
                 </h3>
                 <p className="mt-2 text-[15px] text-[#44403C] leading-relaxed">
-                  Command centre for AMC cycles, equipment, repairs, teams, and Form B.
+                  Overdue units, open repairs, and who is on site, on one desk.
                 </p>
 
                 <div className="mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-[#C2410C] group-hover:translate-x-1 transition-transform">
@@ -133,7 +133,7 @@ export function TrioOverviewSection() {
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" aria-hidden="true" />
-                    <span>5-page white-label Form B PDFs</span>
+                    <span>Inspection reports on your agency letterhead</span>
                   </li>
                 </ul>
               </div>
@@ -162,7 +162,8 @@ export function TrioOverviewSection() {
                   Client Portal
                 </h3>
                 <p className="mt-2 text-[15px] text-[#44403C] leading-relaxed">
-                  A shared login where society committees and facility heads check status and download reports themselves.
+                  The facility head downloads the report from their login, and the receipt is timestamped.{' '}
+                  <span className="font-semibold text-[#C2410C]">Included on Pro and Advanced.</span>
                 </p>
 
                 <div className="mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-[#C2410C] group-hover:translate-x-1 transition-transform">
