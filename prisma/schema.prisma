@@ -1149,4 +1149,37 @@ model AdminAuditLog {
   @@map("admin_audit_logs")
 }
 
+model SuperAdminCredential {
+  id             String                   @id @default(cuid())
+  username       String                   @unique
+  displayName    String                   @default("Super Admin") @map("display_name")
+  passwordHash   String                   @map("password_hash")
+  otpEmail       String                   @map("otp_email")
+  isActive       Boolean                  @default(true) @map("is_active")
+  failedAttempts Int                      @default(0) @map("failed_attempts")
+  lockedUntil    DateTime?                @map("locked_until")
+  lastLoginAt    DateTime?                @map("last_login_at")
+  createdAt      DateTime                 @default(now()) @map("created_at")
+  updatedAt      DateTime                 @updatedAt @map("updated_at")
+  otpChallenges  SuperAdminOtpChallenge[]
+
+  @@map("super_admin_credentials")
+}
+
+model SuperAdminOtpChallenge {
+  id           String               @id @default(cuid())
+  credentialId String               @map("credential_id")
+  credential   SuperAdminCredential @relation(fields: [credentialId], references: [id], onDelete: Cascade)
+  otpHash      String               @map("otp_hash")
+  expiresAt    DateTime             @map("expires_at")
+  attempts     Int                  @default(0)
+  consumedAt   DateTime?            @map("consumed_at")
+  ipAddress    String?              @map("ip_address")
+  createdAt    DateTime             @default(now()) @map("created_at")
+
+  @@index([credentialId])
+  @@index([expiresAt])
+  @@map("super_admin_otp_challenges")
+}
+
 

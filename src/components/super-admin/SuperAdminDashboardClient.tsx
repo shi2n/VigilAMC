@@ -23,7 +23,6 @@ import {
   Lock,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { createClient } from '@/lib/supabase/client';
 import {
   AdminAuditLogRow,
   AdminCouponRow,
@@ -53,7 +52,6 @@ interface SuperAdminDashboardClientProps {
 export function SuperAdminDashboardClient({
   currentAdmin,
 }: SuperAdminDashboardClientProps) {
-  const supabase = useMemo(() => createClient(), []);
   const [activeSection, setActiveSection] = useState<SuperAdminSection>('OVERVIEW');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [globalSearch, setGlobalSearch] = useState('');
@@ -71,7 +69,7 @@ export function SuperAdminDashboardClient({
   const [usersError, setUsersError] = useState<string | null>(null);
   const [tenantFilter, setTenantFilter] = useState<'ALL' | 'PAID' | 'TRIAL' | 'PENDING' | 'SUSPENDED'>('ALL');
   const [planFilter, setPlanFilter] = useState<'ALL' | 'FREE' | 'BASIC' | 'PRO' | 'ADVANCED' | 'ENTERPRISE'>('ALL');
-  const [roleFilter, setRoleFilter] = useState<'ALL' | 'ORG_ADMIN' | 'SUPER_ADMIN' | 'TECHNICIAN' | 'USER'>('ALL');
+  const [roleFilter, setRoleFilter] = useState<'ALL' | 'ORG_ADMIN' | 'TECHNICIAN' | 'USER'>('ALL');
   const [quickPlanBusyId, setQuickPlanBusyId] = useState<string | null>(null);
   const [featureBusyKey, setFeatureBusyKey] = useState<string | null>(null);
 
@@ -98,15 +96,9 @@ export function SuperAdminDashboardClient({
   const [confirmError, setConfirmError] = useState<string | null>(null);
 
   const getAuthHeaders = useCallback(async (): Promise<Record<string, string>> => {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
-    const headers: Record<string, string> = {};
-    if (session?.access_token) {
-      headers['Authorization'] = `Bearer ${session.access_token}`;
-    }
-    return headers;
-  }, [supabase]);
+    // Super Admin API routes authenticate strictly via the HttpOnly vigil_super_admin_session cookie
+    return {};
+  }, []);
 
   const fetchOverview = useCallback(async () => {
     setOverviewLoading(true);
@@ -116,7 +108,7 @@ export function SuperAdminDashboardClient({
       const res = await fetch('/api/admin/overview', { headers, cache: 'no-store' });
       const json = await res.json().catch(() => ({}));
       if (res.status === 401) {
-        window.location.href = '/login?redirect=/super-admin';
+        window.location.href = '/super-admin';
         return;
       }
       if (!res.ok || !json.success) {
@@ -140,7 +132,7 @@ export function SuperAdminDashboardClient({
       const res = await fetch('/api/admin/users?limit=200', { headers, cache: 'no-store' });
       const json = await res.json().catch(() => ({}));
       if (res.status === 401) {
-        window.location.href = '/login?redirect=/super-admin';
+        window.location.href = '/super-admin';
         return;
       }
       if (!res.ok || !json.success) {
@@ -446,12 +438,13 @@ export function SuperAdminDashboardClient({
   };
 
   const handleSignOut = async () => {
-    await supabase.auth.signOut().catch(() => {});
-    window.location.href = '/login';
+    await fetch('/api/admin/auth/logout', { method: 'POST' }).catch(() => {});
+    window.location.href = '/super-admin';
   };
 
   const adminDisplayName =
-    currentAdmin.fullName?.trim() || currentAdmin.email.split('@')[0] || 'Super Admin';
+    currentAdmin.fullName?.trim() || currentAdmin.username || 'Super Admin';
+  const adminHandle = `@${currentAdmin.username || 'owner'}`;
   const adminInitials = adminDisplayName
     .split(/\s+/)
     .filter(Boolean)
@@ -570,7 +563,7 @@ export function SuperAdminDashboardClient({
               {adminDisplayName}
             </span>
             <span className="text-xs text-[#52525B] truncate">
-              {currentAdmin.email}
+              {adminHandle} · Control Plane
             </span>
           </div>
         </div>
@@ -660,7 +653,6 @@ export function SuperAdminDashboardClient({
               >
                 <option value="ALL">Role: All</option>
                 <option value="ORG_ADMIN">Agency Admin</option>
-                <option value="SUPER_ADMIN">Super Admin</option>
                 <option value="TECHNICIAN">Technician</option>
                 <option value="USER">User</option>
               </select>

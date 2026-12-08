@@ -471,7 +471,6 @@ export function UserDetailDrawer({
                       <option value="USER">USER</option>
                       <option value="TECHNICIAN">TECHNICIAN</option>
                       <option value="CLIENT">CLIENT</option>
-                      <option value="SUPER_ADMIN">SUPER_ADMIN</option>
                     </select>
                     <button
                       type="button"

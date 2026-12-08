@@ -356,30 +356,6 @@ export function AdminSidebar({
         })}
       </div>
 
-      {/* Super Admin Shortcut (only visible to SUPER_ADMIN accounts) */}
-      {userProfile?.role === 'SUPER_ADMIN' && (
-        <div className={`px-2.5 pb-2 shrink-0 ${collapsed ? 'flex justify-center' : ''}`}>
-          <Link
-            href="/super-admin"
-            onClick={() => onCloseMobile()}
-            className={`flex items-center rounded-xl text-xs font-bold bg-[#FFF0E6] text-[#C2410C] border border-[#FED7AA] hover:bg-[#EA580C] hover:text-white transition-colors ${
-              collapsed ? 'justify-center p-2.5 w-10 h-10' : 'justify-between px-3 py-2 w-full'
-            }`}
-            title="Super Admin Console"
-          >
-            <span className="flex items-center gap-2 min-w-0">
-              <ShieldCheck className="w-4 h-4 shrink-0" />
-              {!collapsed && <span className="truncate">Super Admin</span>}
-            </span>
-            {!collapsed && (
-              <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-white/80 text-[#C2410C]">
-                RBAC
-              </span>
-            )}
-          </Link>
-        </div>
-      )}
-
       {/* Admin User Profile & Sign Out Footer */}
       <div className={`border-t border-[#1C1917]/10 bg-white/45 shrink-0 ${collapsed ? 'p-2.5' : 'p-3.5 space-y-2'}`}>
         <div className={`flex items-center ${collapsed ? 'flex-col gap-2 justify-center' : 'justify-between gap-2 min-w-0'}`}>

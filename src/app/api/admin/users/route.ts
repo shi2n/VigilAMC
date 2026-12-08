@@ -41,8 +41,11 @@ export async function GET(request: Request) {
       where.status = { in: ['SUSPENDED', 'INACTIVE'] };
     }
 
-    if (parsed.role !== 'ALL') {
+    // Never expose SUPER_ADMIN rows in the customer user directory
+    if (parsed.role !== 'ALL' && parsed.role !== 'SUPER_ADMIN') {
       where.role = parsed.role;
+    } else {
+      where.role = { not: 'SUPER_ADMIN' };
     }
 
     if (parsed.search) {

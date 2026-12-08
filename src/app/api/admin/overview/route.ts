@@ -33,10 +33,10 @@ export async function GET(request: Request) {
       syncFailedCount,
       syncPendingCount,
     ] = await Promise.all([
-      (db as any).userProfile.count(),
-      (db as any).userProfile.count({ where: { status: 'PENDING' } }),
-      (db as any).userProfile.count({ where: { status: { in: ['APPROVED', 'ACTIVE'] } } }),
-      (db as any).userProfile.count({ where: { status: { in: ['SUSPENDED', 'INACTIVE'] } } }),
+      (db as any).userProfile.count({ where: { role: { not: 'SUPER_ADMIN' } } }),
+      (db as any).userProfile.count({ where: { status: 'PENDING', role: { not: 'SUPER_ADMIN' } } }),
+      (db as any).userProfile.count({ where: { status: { in: ['APPROVED', 'ACTIVE'] }, role: { not: 'SUPER_ADMIN' } } }),
+      (db as any).userProfile.count({ where: { status: { in: ['SUSPENDED', 'INACTIVE'] }, role: { not: 'SUPER_ADMIN' } } }),
       (db as any).userProfile.count({
         where: { role: 'TECHNICIAN', status: { in: ['APPROVED', 'ACTIVE'] } },
       }),

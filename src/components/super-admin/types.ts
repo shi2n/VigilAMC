@@ -1,5 +1,6 @@
 export interface SuperAdminIdentity {
   id: string;
+  username?: string;
   email: string;
   fullName: string | null;
   role: 'SUPER_ADMIN';

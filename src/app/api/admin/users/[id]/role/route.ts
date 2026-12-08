@@ -42,11 +42,11 @@ export async function PATCH(
       );
     }
 
-    // SELF-PROTECTION: Prevent a SUPER_ADMIN from removing their own SUPER_ADMIN role
-    if (targetUser.id === admin.id && parsed.role !== 'SUPER_ADMIN') {
+    // SELF-PROTECTION: Prevent modifying own credential or assigning SUPER_ADMIN via customer role endpoint
+    if (targetUser.id === admin.id) {
       return NextResponse.json(
         {
-          error: 'Self-protection active: You cannot remove your own SUPER_ADMIN role.',
+          error: 'Self-protection active: You cannot modify your own Super Admin role.',
           code: 'SELF_PROTECTION_BLOCKED',
         },
         { status: 400, headers: SUPER_ADMIN_NO_STORE_HEADERS }

@@ -1,9 +1,13 @@
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
-import { headers } from 'next/headers';
+import { headers, cookies } from 'next/headers';
 import { ZodError } from 'zod';
 import { db } from '@/lib/db';
-import { createServerSupabaseClient } from '@/lib/supabase/server';
-import { extractSupabaseTokenFromCookies, sanitizeProfile } from '@/lib/techSession';
+import { extractCookie } from '@/lib/techSession';
+
+export const SUPER_ADMIN_SESSION_COOKIE = 'vigil_super_admin_session';
+export const SUPER_ADMIN_DEFAULT_TTL_SECONDS = 12 * 60 * 60; // 12 hours
+export const SUPER_ADMIN_EXTENDED_TTL_SECONDS = 24 * 60 * 60; // 24 hours
 
 export const SUPER_ADMIN_NO_STORE_HEADERS = {
   'Cache-Control': 'no-store, no-cache, must-revalidate, private',
@@ -25,12 +29,131 @@ export class SuperAdminAuthError extends Error {
 export interface SuperAdminContext {
   admin: {
     id: string;
-    email: string;
+    username: string;
+    email: string; // Stores username identifier only — never leaks private OTP inbox email
     fullName: string | null;
     role: 'SUPER_ADMIN';
     status: string;
   };
   ipAddress: string | null;
+}
+
+export interface SuperAdminSessionPayload {
+  credentialId: string;
+  username: string;
+  role: 'SUPER_ADMIN';
+  iat: number;
+  exp: number;
+}
+
+function getSuperAdminSessionSecret(): string {
+  const dedicated = process.env.SUPER_ADMIN_SESSION_SECRET;
+  if (dedicated && dedicated.trim().length >= 16) {
+    return dedicated.trim();
+  }
+
+  const base =
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.DATABASE_URL;
+  if (base) {
+    return crypto
+      .createHmac('sha256', 'vigilamc:super-admin-session:v2')
+      .update(base)
+      .digest('hex');
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('CRITICAL: Missing server signing secret for Super Admin sessions.');
+  }
+  return 'vigilamc-dev-only-super-admin-secret';
+}
+
+export function signSuperAdminSessionToken(
+  payload: { credentialId: string; username: string },
+  ttlSeconds: number = SUPER_ADMIN_DEFAULT_TTL_SECONDS
+): string {
+  const now = Math.floor(Date.now() / 1000);
+  const fullPayload: SuperAdminSessionPayload = {
+    credentialId: payload.credentialId,
+    username: payload.username,
+    role: 'SUPER_ADMIN',
+    iat: now,
+    exp: now + ttlSeconds,
+  };
+  const payloadB64 = Buffer.from(JSON.stringify(fullPayload)).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getSuperAdminSessionSecret())
+    .update(payloadB64)
+    .digest('base64url');
+  return `${payloadB64}.${sig}`;
+}
+
+export function verifySuperAdminSessionToken(
+  token: string
+): SuperAdminSessionPayload | null {
+  if (!token || typeof token !== 'string' || !token.includes('.')) {
+    return null;
+  }
+  try {
+    const [payloadB64, sig] = token.split('.');
+    if (!payloadB64 || !sig) return null;
+
+    const expectedSig = crypto
+      .createHmac('sha256', getSuperAdminSessionSecret())
+      .update(payloadB64)
+      .digest('base64url');
+
+    const sigBuf = Buffer.from(sig);
+    const expBuf = Buffer.from(expectedSig);
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      return null;
+    }
+
+    const decoded = Buffer.from(payloadB64, 'base64url').toString('utf8');
+    const parsed = JSON.parse(decoded) as SuperAdminSessionPayload;
+    if (
+      !parsed ||
+      !parsed.credentialId ||
+      !parsed.username ||
+      parsed.role !== 'SUPER_ADMIN' ||
+      typeof parsed.exp !== 'number'
+    ) {
+      return null;
+    }
+
+    if (parsed.exp < Math.floor(Date.now() / 1000)) {
+      return null;
+    }
+
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function setSuperAdminSessionCookie(
+  response: NextResponse,
+  token: string,
+  maxAgeSeconds: number = SUPER_ADMIN_DEFAULT_TTL_SECONDS
+) {
+  response.cookies.set(SUPER_ADMIN_SESSION_COOKIE, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: maxAgeSeconds,
+  });
+}
+
+export function clearSuperAdminSessionCookie(response: NextResponse) {
+  response.cookies.set(SUPER_ADMIN_SESSION_COOKIE, '', {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 0,
+  });
 }
 
 export function extractClientIp(req?: Request): string | null {
@@ -50,121 +173,67 @@ export function extractClientIp(req?: Request): string | null {
   }
 }
 
-/**
- * Resolves the verified Supabase Auth user from Bearer JWT or SSR cookies.
- * Never accepts technician HMAC cookies or unverified client claims.
- */
-export async function resolveSupabaseAuthUser(req?: Request) {
-  const supabase = createServerSupabaseClient();
-
-  let authHeader =
-    req?.headers?.get('authorization') || req?.headers?.get('Authorization') || '';
-  if (!authHeader) {
-    try {
-      const headerStore = headers();
-      authHeader =
-        headerStore.get('authorization') || headerStore.get('Authorization') || '';
-    } catch {
-      // Outside Next.js request headers context
-    }
+function readSuperAdminCookie(req?: Request): string | null {
+  const fromReq = extractCookie(req, SUPER_ADMIN_SESSION_COOKIE);
+  if (fromReq) return fromReq;
+  try {
+    return cookies().get(SUPER_ADMIN_SESSION_COOKIE)?.value || null;
+  } catch {
+    return null;
   }
-
-  if (authHeader.startsWith('Bearer ')) {
-    const token = authHeader.slice(7).trim();
-    if (token) {
-      const { data, error } = await supabase.auth.getUser(token);
-      if (!error && data?.user) {
-        return data.user;
-      }
-    }
-  }
-
-  const cookieToken = extractSupabaseTokenFromCookies(req);
-  if (cookieToken) {
-    const { data, error } = await supabase.auth.getUser(cookieToken);
-    if (!error && data?.user) {
-      return data.user;
-    }
-  }
-
-  const { data, error } = await supabase.auth.getUser();
-  if (!error && data?.user) {
-    return data.user;
-  }
-
-  return null;
 }
 
 export type SuperAdminSessionCheck =
   | { ok: true; context: SuperAdminContext }
-  | { ok: false; reason: 'UNAUTHENTICATED' | 'FORBIDDEN' | 'SUSPENDED'; email?: string };
+  | { ok: false; reason: 'UNAUTHENTICATED' | 'FORBIDDEN' | 'SUSPENDED' };
 
 /**
- * Server-side Super Admin session check (safe for Server Components and Route Handlers).
- * Always reads fresh role & status directly from PostgreSQL UserProfile.
+ * Strict server-side Super Admin session check.
+ * ONLY accepts an HttpOnly HMAC-signed session cookie issued after passing
+ * Username + Password + Email OTP verification, verified live against PostgreSQL.
+ * Regular Supabase user sessions and technician sessions are never accepted.
  */
 export async function checkSuperAdminSession(
   req?: Request
 ): Promise<SuperAdminSessionCheck> {
-  const authUser = await resolveSupabaseAuthUser(req);
-  if (!authUser) {
+  const rawToken = readSuperAdminCookie(req);
+  if (!rawToken) {
     return { ok: false, reason: 'UNAUTHENTICATED' };
   }
 
-  let profile = await (db as any).userProfile.findUnique({
-    where: { id: authUser.id },
+  const payload = verifySuperAdminSessionToken(rawToken);
+  if (!payload) {
+    return { ok: false, reason: 'UNAUTHENTICATED' };
+  }
+
+  const credential = await (db as any).superAdminCredential.findUnique({
+    where: { id: payload.credentialId },
     select: {
       id: true,
-      email: true,
-      fullName: true,
-      role: true,
-      status: true,
+      username: true,
+      displayName: true,
+      isActive: true,
     },
   });
 
-  if (!profile && authUser.email) {
-    const normalizedEmail = authUser.email.trim().toLowerCase();
-    const isVerified = Boolean(
-      (authUser as any).email_confirmed_at ||
-        (authUser as any).confirmed_at ||
-        authUser.app_metadata?.provider === 'google'
-    );
-    if (isVerified) {
-      profile = await (db as any).userProfile.findUnique({
-        where: { email: normalizedEmail },
-        select: {
-          id: true,
-          email: true,
-          fullName: true,
-          role: true,
-          status: true,
-        },
-      });
-    }
+  if (!credential) {
+    return { ok: false, reason: 'UNAUTHENTICATED' };
   }
 
-  if (!profile) {
-    return { ok: false, reason: 'FORBIDDEN', email: authUser.email || undefined };
+  if (!credential.isActive) {
+    return { ok: false, reason: 'SUSPENDED' };
   }
 
-  if (profile.status === 'SUSPENDED' || profile.status === 'INACTIVE') {
-    return { ok: false, reason: 'SUSPENDED', email: profile.email };
-  }
-
-  if (profile.role !== 'SUPER_ADMIN') {
-    return { ok: false, reason: 'FORBIDDEN', email: profile.email };
-  }
-
-  const safe = sanitizeProfile(profile);
   return {
     ok: true,
     context: {
       admin: {
-        id: safe.id,
-        email: safe.email,
-        fullName: safe.fullName || null,
+        id: credential.id,
+        username: credential.username,
+        email: credential.username, // Intentionally never expose private OTP inbox email
+        fullName: credential.displayName || 'Super Admin',
         role: 'SUPER_ADMIN',
-        status: safe.status,
+        status: 'ACTIVE',
       },
       ipAddress: extractClientIp(req),
     },
@@ -173,8 +242,6 @@ export async function checkSuperAdminSession(
 
 /**
  * Strict server-side guard for all Super Admin API routes and server actions.
- * - Unauthenticated callers receive 401 Unauthorized.
- * - Authenticated callers without role === 'SUPER_ADMIN' receive 403 Forbidden immediately.
  */
 export async function requireSuperAdmin(req?: Request): Promise<SuperAdminContext> {
   const result = await checkSuperAdminSession(req);
@@ -182,16 +249,9 @@ export async function requireSuperAdmin(req?: Request): Promise<SuperAdminContex
     if (result.reason === 'UNAUTHENTICATED') {
       throw new SuperAdminAuthError(401, 'Unauthorized', 'UNAUTHORIZED');
     }
-    if (result.reason === 'SUSPENDED') {
-      throw new SuperAdminAuthError(
-        403,
-        'Forbidden: Your account has been suspended.',
-        'ACCOUNT_SUSPENDED'
-      );
-    }
     throw new SuperAdminAuthError(
       403,
-      'Forbidden: Super Admin privileges required.',
+      'Forbidden: Super Admin access is disabled.',
       'FORBIDDEN'
     );
   }

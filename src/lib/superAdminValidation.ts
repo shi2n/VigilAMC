@@ -67,8 +67,34 @@ export const updateUserStatusSchema = z.object({
   ).optional(),
 });
 
+export const superAdminLoginSchema = z.object({
+  username: z
+    .string()
+    .trim()
+    .min(3, 'Username is required')
+    .max(64, 'Invalid username')
+    .transform((s) => s.toLowerCase()),
+  password: z
+    .string()
+    .min(6, 'Password is required')
+    .max(128, 'Invalid password'),
+});
+
+export const superAdminVerifyOtpSchema = z.object({
+  challengeId: z
+    .string()
+    .trim()
+    .min(4, 'Verification session expired. Sign in again.')
+    .max(128),
+  otp: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Enter the 6-digit verification code'),
+  trustBrowser: z.boolean().optional().default(true),
+});
+
 export const updateUserRoleSchema = z.object({
-  role: z.enum(['USER', 'ORG_ADMIN', 'TECHNICIAN', 'CLIENT', 'SUPER_ADMIN']),
+  role: z.enum(['USER', 'ORG_ADMIN', 'TECHNICIAN', 'CLIENT']),
 });
 
 export const updateUserSubscriptionSchema = z.object({
