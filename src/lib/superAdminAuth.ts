@@ -6,6 +6,7 @@ import { db } from '@/lib/db';
 import { extractCookie } from '@/lib/techSession';
 
 export const SUPER_ADMIN_SESSION_COOKIE = 'vigil_super_admin_session';
+export const SUPABASE_OTP_SENTINEL = 'SUPABASE_AUTH_OTP';
 export const SUPER_ADMIN_DEFAULT_TTL_SECONDS = 12 * 60 * 60; // 12 hours
 export const SUPER_ADMIN_EXTENDED_TTL_SECONDS = 24 * 60 * 60; // 24 hours
 

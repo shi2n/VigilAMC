@@ -88,9 +88,9 @@ export function SuperAdminLoginClient() {
     e.preventDefault();
     setErrorMsg(null);
 
-    const cleanOtp = otp.replace(/\D/g, '').slice(0, 6);
-    if (cleanOtp.length !== 6) {
-      const msg = 'Enter the 6-digit verification code.';
+    const cleanOtp = otp.replace(/\D/g, '').slice(0, 8);
+    if (cleanOtp.length < 6 || cleanOtp.length > 8) {
+      const msg = 'Enter the 6 to 8 digit verification code.';
       setErrorMsg(msg);
       toast.error(msg);
       return;
@@ -258,7 +258,7 @@ export function SuperAdminLoginClient() {
                   htmlFor="sa-otp"
                   className="text-xs font-semibold text-[#18181B]"
                 >
-                  6-Digit Verification Code
+                  Verification Code
                 </label>
                 <input
                   id="sa-otp"
@@ -267,10 +267,10 @@ export function SuperAdminLoginClient() {
                   autoComplete="one-time-code"
                   autoFocus
                   required
-                  maxLength={6}
+                  maxLength={8}
                   value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="000000"
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                  placeholder="Enter code from inbox"
                   disabled={loading}
                   className="px-3.5 py-3 rounded-lg border border-[#E4DDD4] bg-[#FAF7F2] font-mono text-lg font-bold text-center text-[#18181B] tracking-[0.35em] tabular-nums placeholder:tracking-normal placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:text-[#71717A] focus:outline-none focus:border-[#C84B11] focus:bg-white"
                 />
@@ -290,7 +290,7 @@ export function SuperAdminLoginClient() {
 
               <button
                 type="submit"
-                disabled={loading || otp.length !== 6}
+                disabled={loading || otp.length < 6}
                 className="mt-1 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#C84B11] hover:bg-[#9F390A] text-white text-sm font-semibold transition-colors disabled:opacity-60"
               >
                 {loading && <Loader2 className="w-4 h-4 animate-spin" />}

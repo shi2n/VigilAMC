@@ -89,7 +89,7 @@ export const superAdminVerifyOtpSchema = z.object({
   otp: z
     .string()
     .trim()
-    .regex(/^\d{6}$/, 'Enter the 6-digit verification code'),
+    .regex(/^\d{6,8}$/, 'Enter the 6 to 8 digit verification code'),
   trustBrowser: z.boolean().optional().default(true),
 });
 

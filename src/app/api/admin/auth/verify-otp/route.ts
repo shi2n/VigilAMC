@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
 import { db } from '@/lib/db';
 import { verifyPin } from '@/lib/techSession';
 import {
@@ -9,6 +10,7 @@ import {
   SUPER_ADMIN_DEFAULT_TTL_SECONDS,
   SUPER_ADMIN_EXTENDED_TTL_SECONDS,
   SUPER_ADMIN_NO_STORE_HEADERS,
+  SUPABASE_OTP_SENTINEL,
 } from '@/lib/superAdminAuth';
 import { superAdminVerifyOtpSchema } from '@/lib/superAdminValidation';
 import { writeAdminAuditLog } from '@/lib/superAdminAudit';
@@ -16,6 +18,46 @@ import { writeAdminAuditLog } from '@/lib/superAdminAudit';
 export const dynamic = 'force-dynamic';
 
 const MAX_OTP_ATTEMPTS = 5;
+
+function getServerSupabasePublicClient() {
+  const envUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || '';
+  const supabaseUrl =
+    envUrl && !envUrl.includes('hkjaaqpfkpflifqekztk')
+      ? envUrl
+      : 'https://hgsgboleolmgrggzodxa.supabase.co';
+
+  const envKey =
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.SUPABASE_PUBLISHABLE_KEY ||
+    '';
+  const supabaseKey =
+    envKey && !envUrl.includes('hkjaaqpfkpflifqekztk')
+      ? envKey
+      : 'sb_publishable_r6t5us-FRTOa2Pogh7XBEg_gEvUQ4he';
+
+  return createClient(supabaseUrl, supabaseKey, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+    },
+  });
+}
+
+async function verifySupabaseEmailOtp(email: string, otp: string): Promise<boolean> {
+  const supabase = getServerSupabasePublicClient();
+  const types: Array<'email' | 'magiclink'> = ['email', 'magiclink'];
+  for (const type of types) {
+    const { data, error } = await supabase.auth.verifyOtp({
+      email,
+      token: otp,
+      type,
+    });
+    if (!error && (data?.user || data?.session)) {
+      return true;
+    }
+  }
+  return false;
+}
 
 export async function POST(request: Request) {
   try {
@@ -31,6 +73,7 @@ export async function POST(request: Request) {
             id: true,
             username: true,
             displayName: true,
+            otpEmail: true,
             isActive: true,
           },
         },
@@ -72,7 +115,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const isMatch = verifyPin(otp, challenge.otpHash);
+    const isMatch =
+      challenge.otpHash === SUPABASE_OTP_SENTINEL
+        ? await verifySupabaseEmailOtp(challenge.credential.otpEmail, otp)
+        : verifyPin(otp, challenge.otpHash);
+
     if (!isMatch) {
       await (db as any).superAdminOtpChallenge.update({
         where: { id: challenge.id },
@@ -116,7 +163,10 @@ export async function POST(request: Request) {
       ipAddress,
       actionDetails: {
         username: challenge.credential.username,
-        method: 'USERNAME_PASSWORD_EMAIL_OTP',
+        method:
+          challenge.otpHash === SUPABASE_OTP_SENTINEL
+            ? 'USERNAME_PASSWORD_SUPABASE_OTP'
+            : 'USERNAME_PASSWORD_EMAIL_OTP',
       },
     });
 
