@@ -33,6 +33,8 @@ export interface OverviewMetrics {
   totalCoupons: number;
   totalCouponRedemptions: number;
   adminEvents24h: number;
+  totalContactsCount?: number;
+  newContactsCount?: number;
   syncHealth: SyncHealthMetrics;
 }
 
@@ -145,6 +147,64 @@ export interface SyncQueueRow {
   organizationName: string;
   createdAt: string;
   syncedAt: string | null;
+}
+
+export interface ContactEnquiryRow {
+  id: string;
+  type: string; // DEMO, CONTACT, QUICK_INQUIRY, NEWSLETTER
+  name: string | null;
+  company: string | null;
+  email: string;
+  phone: string | null;
+  city: string | null;
+  message: string | null;
+  facilityType: string | null;
+  assetCount: string | null;
+  preferredDate: string | null;
+  preferredTime: string | null;
+  source: string | null;
+  status: 'NEW' | 'CONTACTED' | 'CONVERTED' | 'ARCHIVED' | string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InvestorLeadRow {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  city: string | null;
+  country: string | null;
+  investorType: string;
+  organization: string | null;
+  investmentRange: string | null;
+  investmentTimeline: string | null;
+  interestMessage: string | null;
+  status: string;
+  createdAt: string;
+}
+
+export interface NewsletterRow {
+  id: string;
+  email: string;
+  source: string;
+  createdAt: string;
+}
+
+export function formatRelativeTime(value?: string | null): string {
+  if (!value) return '';
+  const ts = new Date(value).getTime();
+  if (!Number.isFinite(ts)) return '';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return 'just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDays = Math.floor(diffHr / 24);
+  if (diffDays < 30) return `${diffDays}d ago`;
+  const diffMonths = Math.floor(diffDays / 30);
+  return `${diffMonths}mo ago`;
 }
 
 export function formatAdminDate(value?: string | null, emptyLabel = 'Not set'): string {

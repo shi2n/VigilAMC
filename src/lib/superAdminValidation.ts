@@ -97,6 +97,34 @@ export const updateUserRoleSchema = z.object({
   role: z.enum(['USER', 'ORG_ADMIN', 'TECHNICIAN', 'CLIENT']),
 });
 
+export const createAdminUserSchema = z.object({
+  fullName: z.string().trim().min(2, 'Full name is required').max(120),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email('Enter a valid email address')
+    .max(160),
+  password: z
+    .string()
+    .min(6, 'Password must be at least 6 characters')
+    .max(128),
+  phone: z.preprocess(emptyToNull, z.string().trim().max(32).nullable()).optional(),
+  agencyName: z.preprocess(emptyToNull, z.string().trim().max(160).nullable()).optional(),
+  city: z.preprocess(emptyToNull, z.string().trim().max(80).nullable()).optional(),
+  state: z.preprocess(emptyToNull, z.string().trim().max(80).nullable()).optional(),
+  licenseNumber: z.preprocess(emptyToNull, z.string().trim().max(100).nullable()).optional(),
+  gstin: z.preprocess(emptyToNull, z.string().trim().max(32).nullable()).optional(),
+  role: z.enum(['ORG_ADMIN', 'USER', 'TECHNICIAN', 'CLIENT']).default('ORG_ADMIN'),
+  status: z.enum(['APPROVED', 'PENDING']).default('APPROVED'),
+  plan: z.enum(['FREE', 'BASIC', 'PRO', 'ADVANCED', 'ENTERPRISE']).default('FREE'),
+  expiresAt: optionalNullableDateString.optional().default(null),
+});
+
+export const updateContactStatusSchema = z.object({
+  status: z.enum(['NEW', 'CONTACTED', 'CONVERTED', 'ARCHIVED']),
+});
+
 export const updateUserSubscriptionSchema = z.object({
   plan: z.enum(['FREE', 'BASIC', 'PRO', 'ADVANCED', 'ENTERPRISE']),
   status: z

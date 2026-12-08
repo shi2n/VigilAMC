@@ -1,12 +1,18 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import {
   requireSuperAdmin,
   handleSuperAdminError,
   SUPER_ADMIN_NO_STORE_HEADERS,
 } from '@/lib/superAdminAuth';
-import { userListQuerySchema } from '@/lib/superAdminValidation';
+import {
+  userListQuerySchema,
+  createAdminUserSchema,
+} from '@/lib/superAdminValidation';
+import { writeAdminAuditLog } from '@/lib/superAdminAudit';
 import { getPlanConfig, isSubscriptionActive, normalizePlanId } from '@/lib/plans';
+import { addCalendarMonths } from '@/lib/dates';
 
 export const dynamic = 'force-dynamic';
 
@@ -205,5 +211,158 @@ export async function GET(request: Request) {
     );
   } catch (error) {
     return handleSuperAdminError(error, 'Failed to fetch users directory.');
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const { admin, ipAddress } = await requireSuperAdmin(request);
+    const body = await request.json().catch(() => null);
+    const parsed = createAdminUserSchema.parse(body);
+
+    const existing = await (db as any).userProfile.findUnique({
+      where: { email: parsed.email },
+      select: { id: true },
+    });
+
+    if (existing) {
+      return NextResponse.json(
+        { error: `An account with email "${parsed.email}" already exists.`, code: 'CONFLICT' },
+        { status: 409, headers: SUPER_ADMIN_NO_STORE_HEADERS }
+      );
+    }
+
+    const planConfig = getPlanConfig(parsed.plan);
+    const orgName =
+      (parsed.agencyName || '').trim() || `${parsed.fullName}'s Fire Safety AMC`;
+
+    // 1. Provision in Supabase Auth first so we get the authoritative UUID
+    const supabaseAdmin = getSupabaseAdmin();
+    const { data: createdAuth, error: createAuthError } =
+      await supabaseAdmin.auth.admin.createUser({
+        email: parsed.email,
+        password: parsed.password,
+        email_confirm: true,
+        app_metadata: {
+          role: parsed.role,
+        },
+        user_metadata: {
+          full_name: parsed.fullName,
+          phone: parsed.phone || '',
+          agency_name: orgName,
+          company_name: orgName,
+        },
+      });
+
+    if (createAuthError || !createdAuth?.user?.id) {
+      const lower = (createAuthError?.message || '').toLowerCase();
+      if (lower.includes('already') || lower.includes('registered') || lower.includes('exists')) {
+        return NextResponse.json(
+          { error: `Email "${parsed.email}" is already registered in authentication.`, code: 'CONFLICT' },
+          { status: 409, headers: SUPER_ADMIN_NO_STORE_HEADERS }
+        );
+      }
+      return NextResponse.json(
+        { error: createAuthError?.message || 'Unable to provision authentication account.' },
+        { status: 400, headers: SUPER_ADMIN_NO_STORE_HEADERS }
+      );
+    }
+
+    const authUserId = createdAuth.user.id;
+    const now = new Date();
+    const expiresAtDate = parsed.expiresAt ? new Date(parsed.expiresAt) : null;
+    const renewalDate =
+      expiresAtDate || new Date(`${addCalendarMonths(now, 1)}T12:00:00.000Z`);
+    const subStatus = parsed.plan === 'FREE' ? 'TRIAL' : 'ACTIVE';
+
+    try {
+      // 2. Create Organization + Subscription + UserProfile in PostgreSQL
+      const org = await (db as any).organization.create({
+        data: {
+          name: orgName,
+          email: parsed.email,
+          phone: parsed.phone || null,
+          city: parsed.city || null,
+          state: parsed.state || null,
+          licenseNumber: parsed.licenseNumber || null,
+          gstin: parsed.gstin || null,
+          plan: parsed.plan,
+          monthlyPrice: planConfig.priceMonthly,
+          subscriptionStatus: subStatus,
+          subscriptionExpiresAt: expiresAtDate,
+        },
+      });
+
+      await (db as any).subscription.create({
+        data: {
+          organizationId: org.id,
+          plan: parsed.plan,
+          status: subStatus,
+          billingCycle: 'MONTHLY',
+          startedAt: now,
+          expiresAt: expiresAtDate,
+          renewalDate,
+          amount: planConfig.priceMonthly,
+          currency: 'INR',
+        },
+      });
+
+      const createdProfile = await (db as any).userProfile.create({
+        data: {
+          id: authUserId,
+          email: parsed.email,
+          fullName: parsed.fullName,
+          phone: parsed.phone || null,
+          role: parsed.role,
+          status: parsed.status,
+          approvedAt: parsed.status === 'APPROVED' ? now : null,
+          approvedById: parsed.status === 'APPROVED' ? admin.id : null,
+          organizationId: org.id,
+        },
+        select: {
+          id: true,
+          email: true,
+          fullName: true,
+          role: true,
+          status: true,
+          phone: true,
+          createdAt: true,
+          organizationId: true,
+        },
+      });
+
+      await writeAdminAuditLog({
+        adminId: admin.id,
+        adminEmail: admin.username,
+        action: 'CREATE_USER',
+        targetType: 'USER',
+        targetId: createdProfile.id,
+        ipAddress,
+        actionDetails: {
+          email: createdProfile.email,
+          fullName: createdProfile.fullName,
+          agencyName: org.name,
+          role: createdProfile.role,
+          status: createdProfile.status,
+          plan: parsed.plan,
+        },
+      });
+
+      return NextResponse.json(
+        {
+          success: true,
+          message: `Account created for ${createdProfile.email} (${parsed.plan}).`,
+          user: createdProfile,
+          organization: org,
+        },
+        { status: 201, headers: SUPER_ADMIN_NO_STORE_HEADERS }
+      );
+    } catch (dbErr) {
+      // Clean up orphaned Supabase Auth user if Prisma insert failed
+      await supabaseAdmin.auth.admin.deleteUser(authUserId).catch(() => {});
+      throw dbErr;
+    }
+  } catch (error) {
+    return handleSuperAdminError(error, 'Failed to create user account.');
   }
 }

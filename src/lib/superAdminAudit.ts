@@ -3,6 +3,8 @@ import { db } from '@/lib/db';
 export type AdminAuditAction =
   | 'SUPER_ADMIN_LOGIN'
   | 'SUPER_ADMIN_LOGOUT'
+  | 'CREATE_USER'
+  | 'DELETE_USER'
   | 'APPROVE_USER'
   | 'SUSPEND_USER'
   | 'SET_USER_PENDING'
@@ -12,6 +14,8 @@ export type AdminAuditAction =
   | 'CREATE_COUPON'
   | 'UPDATE_COUPON'
   | 'DELETE_COUPON'
+  | 'UPDATE_CONTACT_STATUS'
+  | 'DELETE_CONTACT'
   | 'RETRY_FAILED_SYNCS';
 
 export type AdminAuditTargetType =
@@ -20,6 +24,7 @@ export type AdminAuditTargetType =
   | 'SUBSCRIPTION'
   | 'COUPON'
   | 'ORGANIZATION'
+  | 'CONTACT'
   | 'SYNC_QUEUE';
 
 export interface WriteAuditLogInput {

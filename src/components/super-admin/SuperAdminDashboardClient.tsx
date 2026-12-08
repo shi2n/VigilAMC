@@ -21,12 +21,18 @@ import {
   Loader2,
   CheckCircle2,
   Lock,
+  MessageSquare,
+  UserPlus,
+  Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   AdminAuditLogRow,
   AdminCouponRow,
   AdminUserRow,
+  ContactEnquiryRow,
+  InvestorLeadRow,
+  NewsletterRow,
   OverviewMetrics,
   SuperAdminIdentity,
   SyncQueueRow,
@@ -37,13 +43,15 @@ import {
 import { todayCalendarDateString } from '@/lib/dates';
 import { StitchSwitch } from './StitchSwitch';
 import { CreateCouponModal } from './CreateCouponModal';
+import { CreateUserModal } from './CreateUserModal';
 import { ApprovalsSplitView } from './ApprovalsSplitView';
 import { CouponsManager } from './CouponsManager';
+import { ContactsLeadsView } from './ContactsLeadsView';
 import { SyncAuditView } from './SyncAuditView';
 import { ConfirmActionDialog } from './ConfirmActionDialog';
 import { UserDetailDrawer } from './UserDetailDrawer';
 
-type SuperAdminSection = 'OVERVIEW' | 'APPROVALS' | 'AGENCIES' | 'COUPONS' | 'AUDIT';
+type SuperAdminSection = 'OVERVIEW' | 'APPROVALS' | 'AGENCIES' | 'CONTACTS' | 'COUPONS' | 'AUDIT';
 
 interface SuperAdminDashboardClientProps {
   currentAdmin: SuperAdminIdentity;
@@ -80,14 +88,25 @@ export function SuperAdminDashboardClient({
   const [couponTogglingId, setCouponTogglingId] = useState<string | null>(null);
   const [couponModalOpen, setCouponModalOpen] = useState(false);
 
+  // Contacts & Leads state
+  const [enquiries, setEnquiries] = useState<ContactEnquiryRow[]>([]);
+  const [investors, setInvestors] = useState<InvestorLeadRow[]>([]);
+  const [subscribers, setSubscribers] = useState<NewsletterRow[]>([]);
+  const [contactsLoading, setContactsLoading] = useState(false);
+  const [contactsError, setContactsError] = useState<string | null>(null);
+
   // Sync & Audit state
   const [auditLogs, setAuditLogs] = useState<AdminAuditLogRow[]>([]);
   const [syncItems, setSyncItems] = useState<SyncQueueRow[]>([]);
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditError, setAuditError] = useState<string | null>(null);
 
-  // Drawers & confirmation dialogs
+  // Drawers, modals & confirmation dialogs
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [createUserModalOpen, setCreateUserModalOpen] = useState(false);
+  const [deleteUserTarget, setDeleteUserTarget] = useState<AdminUserRow | null>(null);
+  const [deletingUser, setDeletingUser] = useState(false);
+  const [deleteUserError, setDeleteUserError] = useState<string | null>(null);
   const [confirmState, setConfirmState] = useState<{
     user: AdminUserRow;
     targetStatus: 'APPROVED' | 'SUSPENDED';
@@ -164,6 +183,30 @@ export function SuperAdminDashboardClient({
     }
   }, [getAuthHeaders]);
 
+  const fetchContacts = useCallback(async () => {
+    setContactsLoading(true);
+    setContactsError(null);
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch('/api/admin/contacts', { headers, cache: 'no-store' });
+      const json = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        window.location.href = '/super-admin';
+        return;
+      }
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Failed to load contacts and leads.');
+      }
+      setEnquiries(json.enquiries || []);
+      setInvestors(json.investors || []);
+      setSubscribers(json.subscribers || []);
+    } catch (err: any) {
+      setContactsError(err?.message || 'Unable to load contacts and leads.');
+    } finally {
+      setContactsLoading(false);
+    }
+  }, [getAuthHeaders]);
+
   const fetchAuditAndSync = useCallback(async () => {
     setAuditLoading(true);
     setAuditError(null);
@@ -191,9 +234,10 @@ export function SuperAdminDashboardClient({
       fetchOverview(),
       fetchUsers(),
       fetchCoupons(),
+      fetchContacts(),
       fetchAuditAndSync(),
     ]);
-  }, [fetchOverview, fetchUsers, fetchCoupons, fetchAuditAndSync]);
+  }, [fetchOverview, fetchUsers, fetchCoupons, fetchContacts, fetchAuditAndSync]);
 
   useEffect(() => {
     refreshAll();
@@ -244,6 +288,49 @@ export function SuperAdminDashboardClient({
       return true;
     });
   }, [users, tenantFilter, planFilter, roleFilter, globalSearch]);
+
+  const handleConfirmDeleteUser = async () => {
+    if (!deleteUserTarget) return;
+    if (deleteUserTarget.id === currentAdmin.id || deleteUserTarget.role === 'SUPER_ADMIN') {
+      const msg = 'Protected Super Admin accounts cannot be deleted.';
+      setDeleteUserError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    setDeletingUser(true);
+    setDeleteUserError(null);
+    const snapshot = users;
+    const removedId = deleteUserTarget.id;
+    const removedEmail = deleteUserTarget.email;
+    setUsers((prev) => prev.filter((row) => row.id !== removedId));
+
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch(`/api/admin/users/${encodeURIComponent(removedId)}`, {
+        method: 'DELETE',
+        headers,
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Failed to delete user account.');
+      }
+      toast.success(json.message || `Removed ${removedEmail}.`);
+      setDeleteUserTarget(null);
+      if (selectedUserId === removedId) {
+        setSelectedUserId(null);
+      }
+      await Promise.all([fetchOverview(), fetchUsers(), fetchAuditAndSync()]);
+    } catch (err: any) {
+      setUsers(snapshot);
+      const msg = err?.message || 'Could not remove user account.';
+      setDeleteUserError(msg);
+      toast.error(msg);
+      await fetchUsers();
+    } finally {
+      setDeletingUser(false);
+    }
+  };
 
   const handleConfirmStatusChange = async (reason?: string) => {
     if (!confirmState) return;
@@ -452,6 +539,11 @@ export function SuperAdminDashboardClient({
     .map((s) => s[0].toUpperCase())
     .join('') || 'SA';
 
+  const newContactsCount = useMemo(
+    () => enquiries.filter((e) => e.status === 'NEW').length,
+    [enquiries]
+  );
+
   const navItems: Array<{
     id: SuperAdminSection;
     label: string;
@@ -468,6 +560,13 @@ export function SuperAdminDashboardClient({
       badgeTone: 'dark',
     },
     { id: 'AGENCIES', label: 'Agencies & Plans', icon: Building2 },
+    {
+      id: 'CONTACTS',
+      label: 'Contacts & Leads',
+      icon: MessageSquare,
+      badge: metrics?.newContactsCount ?? newContactsCount,
+      badgeTone: 'dark',
+    },
     { id: 'COUPONS', label: 'Coupons', icon: Ticket },
     {
       id: 'AUDIT',
@@ -838,6 +937,20 @@ export function SuperAdminDashboardClient({
                           >
                             Manage
                           </button>
+                          {!isSelf && u.role !== 'SUPER_ADMIN' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDeleteUserError(null);
+                                setDeleteUserTarget(u);
+                              }}
+                              title={`Delete ${u.email}`}
+                              aria-label={`Delete ${u.email}`}
+                              className="p-1.5 rounded-lg border border-[#E4DDD4] text-[#BA1A1A] hover:bg-[#FFDAD6] transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -906,7 +1019,7 @@ export function SuperAdminDashboardClient({
                 type="search"
                 value={globalSearch}
                 onChange={(e) => setGlobalSearch(e.target.value)}
-                placeholder="Search agency, user, license, GSTIN, or coupon..."
+                placeholder="Search agency, user, contact lead, license, GSTIN, or coupon..."
                 className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-[#E4DDD4] bg-[#FAF7F2] text-sm text-[#18181B] placeholder:text-[#71717A] focus:outline-none focus:border-[#C84B11] focus:bg-white"
               />
             </div>
@@ -928,6 +1041,15 @@ export function SuperAdminDashboardClient({
               <span className="text-xs font-medium text-[#18181B] tabular-nums">
                 Sync API {metrics?.syncHealth?.syncRatePct ?? 100}%
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCreateUserModalOpen(true)}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-[#E4DDD4] hover:bg-[#FAF7F2] text-[#18181B] text-xs sm:text-sm font-semibold transition-colors"
+            >
+              <UserPlus className="w-4 h-4 text-[#C84B11]" />
+              <span>Add User</span>
             </button>
 
             <button
@@ -1265,14 +1387,24 @@ export function SuperAdminDashboardClient({
                     Manage tenant subscriptions, expiration overrides, Client Portal, and Public Verification flags.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleExportTenantsCsv}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white border border-[#E4DDD4] hover:bg-[#FAF7F2] text-xs font-semibold text-[#18181B] transition-colors"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  Export Tenants CSV
-                </button>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setCreateUserModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#C84B11] hover:bg-[#9F390A] text-white text-xs font-semibold transition-colors"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    Add New User
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportTenantsCsv}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white border border-[#E4DDD4] hover:bg-[#FAF7F2] text-xs font-semibold text-[#18181B] transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Export Tenants CSV
+                  </button>
+                </div>
               </section>
 
               {/* Plan Tiers Live Breakdown */}
@@ -1336,7 +1468,23 @@ export function SuperAdminDashboardClient({
             </div>
           )}
 
-          {/* SECTION 4: COUPONS & DISCOUNTS (Stitch Screen 3) */}
+          {/* SECTION 4: CONTACTS & INBOUND LEADS */}
+          {activeSection === 'CONTACTS' && (
+            <ContactsLeadsView
+              enquiries={enquiries}
+              investors={investors}
+              subscribers={subscribers}
+              loading={contactsLoading}
+              error={contactsError}
+              globalSearch={globalSearch}
+              getAuthHeaders={getAuthHeaders}
+              onRefresh={async () => {
+                await Promise.all([fetchContacts(), fetchOverview(), fetchAuditAndSync()]);
+              }}
+            />
+          )}
+
+          {/* SECTION 5: COUPONS & DISCOUNTS (Stitch Screen 3) */}
           {activeSection === 'COUPONS' && (
             <CouponsManager
               coupons={coupons}
@@ -1370,6 +1518,16 @@ export function SuperAdminDashboardClient({
         </main>
       </div>
 
+      {/* Create User Modal */}
+      <CreateUserModal
+        open={createUserModalOpen}
+        getAuthHeaders={getAuthHeaders}
+        onClose={() => setCreateUserModalOpen(false)}
+        onCreated={async () => {
+          await Promise.all([fetchOverview(), fetchUsers(), fetchAuditAndSync()]);
+        }}
+      />
+
       {/* Create Coupon Modal (accessible from header button on every tab) */}
       <CreateCouponModal
         open={couponModalOpen}
@@ -1393,6 +1551,28 @@ export function SuperAdminDashboardClient({
           setConfirmError(null);
           setConfirmState({ user, targetStatus });
         }}
+        onRequestDeleteUser={(user) => {
+          setDeleteUserError(null);
+          setDeleteUserTarget(user);
+        }}
+      />
+
+      {/* Delete User Confirmation Dialog */}
+      <ConfirmActionDialog
+        open={Boolean(deleteUserTarget)}
+        title={`Delete ${deleteUserTarget?.fullName || deleteUserTarget?.email || 'user'}?`}
+        description={`This permanently deletes ${deleteUserTarget?.email || 'this account'} from Supabase Auth and PostgreSQL (removing any empty agency record with zero buildings or inspections) and logs DELETE_USER in the audit trail. This cannot be undone.`}
+        confirmLabel="Permanently Delete User"
+        variant="danger"
+        loading={deletingUser}
+        errorMessage={deleteUserError}
+        onCancel={() => {
+          if (!deletingUser) {
+            setDeleteUserTarget(null);
+            setDeleteUserError(null);
+          }
+        }}
+        onConfirm={handleConfirmDeleteUser}
       />
 
       {/* Approve / Suspend Confirmation Dialog */}

@@ -32,6 +32,8 @@ export async function GET(request: Request) {
       syncSynced24h,
       syncFailedCount,
       syncPendingCount,
+      totalContactsCount,
+      newContactsCount,
     ] = await Promise.all([
       (db as any).userProfile.count({ where: { role: { not: 'SUPER_ADMIN' } } }),
       (db as any).userProfile.count({ where: { status: 'PENDING', role: { not: 'SUPER_ADMIN' } } }),
@@ -73,6 +75,8 @@ export async function GET(request: Request) {
       (db as any).syncQueue.count({
         where: { status: 'PENDING' },
       }),
+      (db as any).enquiry.count(),
+      (db as any).enquiry.count({ where: { status: 'NEW' } }),
     ]);
 
     const nowMs = now.getTime();
@@ -166,6 +170,8 @@ export async function GET(request: Request) {
           totalCoupons: coupons.length,
           totalCouponRedemptions,
           adminEvents24h,
+          totalContactsCount,
+          newContactsCount,
           syncHealth: {
             total24h: syncTotal24h,
             synced24h: syncSynced24h,

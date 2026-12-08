@@ -18,6 +18,7 @@ import {
   History,
   Sparkles,
   Lock,
+  Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -39,6 +40,7 @@ interface UserDetailDrawerProps {
     user: AdminUserRow,
     targetStatus: 'APPROVED' | 'SUSPENDED'
   ) => void;
+  onRequestDeleteUser?: (user: AdminUserRow) => void;
 }
 
 const PLAN_SUMMARY: Record<
@@ -107,6 +109,7 @@ export function UserDetailDrawer({
   onClose,
   onUpdated,
   onRequestStatusChange,
+  onRequestDeleteUser,
 }: UserDetailDrawerProps) {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -370,6 +373,17 @@ export function UserDetailDrawer({
                       >
                         <Ban className="w-3.5 h-3.5" />
                         Suspend
+                      </button>
+                    )}
+                    {onRequestDeleteUser && !isSelf && userDetail.role !== 'SUPER_ADMIN' && (
+                      <button
+                        type="button"
+                        onClick={() => onRequestDeleteUser(userDetail)}
+                        title="Permanently delete user account"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-[#DC2626] text-[#DC2626] hover:text-white border border-red-200 text-xs font-bold transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Delete
                       </button>
                     )}
                   </div>
