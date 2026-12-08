@@ -118,6 +118,8 @@ export async function GET(request: Request) {
                 equipments: true,
                 users: true,
                 inspections: true,
+                portalUsers: true,
+                clients: true,
               },
             },
           },
@@ -125,6 +127,21 @@ export async function GET(request: Request) {
       },
       orderBy: [{ createdAt: 'desc' }],
     });
+
+    const techGroups = await (db as any).userProfile
+      .groupBy({
+        by: ['organizationId'],
+        where: { role: 'TECHNICIAN', organizationId: { not: null } },
+        _count: { _all: true },
+      })
+      .catch(() => []);
+
+    const techCountByOrg = new Map<string, number>();
+    for (const row of techGroups || []) {
+      if (row.organizationId) {
+        techCountByOrg.set(row.organizationId, Number(row._count?._all || 0));
+      }
+    }
 
     const formatted = usersRaw.map((u: any) => {
       const sub = u.organization?.subscription || null;
@@ -167,7 +184,10 @@ export async function GET(request: Request) {
               licenseNumber: u.organization.licenseNumber || null,
               clientPortalEnabled: Boolean(u.organization.clientPortalEnabled),
               publicVerificationEnabled: Boolean(u.organization.publicVerificationEnabled),
-              counts: u.organization._count,
+              counts: {
+                ...u.organization._count,
+                technicians: techCountByOrg.get(u.organization.id) ?? 0,
+              },
             }
           : null,
         subscription: {

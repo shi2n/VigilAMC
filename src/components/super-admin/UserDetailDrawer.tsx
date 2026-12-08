@@ -19,23 +19,41 @@ import {
   Sparkles,
   Lock,
   Trash2,
+  Wrench,
+  Globe,
+  Users,
+  MapPin,
+  ChevronRight,
+  FileCheck2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   AdminAuditLogRow,
   AdminUserRow,
+  AgencyDetailsPayload,
   SuperAdminIdentity,
   formatAdminDate,
   formatAdminDateTime,
   toDateInputValue,
 } from './types';
+import { StitchSwitch } from './StitchSwitch';
+
+export type DrawerTab = 'OVERVIEW' | 'TECHNICIANS' | 'PORTAL';
 
 interface UserDetailDrawerProps {
   userId: string | null;
+  initialTab?: DrawerTab;
   currentAdmin: SuperAdminIdentity;
   getAuthHeaders: () => Promise<Record<string, string>>;
   onClose: () => void;
   onUpdated: () => Promise<void> | void;
+  onSelectUserId?: (id: string, tab?: DrawerTab) => void;
+  onToggleOrgFeature?: (
+    user: AdminUserRow,
+    field: 'clientPortalEnabled' | 'publicVerificationEnabled',
+    nextVal: boolean
+  ) => Promise<void>;
+  featureBusyKey?: string | null;
   onRequestStatusChange: (
     user: AdminUserRow,
     targetStatus: 'APPROVED' | 'SUSPENDED'
@@ -104,16 +122,22 @@ const PLAN_SUMMARY: Record<
 
 export function UserDetailDrawer({
   userId,
+  initialTab = 'OVERVIEW',
   currentAdmin,
   getAuthHeaders,
   onClose,
   onUpdated,
+  onSelectUserId,
+  onToggleOrgFeature,
+  featureBusyKey,
   onRequestStatusChange,
   onRequestDeleteUser,
 }: UserDetailDrawerProps) {
+  const [activeTab, setActiveTab] = useState<DrawerTab>(initialTab);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [userDetail, setUserDetail] = useState<AdminUserRow | null>(null);
+  const [agencyDetails, setAgencyDetails] = useState<AgencyDetailsPayload | null>(null);
   const [auditLogs, setAuditLogs] = useState<AdminAuditLogRow[]>([]);
 
   // Subscription override form state
@@ -144,6 +168,7 @@ export function UserDetailDrawer({
       }
       const u: AdminUserRow = json.user;
       setUserDetail(u);
+      setAgencyDetails(json.agencyDetails || null);
       setAuditLogs(json.auditLogs || []);
       setPlan(u.subscription?.plan || 'FREE');
       setSubStatus(
@@ -167,10 +192,15 @@ export function UserDetailDrawer({
   }, [userId, getAuthHeaders]);
 
   useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab, userId]);
+
+  useEffect(() => {
     if (userId) {
       loadDetail();
     } else {
       setUserDetail(null);
+      setAgencyDetails(null);
       setAuditLogs([]);
       setErrorMsg(null);
     }
@@ -275,10 +305,12 @@ export function UserDetailDrawer({
             </div>
             <div className="min-w-0">
               <h2 className="text-base font-bold text-[#1C1917] truncate">
-                {userDetail?.fullName || userDetail?.email || 'Loading user...'}
+                {userDetail?.organization?.name || userDetail?.fullName || userDetail?.email || 'Loading agency...'}
               </h2>
               <p className="text-xs text-[#44403C] truncate">
-                {userDetail?.email || 'Fetching profile metadata and subscription'}
+                {userDetail
+                  ? `${userDetail.fullName || userDetail.role} · ${userDetail.email}`
+                  : 'Fetching agency profile, technicians, portal users, and subscription'}
               </p>
             </div>
           </div>
@@ -286,11 +318,71 @@ export function UserDetailDrawer({
             type="button"
             onClick={onClose}
             className="p-2 rounded-xl text-[#44403C] hover:bg-[#FFF0E6] hover:text-[#1C1917] transition-colors"
-            aria-label="Close user details"
+            aria-label="Close agency details"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {/* Section Tabs (Agency Overview / Technicians / Client Portal) */}
+        {userDetail && (
+          <div className="px-6 py-2.5 bg-white border-b border-[#1C1917]/10 flex items-center gap-2 overflow-x-auto shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveTab('OVERVIEW')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
+                activeTab === 'OVERVIEW'
+                  ? 'bg-[#C84B11] text-white'
+                  : 'bg-[#FAF7F2] text-[#52525B] hover:bg-[#F7F0E8] hover:text-[#18181B]'
+              }`}
+            >
+              <Building2 className="w-3.5 h-3.5" />
+              Agency &amp; Plan
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('TECHNICIANS')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
+                activeTab === 'TECHNICIANS'
+                  ? 'bg-[#C84B11] text-white'
+                  : 'bg-[#FAF7F2] text-[#52525B] hover:bg-[#F7F0E8] hover:text-[#18181B]'
+              }`}
+            >
+              <Wrench className="w-3.5 h-3.5" />
+              Technicians
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
+                  activeTab === 'TECHNICIANS'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-white text-[#18181B] border border-[#E4DDD4]'
+                }`}
+              >
+                {agencyDetails?.technicians.length ?? 0}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('PORTAL')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
+                activeTab === 'PORTAL'
+                  ? 'bg-[#C84B11] text-white'
+                  : 'bg-[#FAF7F2] text-[#52525B] hover:bg-[#F7F0E8] hover:text-[#18181B]'
+              }`}
+            >
+              <Globe className="w-3.5 h-3.5" />
+              Portal &amp; Clients
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
+                  activeTab === 'PORTAL'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-white text-[#18181B] border border-[#E4DDD4]'
+                }`}
+              >
+                {(agencyDetails?.portalUsers.length ?? 0) + (agencyDetails?.portalRoleUsers.length ?? 0)}
+              </span>
+            </button>
+          </div>
+        )}
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
@@ -318,7 +410,7 @@ export function UserDetailDrawer({
             </div>
           )}
 
-          {userDetail && (
+          {userDetail && activeTab === 'OVERVIEW' && (
             <>
               {/* Account Metadata Card */}
               <div className="rounded-2xl bg-white border border-[#1C1917]/10 p-5 shadow-xs space-y-4">
@@ -458,7 +550,8 @@ export function UserDetailDrawer({
                       <p className="font-semibold text-[#1C1917] tabular-nums">
                         {userDetail.organization?.counts?.buildings ?? 0} buildings ·{' '}
                         {userDetail.organization?.counts?.equipments ?? 0} assets ·{' '}
-                        {userDetail.organization?.counts?.users ?? 0} users
+                        {agencyDetails?.technicians.length ?? 0} techs ·{' '}
+                        {(agencyDetails?.portalUsers.length ?? 0) + (agencyDetails?.portalRoleUsers.length ?? 0)} portal
                       </p>
                     </div>
                   </div>
@@ -704,6 +797,367 @@ export function UserDetailDrawer({
                 )}
               </div>
             </>
+          )}
+
+          {/* TAB 2: AGENCY FIELD TECHNICIANS & TEAM */}
+          {userDetail && activeTab === 'TECHNICIANS' && (
+            <div className="space-y-5">
+              <div className="rounded-2xl bg-white border border-[#1C1917]/10 p-5 shadow-xs space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-[#FFF0E6] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center">
+                      <Wrench className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold text-[#1C1917]">
+                        Field Technicians ({agencyDetails?.technicians.length ?? 0})
+                      </h3>
+                      <p className="text-[11px] text-[#44403C]">
+                        Technicians assigned under {userDetail.organization?.name || 'this agency'}.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {!agencyDetails || agencyDetails.technicians.length === 0 ? (
+                  <div className="rounded-xl bg-[#FFF8F2] border border-[#FED7AA]/60 p-5 text-center space-y-1">
+                    <p className="text-xs font-semibold text-[#1C1917]">No technicians registered</p>
+                    <p className="text-[11px] text-[#52525B]">
+                      This agency has not added any field technician accounts yet.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {agencyDetails.technicians.map((tech) => (
+                      <div
+                        key={tech.id}
+                        className="rounded-xl bg-[#FFF8F2] border border-[#FED7AA]/70 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs font-bold text-[#1C1917] truncate">
+                              {tech.fullName || tech.email}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                tech.status === 'APPROVED'
+                                  ? 'bg-[#DCFCE7] text-[#14532D]'
+                                  : tech.status === 'PENDING'
+                                  ? 'bg-[#FEF3C7] text-[#78350F]'
+                                  : 'bg-[#FFDAD6] text-[#93000A]'
+                              }`}
+                            >
+                              {tech.status}
+                            </span>
+                            {tech.employeeId && (
+                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white border border-[#E4DDD4] text-[#52525B]">
+                                {tech.employeeId}
+                              </span>
+                            )}
+                          </div>
+                          <p className="font-mono text-[11px] text-[#52525B] truncate">
+                            {tech.email}
+                            {tech.phone ? ` · ${tech.phone}` : ''}
+                          </p>
+                          <div className="flex items-center gap-3 flex-wrap text-[11px] text-[#52525B] tabular-nums">
+                            {tech.assignedRegion && (
+                              <span className="inline-flex items-center gap-1">
+                                <MapPin className="w-3 h-3 text-[#C84B11]" />
+                                {tech.assignedRegion}
+                              </span>
+                            )}
+                            <span>{tech.buildingsCount} buildings</span>
+                            <span>{tech.inspectionsCount} checks</span>
+                            <span>{tech.jobsCount} jobs</span>
+                            <span>Last login: {formatAdminDate(tech.lastLoginAt, 'Never')}</span>
+                          </div>
+                        </div>
+                        {onSelectUserId && tech.id !== userDetail.id && (
+                          <button
+                            type="button"
+                            onClick={() => onSelectUserId(tech.id, 'OVERVIEW')}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-[#E4DDD4] hover:bg-[#F7F0E8] text-xs font-semibold text-[#18181B] shrink-0 self-start sm:self-center"
+                          >
+                            Manage
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Other Agency Admin / Staff Accounts */}
+              {agencyDetails && agencyDetails.teamMembers.length > 0 && (
+                <div className="rounded-2xl bg-white border border-[#1C1917]/10 p-5 shadow-xs space-y-3">
+                  <div className="flex items-center gap-2">
+                    <Users className="w-4 h-4 text-[#EA580C]" />
+                    <h3 className="text-sm font-bold text-[#1C1917]">
+                      Agency Admins &amp; Staff ({agencyDetails.teamMembers.length})
+                    </h3>
+                  </div>
+                  <div className="space-y-2">
+                    {agencyDetails.teamMembers.map((member) => (
+                      <div
+                        key={member.id}
+                        className="rounded-xl bg-[#FAF7F2] border border-[#E4DDD4] px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-[#1C1917] truncate">
+                              {member.fullName || member.email}
+                            </span>
+                            <span className="px-2 py-0.5 rounded bg-white border border-[#E4DDD4] font-mono text-[10px] font-semibold text-[#52525B]">
+                              {member.role}
+                            </span>
+                            {member.id === userDetail.id && (
+                              <span className="px-1.5 py-0.5 rounded bg-[#C84B11] text-white text-[10px] font-bold">
+                                Primary
+                              </span>
+                            )}
+                          </div>
+                          <p className="font-mono text-[11px] text-[#52525B] truncate">
+                            {member.email}
+                            {member.phone ? ` · ${member.phone}` : ''}
+                          </p>
+                        </div>
+                        {onSelectUserId && member.id !== userDetail.id && (
+                          <button
+                            type="button"
+                            onClick={() => onSelectUserId(member.id, 'OVERVIEW')}
+                            className="px-2.5 py-1 rounded-lg bg-white border border-[#E4DDD4] hover:bg-[#F7F0E8] text-xs font-semibold text-[#18181B] shrink-0"
+                          >
+                            Manage
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: CLIENT PORTAL, PUBLIC VERIFICATION & CLIENTS */}
+          {userDetail && activeTab === 'PORTAL' && (
+            <div className="space-y-5">
+              {/* Live Portal & Verification Switches */}
+              {userDetail.organization && (
+                <div className="rounded-2xl bg-white border border-[#FED7AA] p-5 shadow-xs space-y-4">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-[#FFF0E6] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center">
+                      <Globe className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold text-[#1C1917]">
+                        Portal &amp; Public Verification Controls
+                      </h3>
+                      <p className="text-[11px] text-[#44403C]">
+                        Toggle client portal access and public asset verification pages for this agency.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="rounded-xl bg-[#FFF8F2] border border-[#FED7AA]/70 p-3.5 flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-bold text-[#1C1917]">Client Portal Access</p>
+                        <p className="text-[11px] text-[#52525B]">
+                          {userDetail.organization.clientPortalEnabled ? 'Enabled for clients' : 'Paused'}
+                        </p>
+                      </div>
+                      <StitchSwitch
+                        checked={Boolean(userDetail.organization.clientPortalEnabled)}
+                        disabled={featureBusyKey === `${userDetail.id}:clientPortalEnabled`}
+                        ariaLabel={`Toggle Client Portal for ${userDetail.organization.name}`}
+                        onToggle={async () => {
+                          if (!onToggleOrgFeature || !userDetail.organization) return;
+                          const nextVal = !userDetail.organization.clientPortalEnabled;
+                          setUserDetail((prev) =>
+                            prev && prev.organization
+                              ? {
+                                  ...prev,
+                                  organization: { ...prev.organization, clientPortalEnabled: nextVal },
+                                }
+                              : prev
+                          );
+                          await onToggleOrgFeature(userDetail, 'clientPortalEnabled', nextVal);
+                          await loadDetail();
+                        }}
+                      />
+                    </div>
+
+                    <div className="rounded-xl bg-[#FFF8F2] border border-[#FED7AA]/70 p-3.5 flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-bold text-[#1C1917]">Public Verification</p>
+                        <p className="text-[11px] text-[#52525B]">
+                          {userDetail.organization.publicVerificationEnabled ? 'Public verify active' : 'Paused'}
+                        </p>
+                      </div>
+                      <StitchSwitch
+                        checked={Boolean(userDetail.organization.publicVerificationEnabled)}
+                        disabled={featureBusyKey === `${userDetail.id}:publicVerificationEnabled`}
+                        ariaLabel={`Toggle Public Verification for ${userDetail.organization.name}`}
+                        onToggle={async () => {
+                          if (!onToggleOrgFeature || !userDetail.organization) return;
+                          const nextVal = !userDetail.organization.publicVerificationEnabled;
+                          setUserDetail((prev) =>
+                            prev && prev.organization
+                              ? {
+                                  ...prev,
+                                  organization: {
+                                    ...prev.organization,
+                                    publicVerificationEnabled: nextVal,
+                                  },
+                                }
+                              : prev
+                          );
+                          await onToggleOrgFeature(userDetail, 'publicVerificationEnabled', nextVal);
+                          await loadDetail();
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Invited Portal Users */}
+              <div className="rounded-2xl bg-white border border-[#1C1917]/10 p-5 shadow-xs space-y-4">
+                <div>
+                  <h3 className="text-sm font-bold text-[#1C1917]">
+                    Client Portal Users ({(agencyDetails?.portalUsers.length ?? 0) + (agencyDetails?.portalRoleUsers.length ?? 0)})
+                  </h3>
+                  <p className="text-[11px] text-[#44403C]">
+                    Building owners and facility managers invited to view AMC reports in the client portal.
+                  </p>
+                </div>
+
+                {(!agencyDetails ||
+                  (agencyDetails.portalUsers.length === 0 &&
+                    agencyDetails.portalRoleUsers.length === 0)) ? (
+                  <div className="rounded-xl bg-[#FFF8F2] border border-[#FED7AA]/60 p-5 text-center space-y-1">
+                    <p className="text-xs font-semibold text-[#1C1917]">No portal users yet</p>
+                    <p className="text-[11px] text-[#52525B]">
+                      This agency has not invited any client portal users yet.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {agencyDetails.portalUsers.map((p) => (
+                      <div
+                        key={p.id}
+                        className="rounded-xl bg-[#FFF8F2] border border-[#FED7AA]/70 p-3.5 space-y-1 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-bold text-[#1C1917] truncate">{p.name}</span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                p.revokedAt
+                                  ? 'bg-[#FFDAD6] text-[#93000A]'
+                                  : 'bg-[#DCFCE7] text-[#14532D]'
+                              }`}
+                            >
+                              {p.revokedAt ? 'REVOKED' : 'ACTIVE'}
+                            </span>
+                          </div>
+                          <span className="inline-flex items-center gap-1 text-[11px] text-[#52525B] tabular-nums">
+                            <FileCheck2 className="w-3.5 h-3.5 text-[#C84B11]" />
+                            {p.reportAcksCount} report acks
+                          </span>
+                        </div>
+                        <p className="font-mono text-[11px] text-[#52525B] truncate">{p.email}</p>
+                        <div className="flex items-center gap-3 flex-wrap text-[11px] text-[#52525B]">
+                          {p.clientName && (
+                            <span className="font-semibold text-[#18181B]">Client: {p.clientName}</span>
+                          )}
+                          <span>Last login: {formatAdminDateTime(p.lastLoginAt, 'Never')}</span>
+                          <span>Invited: {formatAdminDate(p.createdAt)}</span>
+                        </div>
+                      </div>
+                    ))}
+
+                    {agencyDetails.portalRoleUsers.map((cu) => (
+                      <div
+                        key={cu.id}
+                        className="rounded-xl bg-[#FAF7F2] border border-[#E4DDD4] p-3.5 flex items-center justify-between gap-3 text-xs"
+                      >
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-[#1C1917] truncate">
+                              {cu.fullName || cu.email}
+                            </span>
+                            <span className="px-2 py-0.5 rounded bg-white border border-[#E4DDD4] font-mono text-[10px] font-semibold text-[#52525B]">
+                              CLIENT ACCOUNT
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                cu.status === 'APPROVED'
+                                  ? 'bg-[#DCFCE7] text-[#14532D]'
+                                  : cu.status === 'PENDING'
+                                  ? 'bg-[#FEF3C7] text-[#78350F]'
+                                  : 'bg-[#FFDAD6] text-[#93000A]'
+                              }`}
+                            >
+                              {cu.status}
+                            </span>
+                          </div>
+                          <p className="font-mono text-[11px] text-[#52525B] truncate">
+                            {cu.email}
+                            {cu.phone ? ` · ${cu.phone}` : ''}
+                          </p>
+                        </div>
+                        {onSelectUserId && cu.id !== userDetail.id && (
+                          <button
+                            type="button"
+                            onClick={() => onSelectUserId(cu.id, 'OVERVIEW')}
+                            className="px-2.5 py-1 rounded-lg bg-white border border-[#E4DDD4] hover:bg-[#F7F0E8] text-xs font-semibold text-[#18181B] shrink-0"
+                          >
+                            Manage
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Agency Clients Summary */}
+              <div className="rounded-2xl bg-white border border-[#1C1917]/10 p-5 shadow-xs space-y-3">
+                <div className="flex items-center gap-2">
+                  <Building2 className="w-4 h-4 text-[#EA580C]" />
+                  <h3 className="text-sm font-bold text-[#1C1917]">
+                    Registered Clients ({agencyDetails?.clients.length ?? 0})
+                  </h3>
+                </div>
+                {!agencyDetails || agencyDetails.clients.length === 0 ? (
+                  <p className="text-xs text-[#64748B]">
+                    No client companies added under this agency yet.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {agencyDetails.clients.map((cl) => (
+                      <div
+                        key={cl.id}
+                        className="rounded-xl bg-[#FAF7F2] border border-[#E4DDD4] px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-bold text-[#1C1917] truncate">{cl.name}</p>
+                          <p className="text-[11px] text-[#52525B] truncate">
+                            {cl.contactPerson} · {cl.phone}
+                            {cl.email ? ` · ${cl.email}` : ''}
+                          </p>
+                        </div>
+                        <span className="text-[11px] font-semibold text-[#52525B] whitespace-nowrap tabular-nums">
+                          {cl.buildingsCount} bldgs · {cl.portalUsersCount} portal
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
           )}
         </div>
       </div>

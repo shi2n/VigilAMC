@@ -52,6 +52,8 @@ export async function GET(
               state: true,
               gstin: true,
               licenseNumber: true,
+              clientPortalEnabled: true,
+              publicVerificationEnabled: true,
               plan: true,
               monthlyPrice: true,
               subscriptionStatus: true,
@@ -67,6 +69,7 @@ export async function GET(
                   inspections: true,
                   workOrders: true,
                   users: true,
+                  portalUsers: true,
                 },
               },
             },
@@ -107,11 +110,183 @@ export async function GET(
         ? 'SUSPENDED'
         : 'APPROVED';
 
+    let orgUsers: any[] = [];
+    let portalUsers: any[] = [];
+    let clients: any[] = [];
+
+    if (user.organizationId) {
+      const [fetchedUsers, fetchedPortalUsers, fetchedClients] = await Promise.all([
+        (db as any).userProfile
+          .findMany({
+            where: {
+              organizationId: user.organizationId,
+              role: { not: 'SUPER_ADMIN' },
+            },
+            select: {
+              id: true,
+              email: true,
+              fullName: true,
+              role: true,
+              status: true,
+              phone: true,
+              employeeId: true,
+              assignedRegion: true,
+              lastLoginAt: true,
+              createdAt: true,
+              _count: {
+                select: {
+                  inspections: true,
+                  assignedJobs: true,
+                  assignedBuildings: true,
+                },
+              },
+            },
+            orderBy: [{ createdAt: 'desc' }],
+          })
+          .catch(() => []),
+        (db as any).portalUser
+          .findMany({
+            where: { organizationId: user.organizationId },
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              lastLoginAt: true,
+              revokedAt: true,
+              createdAt: true,
+              client: {
+                select: {
+                  id: true,
+                  name: true,
+                  contactPerson: true,
+                  phone: true,
+                },
+              },
+              _count: {
+                select: {
+                  reportAcks: true,
+                },
+              },
+            },
+            orderBy: [{ createdAt: 'desc' }],
+          })
+          .catch(() => []),
+        (db as any).client
+          .findMany({
+            where: { organizationId: user.organizationId },
+            select: {
+              id: true,
+              name: true,
+              contactPerson: true,
+              phone: true,
+              email: true,
+              createdAt: true,
+              _count: {
+                select: {
+                  buildings: true,
+                  portalUsers: true,
+                },
+              },
+            },
+            orderBy: [{ createdAt: 'desc' }],
+          })
+          .catch(() => []),
+      ]);
+
+      orgUsers = fetchedUsers;
+      portalUsers = fetchedPortalUsers;
+      clients = fetchedClients;
+    }
+
+    const normalizeMemberStatus = (raw?: string | null): 'PENDING' | 'APPROVED' | 'SUSPENDED' => {
+      const s = String(raw || 'PENDING').toUpperCase();
+      if (s === 'PENDING') return 'PENDING';
+      if (s === 'SUSPENDED' || s === 'INACTIVE') return 'SUSPENDED';
+      return 'APPROVED';
+    };
+
+    const technicians = orgUsers
+      .filter((m: any) => m.role === 'TECHNICIAN')
+      .map((m: any) => ({
+        id: m.id,
+        fullName: m.fullName || '',
+        email: m.email,
+        phone: m.phone || null,
+        employeeId: m.employeeId || null,
+        assignedRegion: m.assignedRegion || null,
+        status: normalizeMemberStatus(m.status),
+        lastLoginAt: m.lastLoginAt,
+        createdAt: m.createdAt,
+        inspectionsCount: m._count?.inspections ?? 0,
+        jobsCount: m._count?.assignedJobs ?? 0,
+        buildingsCount: m._count?.assignedBuildings ?? 0,
+      }));
+
+    const portalRoleUsers = orgUsers
+      .filter((m: any) => m.role === 'CLIENT')
+      .map((m: any) => ({
+        id: m.id,
+        fullName: m.fullName || '',
+        email: m.email,
+        phone: m.phone || null,
+        status: normalizeMemberStatus(m.status),
+        lastLoginAt: m.lastLoginAt,
+        createdAt: m.createdAt,
+      }));
+
+    const teamMembers = orgUsers
+      .filter((m: any) => m.role !== 'TECHNICIAN' && m.role !== 'CLIENT')
+      .map((m: any) => ({
+        id: m.id,
+        fullName: m.fullName || '',
+        email: m.email,
+        role: m.role,
+        phone: m.phone || null,
+        status: normalizeMemberStatus(m.status),
+        lastLoginAt: m.lastLoginAt,
+        createdAt: m.createdAt,
+      }));
+
+    const formattedPortalUsers = portalUsers.map((p: any) => ({
+      id: p.id,
+      name: p.name,
+      email: p.email,
+      lastLoginAt: p.lastLoginAt,
+      revokedAt: p.revokedAt,
+      createdAt: p.createdAt,
+      clientName: p.client?.name || null,
+      clientContact: p.client?.contactPerson || null,
+      clientPhone: p.client?.phone || null,
+      reportAcksCount: p._count?.reportAcks ?? 0,
+    }));
+
+    const formattedClients = clients.map((c: any) => ({
+      id: c.id,
+      name: c.name,
+      contactPerson: c.contactPerson,
+      phone: c.phone,
+      email: c.email || null,
+      createdAt: c.createdAt,
+      buildingsCount: c._count?.buildings ?? 0,
+      portalUsersCount: c._count?.portalUsers ?? 0,
+    }));
+
     return NextResponse.json(
       {
         success: true,
         user: {
           ...user,
+          organization: user.organization
+            ? {
+                ...user.organization,
+                clientPortalEnabled: Boolean(user.organization.clientPortalEnabled),
+                publicVerificationEnabled: Boolean(user.organization.publicVerificationEnabled),
+                counts: {
+                  ...user.organization._count,
+                  technicians: technicians.length,
+                },
+              }
+            : null,
           rawStatus: user.status,
           status: displayStatus,
           subscription: {
@@ -138,6 +313,13 @@ export async function GET(
             },
             permissions: planConfig.permissions,
           },
+        },
+        agencyDetails: {
+          technicians,
+          portalUsers: formattedPortalUsers,
+          portalRoleUsers,
+          teamMembers,
+          clients: formattedClients,
         },
         auditLogs,
       },

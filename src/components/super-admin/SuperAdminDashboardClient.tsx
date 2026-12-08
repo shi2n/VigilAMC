@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import Link from 'next/link';
 import {
   LayoutDashboard,
   UserCheck,
@@ -17,13 +16,14 @@ import {
   Download,
   AlertCircle,
   LogOut,
-  ArrowLeft,
   Loader2,
   CheckCircle2,
   Lock,
   MessageSquare,
   UserPlus,
   Trash2,
+  Wrench,
+  Globe,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -49,7 +49,7 @@ import { CouponsManager } from './CouponsManager';
 import { ContactsLeadsView } from './ContactsLeadsView';
 import { SyncAuditView } from './SyncAuditView';
 import { ConfirmActionDialog } from './ConfirmActionDialog';
-import { UserDetailDrawer } from './UserDetailDrawer';
+import { UserDetailDrawer, DrawerTab } from './UserDetailDrawer';
 
 type SuperAdminSection = 'OVERVIEW' | 'APPROVALS' | 'AGENCIES' | 'CONTACTS' | 'COUPONS' | 'AUDIT';
 
@@ -77,7 +77,6 @@ export function SuperAdminDashboardClient({
   const [usersError, setUsersError] = useState<string | null>(null);
   const [tenantFilter, setTenantFilter] = useState<'ALL' | 'PAID' | 'TRIAL' | 'PENDING' | 'SUSPENDED'>('ALL');
   const [planFilter, setPlanFilter] = useState<'ALL' | 'FREE' | 'BASIC' | 'PRO' | 'ADVANCED' | 'ENTERPRISE'>('ALL');
-  const [roleFilter, setRoleFilter] = useState<'ALL' | 'ORG_ADMIN' | 'TECHNICIAN' | 'USER'>('ALL');
   const [quickPlanBusyId, setQuickPlanBusyId] = useState<string | null>(null);
   const [featureBusyKey, setFeatureBusyKey] = useState<string | null>(null);
 
@@ -103,6 +102,7 @@ export function SuperAdminDashboardClient({
 
   // Drawers, modals & confirmation dialogs
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [selectedDrawerTab, setSelectedDrawerTab] = useState<DrawerTab>('OVERVIEW');
   const [createUserModalOpen, setCreateUserModalOpen] = useState(false);
   const [deleteUserTarget, setDeleteUserTarget] = useState<AdminUserRow | null>(null);
   const [deletingUser, setDeletingUser] = useState(false);
@@ -249,23 +249,68 @@ export function SuperAdminDashboardClient({
     [users]
   );
 
+  // Deduplicate to 1 primary agency row per organization (technicians & client portal users live inside the agency drawer)
+  const agencyRows = useMemo(() => {
+    const rolePriority = (role: string) => {
+      if (role === 'ORG_ADMIN') return 0;
+      if (role === 'USER') return 1;
+      if (role === 'TECHNICIAN') return 2;
+      if (role === 'CLIENT') return 3;
+      return 4;
+    };
+
+    const byOrg = new Map<string, AdminUserRow>();
+    const standalone: AdminUserRow[] = [];
+
+    for (const u of users) {
+      if (!u.organization?.id) {
+        if (u.role !== 'TECHNICIAN' && u.role !== 'CLIENT') {
+          standalone.push(u);
+        }
+        continue;
+      }
+      const orgId = u.organization.id;
+      const existing = byOrg.get(orgId);
+      if (!existing) {
+        byOrg.set(orgId, u);
+        continue;
+      }
+      const existingPrio = rolePriority(existing.role);
+      const nextPrio = rolePriority(u.role);
+      if (nextPrio < existingPrio) {
+        byOrg.set(orgId, u);
+      } else if (nextPrio === existingPrio) {
+        // Prefer approved owner or earlier-created primary admin
+        const existingApproved = existing.status === 'APPROVED' ? 0 : 1;
+        const nextApproved = u.status === 'APPROVED' ? 0 : 1;
+        if (nextApproved < existingApproved) {
+          byOrg.set(orgId, u);
+        }
+      }
+    }
+
+    return [...Array.from(byOrg.values()), ...standalone].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  }, [users]);
+
   const tenantCounts = useMemo(() => {
     let paid = 0;
     let trial = 0;
     let pending = 0;
     let suspended = 0;
-    for (const u of users) {
+    for (const u of agencyRows) {
       if (u.status === 'PENDING') pending += 1;
       if (u.status === 'SUSPENDED') suspended += 1;
       if (u.subscription.status === 'TRIAL' || u.subscription.plan === 'FREE') trial += 1;
       else if (u.subscription.isActive) paid += 1;
     }
-    return { all: users.length, paid, trial, pending, suspended };
-  }, [users]);
+    return { all: agencyRows.length, paid, trial, pending, suspended };
+  }, [agencyRows]);
 
   const filteredTenants = useMemo(() => {
     const q = globalSearch.trim().toLowerCase();
-    return users.filter((u) => {
+    return agencyRows.filter((u) => {
       if (tenantFilter === 'PAID') {
         if (u.subscription.status === 'TRIAL' || u.subscription.plan === 'FREE' || !u.subscription.isActive) {
           return false;
@@ -279,7 +324,6 @@ export function SuperAdminDashboardClient({
       }
 
       if (planFilter !== 'ALL' && u.subscription.plan !== planFilter) return false;
-      if (roleFilter !== 'ALL' && u.role !== roleFilter) return false;
 
       if (q) {
         const hay = `${u.fullName} ${u.email} ${u.phone || ''} ${u.organization?.name || ''} ${u.organization?.licenseNumber || ''} ${u.organization?.gstin || ''} ${u.organization?.city || ''}`.toLowerCase();
@@ -287,7 +331,12 @@ export function SuperAdminDashboardClient({
       }
       return true;
     });
-  }, [users, tenantFilter, planFilter, roleFilter, globalSearch]);
+  }, [agencyRows, tenantFilter, planFilter, globalSearch]);
+
+  const openAgencyDrawer = (userId: string, tab: DrawerTab = 'OVERVIEW') => {
+    setSelectedDrawerTab(tab);
+    setSelectedUserId(userId);
+  };
 
   const handleConfirmDeleteUser = async () => {
     if (!deleteUserTarget) return;
@@ -667,23 +716,14 @@ export function SuperAdminDashboardClient({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          <Link
-            href="/dashboard"
-            className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FAF7F2] border border-[#E4DDD4] hover:bg-[#F7F0E8] text-xs font-semibold text-[#18181B] transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Workspace
-          </Link>
-          <button
-            type="button"
-            onClick={handleSignOut}
-            className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#18181B] hover:bg-[#C84B11] text-white text-xs font-semibold transition-colors"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            Sign Out
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handleSignOut}
+          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#18181B] hover:bg-[#C84B11] text-white text-xs font-semibold transition-colors"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          Sign Out
+        </button>
       </div>
     </div>
   );
@@ -695,10 +735,10 @@ export function SuperAdminDashboardClient({
         <div className="px-5 py-4 border-b border-[#E4DDD4] flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-col gap-0.5">
             <h2 className="text-lg font-bold text-[#18181B]">
-              Agencies, Users, Subscriptions &amp; Feature Flags
+              Agencies &amp; Subscription Plans
             </h2>
             <p className="text-xs text-[#52525B]">
-              Upgrade plans, override expiration dates, or toggle Client Portal &amp; Public Verification live.
+              Click any agency to view its technicians, client portal users, portal controls, and subscription overrides.
             </p>
           </div>
           <div className="flex items-center gap-1.5 flex-wrap">
@@ -727,7 +767,7 @@ export function SuperAdminDashboardClient({
           </div>
         </div>
 
-        {/* Secondary Tier & Role Filters when on full Agencies screen */}
+        {/* Secondary Tier Filter when on full Agencies screen */}
         {!compactLimit && (
           <div className="px-5 py-3 bg-[#FAF7F2]/70 border-b border-[#E4DDD4] flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 flex-wrap">
@@ -744,20 +784,9 @@ export function SuperAdminDashboardClient({
                 <option value="ADVANCED">ADVANCED</option>
                 <option value="ENTERPRISE">ENTERPRISE</option>
               </select>
-              <select
-                value={roleFilter}
-                onChange={(e) => setRoleFilter(e.target.value as any)}
-                aria-label="Filter by user role"
-                className="rounded-lg border border-[#E4DDD4] bg-white px-3 py-1.5 text-xs font-semibold text-[#18181B] focus:outline-none focus:border-[#C84B11]"
-              >
-                <option value="ALL">Role: All</option>
-                <option value="ORG_ADMIN">Agency Admin</option>
-                <option value="TECHNICIAN">Technician</option>
-                <option value="USER">User</option>
-              </select>
             </div>
             <span className="text-xs text-[#52525B] tabular-nums">
-              Showing {filteredTenants.length} of {users.length} accounts
+              Showing {filteredTenants.length} of {agencyRows.length} agencies
             </span>
           </div>
         )}
@@ -766,42 +795,39 @@ export function SuperAdminDashboardClient({
           <table className="w-full text-left border-collapse">
             <thead className="bg-[#FAF7F2] border-b border-[#E4DDD4]">
               <tr className="text-xs font-semibold text-[#52525B]">
-                <th className="px-4 py-3">Agency / User</th>
+                <th className="px-4 py-3">Agency</th>
                 <th className="px-4 py-3">Status &amp; Plan</th>
                 <th className="px-4 py-3">Expiry / Renewal</th>
-                <th className="px-4 py-3">Usage</th>
-                <th className="px-4 py-3">Portal</th>
-                <th className="px-4 py-3">Verify</th>
+                <th className="px-4 py-3">Buildings, Techs &amp; Portal</th>
                 <th className="px-4 py-3 text-right">Manage</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E4DDD4] text-sm">
               {usersLoading && users.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-xs text-[#71717A]">
-                    Loading agency &amp; user directory...
+                  <td colSpan={5} className="px-4 py-10 text-center text-xs text-[#71717A]">
+                    Loading agencies directory...
                   </td>
                 </tr>
               ) : displayRows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-xs text-[#71717A]">
-                    No accounts match your active search or filters.
+                  <td colSpan={5} className="px-4 py-10 text-center text-xs text-[#71717A]">
+                    No agencies match your active search or filters.
                   </td>
                 </tr>
               ) : (
                 displayRows.map((u) => {
                   const isSelf = u.id === currentAdmin.id;
+                  const techCount = u.organization?.counts?.technicians ?? 0;
+                  const portalCount = u.organization?.counts?.portalUsers ?? 0;
                   return (
                     <tr
                       key={u.id}
-                      className="hover:bg-[#FAF7F2] transition-colors"
+                      onClick={() => openAgencyDrawer(u.id, 'OVERVIEW')}
+                      className="hover:bg-[#FAF7F2] transition-colors cursor-pointer"
                     >
                       <td className="px-4 py-3.5">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedUserId(u.id)}
-                          className="text-left flex flex-col max-w-[260px] group"
-                        >
+                        <div className="text-left flex flex-col max-w-[280px] group">
                           <div className="flex items-center gap-1.5">
                             <span className="text-sm font-semibold text-[#18181B] group-hover:text-[#C84B11] truncate">
                               {u.organization?.name || u.fullName || u.email}
@@ -817,14 +843,16 @@ export function SuperAdminDashboardClient({
                             {u.email}
                           </span>
                           <span className="text-[11px] text-[#71717A] truncate">
-                            {u.fullName || u.role}
+                            {u.fullName || 'Agency Owner'}
                             {u.organization?.city ? ` · ${u.organization.city}` : ''}
-                            {u.role === 'SUPER_ADMIN' ? ' · SUPER_ADMIN' : ''}
                           </span>
-                        </button>
+                        </div>
                       </td>
 
-                      <td className="px-4 py-3.5 whitespace-nowrap">
+                      <td
+                        className="px-4 py-3.5 whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <div className="flex flex-col gap-1.5">
                           <div className="flex items-center gap-1.5">
                             <span
@@ -846,7 +874,7 @@ export function SuperAdminDashboardClient({
                             <select
                               value={u.subscription.plan}
                               disabled={quickPlanBusyId === u.id}
-                              aria-label={`Change plan for ${u.email}`}
+                              aria-label={`Change plan for ${u.organization?.name || u.email}`}
                               onChange={(e) =>
                                 handleQuickPlanChange(u, e.target.value as any)
                               }
@@ -872,51 +900,38 @@ export function SuperAdminDashboardClient({
                         </div>
                       </td>
 
-                      <td className="px-4 py-3.5 whitespace-nowrap text-xs text-[#52525B] tabular-nums">
-                        {u.organization?.counts?.buildings ?? 0} bldgs ·{' '}
-                        {u.organization?.counts?.equipments ?? 0} assets ·{' '}
-                        {u.organization?.counts?.users ?? 1} users
+                      <td
+                        className="px-4 py-3.5 whitespace-nowrap text-xs text-[#52525B] tabular-nums"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="mb-1">
+                          {u.organization?.counts?.buildings ?? 0} bldgs ·{' '}
+                          {u.organization?.counts?.equipments ?? 0} assets
+                        </div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <button
+                            type="button"
+                            onClick={() => openAgencyDrawer(u.id, 'TECHNICIANS')}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FAF7F2] border border-[#E4DDD4] hover:border-[#C84B11] hover:text-[#C84B11] text-[11px] font-semibold text-[#18181B] transition-colors"
+                          >
+                            <Wrench className="w-3 h-3 text-[#C84B11]" />
+                            {techCount} Techs
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openAgencyDrawer(u.id, 'PORTAL')}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FAF7F2] border border-[#E4DDD4] hover:border-[#C84B11] hover:text-[#C84B11] text-[11px] font-semibold text-[#18181B] transition-colors"
+                          >
+                            <Globe className="w-3 h-3 text-[#C84B11]" />
+                            {portalCount} Portal
+                          </button>
+                        </div>
                       </td>
 
-                      <td className="px-4 py-3.5">
-                        {u.organization ? (
-                          <StitchSwitch
-                            checked={Boolean(u.organization.clientPortalEnabled)}
-                            disabled={featureBusyKey === `${u.id}:clientPortalEnabled`}
-                            ariaLabel={`Toggle Client Portal for ${u.organization.name}`}
-                            onToggle={() =>
-                              handleToggleOrgFeature(
-                                u,
-                                'clientPortalEnabled',
-                                !u.organization?.clientPortalEnabled
-                              )
-                            }
-                          />
-                        ) : (
-                          <span className="text-xs text-[#71717A]">—</span>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-3.5">
-                        {u.organization ? (
-                          <StitchSwitch
-                            checked={Boolean(u.organization.publicVerificationEnabled)}
-                            disabled={featureBusyKey === `${u.id}:publicVerificationEnabled`}
-                            ariaLabel={`Toggle Public Verification for ${u.organization.name}`}
-                            onToggle={() =>
-                              handleToggleOrgFeature(
-                                u,
-                                'publicVerificationEnabled',
-                                !u.organization?.publicVerificationEnabled
-                              )
-                            }
-                          />
-                        ) : (
-                          <span className="text-xs text-[#71717A]">—</span>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                      <td
+                        className="px-4 py-3.5 text-right whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <div className="inline-flex items-center gap-1.5">
                           {u.status !== 'APPROVED' && (
                             <button
@@ -932,10 +947,10 @@ export function SuperAdminDashboardClient({
                           )}
                           <button
                             type="button"
-                            onClick={() => setSelectedUserId(u.id)}
+                            onClick={() => openAgencyDrawer(u.id, 'OVERVIEW')}
                             className="px-3 py-1.5 rounded-lg border border-[#E4DDD4] text-xs font-semibold text-[#18181B] hover:bg-[#F7F0E8] transition-colors"
                           >
-                            Manage
+                            View Agency
                           </button>
                           {!isSelf && u.role !== 'SUPER_ADMIN' && (
                             <button
@@ -964,14 +979,14 @@ export function SuperAdminDashboardClient({
         {compactLimit && filteredTenants.length > compactLimit && (
           <div className="px-5 py-3 bg-[#FAF7F2] border-t border-[#E4DDD4] flex items-center justify-between">
             <span className="text-xs text-[#52525B] tabular-nums">
-              Showing {compactLimit} of {filteredTenants.length} accounts
+              Showing {compactLimit} of {filteredTenants.length} agencies
             </span>
             <button
               type="button"
               onClick={() => setActiveSection('AGENCIES')}
               className="text-xs font-semibold text-[#C84B11] hover:underline"
             >
-              View all agencies &amp; users
+              View all agencies
             </button>
           </div>
         )}
@@ -1371,7 +1386,7 @@ export function SuperAdminDashboardClient({
                 setConfirmError(null);
                 setConfirmState({ user, targetStatus });
               }}
-              onInspectFullProfile={(id) => setSelectedUserId(id)}
+              onInspectFullProfile={(id) => openAgencyDrawer(id, 'OVERVIEW')}
             />
           )}
 
@@ -1384,7 +1399,7 @@ export function SuperAdminDashboardClient({
                     Agencies &amp; Subscription Plans
                   </h1>
                   <p className="text-sm text-[#52525B]">
-                    Manage tenant subscriptions, expiration overrides, Client Portal, and Public Verification flags.
+                    Click any agency below to view its technicians, client portal users, portal switches, and subscription plan.
                   </p>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
@@ -1538,15 +1553,19 @@ export function SuperAdminDashboardClient({
         }}
       />
 
-      {/* User Profile & Subscription Override Drawer */}
+      {/* Agency Profile, Technicians, Portal & Subscription Override Drawer */}
       <UserDetailDrawer
         userId={selectedUserId}
+        initialTab={selectedDrawerTab}
         currentAdmin={currentAdmin}
         getAuthHeaders={getAuthHeaders}
         onClose={() => setSelectedUserId(null)}
         onUpdated={async () => {
           await Promise.all([fetchOverview(), fetchUsers(), fetchAuditAndSync()]);
         }}
+        onSelectUserId={(id, tab = 'OVERVIEW') => openAgencyDrawer(id, tab)}
+        onToggleOrgFeature={handleToggleOrgFeature}
+        featureBusyKey={featureBusyKey}
         onRequestStatusChange={(user, targetStatus) => {
           setConfirmError(null);
           setConfirmState({ user, targetStatus });

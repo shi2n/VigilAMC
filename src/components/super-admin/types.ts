@@ -104,9 +104,77 @@ export interface AdminUserRow {
       inspections?: number;
       workOrders?: number;
       users?: number;
+      portalUsers?: number;
+      technicians?: number;
     };
   } | null;
   subscription: AdminUserSubscription;
+}
+
+export interface AgencyTechnicianRow {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  employeeId: string | null;
+  assignedRegion: string | null;
+  status: 'PENDING' | 'APPROVED' | 'SUSPENDED';
+  lastLoginAt: string | null;
+  createdAt: string;
+  inspectionsCount: number;
+  jobsCount: number;
+  buildingsCount: number;
+}
+
+export interface AgencyPortalUserRow {
+  id: string;
+  name: string;
+  email: string;
+  lastLoginAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+  clientName: string | null;
+  clientContact: string | null;
+  clientPhone: string | null;
+  reportAcksCount: number;
+}
+
+export interface AgencyTeamMemberRow {
+  id: string;
+  fullName: string;
+  email: string;
+  role: string;
+  phone: string | null;
+  status: 'PENDING' | 'APPROVED' | 'SUSPENDED';
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export interface AgencyClientRow {
+  id: string;
+  name: string;
+  contactPerson: string;
+  phone: string;
+  email: string | null;
+  createdAt: string;
+  buildingsCount: number;
+  portalUsersCount: number;
+}
+
+export interface AgencyDetailsPayload {
+  technicians: AgencyTechnicianRow[];
+  portalUsers: AgencyPortalUserRow[];
+  portalRoleUsers: Array<{
+    id: string;
+    fullName: string;
+    email: string;
+    phone: string | null;
+    status: 'PENDING' | 'APPROVED' | 'SUSPENDED';
+    lastLoginAt: string | null;
+    createdAt: string;
+  }>;
+  teamMembers: AgencyTeamMemberRow[];
+  clients: AgencyClientRow[];
 }
 
 export interface AdminCouponRow {
