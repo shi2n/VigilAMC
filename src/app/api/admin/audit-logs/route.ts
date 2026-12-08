@@ -25,7 +25,7 @@ export async function GET(request: Request) {
       where.action = parsed.action;
     }
 
-    const [logs, total] = await Promise.all([
+    const [logs, total, syncItems] = await Promise.all([
       (db as any).adminAuditLog.findMany({
         where,
         orderBy: { timestamp: 'desc' },
@@ -33,13 +33,40 @@ export async function GET(request: Request) {
         skip: parsed.offset,
       }),
       (db as any).adminAuditLog.count({ where }),
+      (db as any).syncQueue.findMany({
+        where: { status: { in: ['FAILED', 'PENDING'] } },
+        include: {
+          technician: {
+            select: {
+              id: true,
+              fullName: true,
+              email: true,
+              organization: { select: { name: true } },
+            },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 40,
+      }),
     ]);
+
+    const formattedSyncItems = syncItems.map((item: any) => ({
+      id: item.id,
+      actionType: item.actionType,
+      status: item.status,
+      errorMessage: item.errorMessage || null,
+      technicianName: item.technician?.fullName || item.technician?.email || 'Technician',
+      organizationName: item.technician?.organization?.name || 'Agency',
+      createdAt: item.createdAt,
+      syncedAt: item.syncedAt,
+    }));
 
     return NextResponse.json(
       {
         success: true,
         logs,
         total,
+        syncItems: formattedSyncItems,
         limit: parsed.limit,
         offset: parsed.offset,
       },

@@ -6,16 +6,33 @@ export interface SuperAdminIdentity {
   status: string;
 }
 
+export interface SyncHealthMetrics {
+  total24h: number;
+  synced24h: number;
+  failedCount: number;
+  pendingCount: number;
+  syncRatePct: number;
+}
+
 export interface OverviewMetrics {
   totalUsers: number;
+  totalAgencies: number;
   pendingApprovals: number;
   approvedUsers: number;
   suspendedUsers: number;
+  activeTechnicians: number;
   activeSubscriptions: number;
+  paidSubscriptions: number;
+  trialSubscriptions: number;
+  expiringSoonCount: number;
+  monthlyMrr: number;
   totalSubscriptions: number;
   activeCoupons: number;
+  pausedCoupons: number;
   totalCoupons: number;
   totalCouponRedemptions: number;
+  adminEvents24h: number;
+  syncHealth: SyncHealthMetrics;
 }
 
 export interface PlanPermissionsView {
@@ -73,6 +90,10 @@ export interface AdminUserRow {
     name: string;
     city: string | null;
     state: string | null;
+    gstin?: string | null;
+    licenseNumber?: string | null;
+    clientPortalEnabled?: boolean;
+    publicVerificationEnabled?: boolean;
     counts?: {
       clients?: number;
       buildings?: number;
@@ -114,6 +135,17 @@ export interface AdminAuditLogRow {
   timestamp: string;
 }
 
+export interface SyncQueueRow {
+  id: string;
+  actionType: string;
+  status: string;
+  errorMessage: string | null;
+  technicianName: string;
+  organizationName: string;
+  createdAt: string;
+  syncedAt: string | null;
+}
+
 export function formatAdminDate(value?: string | null, emptyLabel = 'Not set'): string {
   if (!value) return emptyLabel;
   const d = new Date(value);
@@ -138,6 +170,24 @@ export function formatAdminDateTime(value?: string | null, emptyLabel = 'Never')
   });
 }
 
+export function formatIstTime(value?: string | null): string {
+  if (!value) return '—';
+  const d = new Date(value);
+  if (!Number.isFinite(d.getTime())) return '—';
+  return `${d.toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+    timeZone: 'Asia/Kolkata',
+  })} IST`;
+}
+
+export function formatInrAmount(amount?: number | null): string {
+  const safe = Number.isFinite(Number(amount)) ? Math.max(0, Math.round(Number(amount))) : 0;
+  return `₹${safe.toLocaleString('en-IN')}`;
+}
+
 export function toDateInputValue(value?: string | null): string {
   if (!value) return '';
   const d = new Date(value);
@@ -146,4 +196,16 @@ export function toDateInputValue(value?: string | null): string {
   const mm = String(d.getMonth() + 1).padStart(2, '0');
   const dd = String(d.getDate()).padStart(2, '0');
   return `${yyyy}-${mm}-${dd}`;
+}
+
+export function downloadTextFile(filename: string, content: string, mimeType: string) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }

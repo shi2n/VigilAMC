@@ -6,11 +6,13 @@ export type AdminAuditAction =
   | 'SET_USER_PENDING'
   | 'UPDATE_USER_ROLE'
   | 'CHANGE_SUBSCRIPTION'
+  | 'UPDATE_ORG_FEATURES'
   | 'CREATE_COUPON'
   | 'UPDATE_COUPON'
-  | 'DELETE_COUPON';
+  | 'DELETE_COUPON'
+  | 'RETRY_FAILED_SYNCS';
 
-export type AdminAuditTargetType = 'USER' | 'SUBSCRIPTION' | 'COUPON';
+export type AdminAuditTargetType = 'USER' | 'SUBSCRIPTION' | 'COUPON' | 'ORGANIZATION' | 'SYNC_QUEUE';
 
 export interface WriteAuditLogInput {
   adminId: string;

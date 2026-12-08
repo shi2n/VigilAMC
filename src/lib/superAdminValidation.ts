@@ -164,6 +164,14 @@ export const updateCouponSchema = z
     }
   });
 
+export const updateOrgFeaturesSchema = z.object({
+  clientPortalEnabled: z.boolean().optional(),
+  publicVerificationEnabled: z.boolean().optional(),
+}).refine(
+  (d) => d.clientPortalEnabled !== undefined || d.publicVerificationEnabled !== undefined,
+  { message: 'Provide at least one feature flag to update.' }
+);
+
 export const auditLogQuerySchema = z.object({
   action: z.string().trim().max(64).optional().default('ALL'),
   limit: z.coerce.number().int().min(1).max(200).default(50),

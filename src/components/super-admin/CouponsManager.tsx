@@ -1,100 +1,74 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Ticket,
-  Plus,
+  Gift,
+  Tag,
   Trash2,
   Copy,
   Check,
-  Loader2,
-  Power,
-  RefreshCw,
+  Download,
   AlertCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { AdminCouponRow, formatAdminDate } from './types';
+import {
+  AdminCouponRow,
+  OverviewMetrics,
+  downloadTextFile,
+  formatAdminDate,
+} from './types';
+import { todayCalendarDateString } from '@/lib/dates';
+import { StitchSwitch } from './StitchSwitch';
 import { ConfirmActionDialog } from './ConfirmActionDialog';
 
 interface CouponsManagerProps {
   coupons: AdminCouponRow[];
+  metrics: OverviewMetrics | null;
   loading: boolean;
   error: string | null;
+  globalSearch: string;
   getAuthHeaders: () => Promise<Record<string, string>>;
+  onOpenCreateModal: () => void;
   onRefresh: () => Promise<void>;
 }
 
 export function CouponsManager({
   coupons,
+  metrics,
   loading,
   error,
+  globalSearch,
   getAuthHeaders,
+  onOpenCreateModal,
   onRefresh,
 }: CouponsManagerProps) {
-  const [code, setCode] = useState('');
-  const [discountType, setDiscountType] = useState<'PERCENTAGE' | 'FIXED'>('PERCENTAGE');
-  const [discountValue, setDiscountValue] = useState('');
-  const [maxUses, setMaxUses] = useState('');
-  const [expiresAt, setExpiresAt] = useState('');
-  const [isActive, setIsActive] = useState(true);
-  const [creating, setCreating] = useState(false);
-
+  const [filter, setFilter] = useState<'ALL' | 'ACTIVE' | 'PAUSED'>('ALL');
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminCouponRow | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanCode = code.trim().toUpperCase();
-    const numericValue = Number(discountValue);
+  const counts = useMemo(() => {
+    let active = 0;
+    let paused = 0;
+    for (const c of coupons) {
+      if (c.effectiveStatus === 'ACTIVE') active += 1;
+      else paused += 1;
+    }
+    return { all: coupons.length, active, paused };
+  }, [coupons]);
 
-    if (!/^[A-Z0-9_-]{3,32}$/.test(cleanCode)) {
-      toast.error('Coupon code must be 3-32 uppercase letters, numbers, hyphens, or underscores.');
-      return;
-    }
-    if (!Number.isFinite(numericValue) || numericValue <= 0) {
-      toast.error('Enter a discount value greater than 0.');
-      return;
-    }
-    if (discountType === 'PERCENTAGE' && numericValue > 100) {
-      toast.error('Percentage discount cannot exceed 100%.');
-      return;
-    }
-
-    setCreating(true);
-    try {
-      const headers = await getAuthHeaders();
-      const res = await fetch('/api/admin/coupons', {
-        method: 'POST',
-        headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          code: cleanCode,
-          discountType,
-          discountValue: numericValue,
-          maxUses: maxUses.trim() ? Number(maxUses.trim()) : null,
-          expiresAt: expiresAt ? new Date(`${expiresAt}T23:59:59.000Z`).toISOString() : null,
-          isActive,
-        }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Failed to create coupon.');
-      }
-      toast.success(json.message || `Coupon ${cleanCode} created.`);
-      setCode('');
-      setDiscountValue('');
-      setMaxUses('');
-      setExpiresAt('');
-      setIsActive(true);
-      await onRefresh();
-    } catch (err: any) {
-      toast.error(err?.message || 'Could not create coupon.');
-    } finally {
-      setCreating(false);
-    }
-  };
+  const filteredCoupons = useMemo(() => {
+    const q = globalSearch.trim().toLowerCase();
+    return coupons.filter((c) => {
+      if (filter === 'ACTIVE' && c.effectiveStatus !== 'ACTIVE') return false;
+      if (filter === 'PAUSED' && c.effectiveStatus === 'ACTIVE') return false;
+      if (q && !c.code.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [coupons, filter, globalSearch]);
 
   const handleToggleActive = async (coupon: AdminCouponRow) => {
     setTogglingId(coupon.id);
@@ -110,9 +84,7 @@ export function CouponsManager({
       if (!res.ok || !json.success) {
         throw new Error(json.error || 'Failed to toggle coupon status.');
       }
-      toast.success(
-        `Coupon "${coupon.code}" ${nextActive ? 'activated' : 'deactivated'}.`
-      );
+      toast.success(`Coupon "${coupon.code}" ${nextActive ? 'enabled' : 'paused'}.`);
       await onRefresh();
     } catch (err: any) {
       toast.error(err?.message || 'Could not update coupon status.');
@@ -136,7 +108,7 @@ export function CouponsManager({
       if (!res.ok || !json.success) {
         throw new Error(json.error || 'Failed to delete coupon.');
       }
-      toast.success(json.message || `Coupon "${deleteTarget.code}" permanently deleted.`);
+      toast.success(json.message || `Coupon "${deleteTarget.code}" deleted.`);
       setDeleteTarget(null);
       await onRefresh();
     } catch (err: any) {
@@ -155,140 +127,107 @@ export function CouponsManager({
       toast.success(`Copied ${coupon.code}`);
       setTimeout(() => setCopiedId((prev) => (prev === coupon.id ? null : prev)), 1500);
     } catch {
-      toast.error('Clipboard copy unavailable in this browser.');
+      toast.error('Clipboard copy unavailable.');
     }
   };
 
+  const handleExportCsv = () => {
+    const header = 'Code,DiscountType,DiscountValue,UsedCount,MaxUses,Status,ExpiresAt\n';
+    const rows = filteredCoupons
+      .map(
+        (c) =>
+          `"${c.code}","${c.discountType}",${c.discountValue},${c.usedCount},${
+            c.maxUses ?? 'Unlimited'
+          },"${c.effectiveStatus}","${c.expiresAt || ''}"`
+      )
+      .join('\n');
+    downloadTextFile(
+      `vigilamc-coupons-${todayCalendarDateString()}.csv`,
+      header + rows,
+      'text/csv;charset=utf-8'
+    );
+    toast.success(`Exported ${filteredCoupons.length} coupon records (CSV).`);
+  };
+
   return (
-    <div className="space-y-6">
-      {/* Create Coupon Card */}
-      <form
-        onSubmit={handleCreate}
-        className="rounded-2xl bg-white border border-[#FED7AA] p-5 sm:p-6 shadow-xs space-y-4"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#FFF0E6] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center">
-              <Plus className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-[#1C1917]">
-                Create Promo or Discount Code
-              </h3>
-              <p className="text-xs text-[#44403C]">
-                Codes sync directly with live checkout validation in PostgreSQL.
-              </p>
-            </div>
-          </div>
-          <label className="inline-flex items-center gap-2 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={isActive}
-              onChange={(e) => setIsActive(e.target.checked)}
-              className="w-4 h-4 rounded accent-[#EA580C]"
-            />
-            <span className="text-xs font-semibold text-[#1C1917]">Active immediately</span>
-          </label>
+    <div className="flex flex-col gap-6">
+      {/* Page Title Row */}
+      <section className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-bold text-[#18181B] tracking-tight">
+            Promo Coupons &amp; Discounts
+          </h1>
+          <p className="text-sm text-[#52525B]">
+            Issue discount codes, manage usage caps, and track live checkout redemptions.
+          </p>
         </div>
+        <button
+          type="button"
+          onClick={handleExportCsv}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white border border-[#E4DDD4] hover:bg-[#FAF7F2] text-xs font-semibold text-[#18181B] transition-colors"
+        >
+          <Download className="w-3.5 h-3.5" />
+          Export Redemptions
+        </button>
+      </section>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <div>
-            <label className="block text-[11px] font-bold text-[#44403C] mb-1">
-              Code (Uppercase)
-            </label>
-            <input
-              type="text"
-              required
-              value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))}
-              placeholder="LAUNCH25"
-              maxLength={32}
-              className="w-full rounded-xl border border-[#1C1917]/15 bg-white px-3 py-2 text-xs font-mono font-bold uppercase text-[#1C1917] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#EA580C]/30"
-            />
+      {/* Coupon KPI Strip */}
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <article className="bg-white border border-[#E4DDD4] rounded-xl p-5 flex flex-col justify-between gap-2">
+          <header className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-[#52525B]">Active Codes</h2>
+            <Ticket className="w-5 h-5 text-[#71717A]" />
+          </header>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-2xl font-bold text-[#18181B] tabular-nums">
+              {metrics?.activeCoupons ?? counts.active}
+            </p>
+            <span className="text-xs font-medium text-[#52525B] tabular-nums">
+              {metrics?.pausedCoupons ?? counts.paused} paused
+            </span>
           </div>
+          <p className="text-xs text-[#52525B]">Live on vigilamc.com checkout</p>
+        </article>
 
-          <div>
-            <label className="block text-[11px] font-bold text-[#44403C] mb-1">
-              Discount Type
-            </label>
-            <select
-              value={discountType}
-              onChange={(e) => setDiscountType(e.target.value as 'PERCENTAGE' | 'FIXED')}
-              className="w-full rounded-xl border border-[#1C1917]/15 bg-white px-3 py-2 text-xs font-semibold text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#EA580C]/30"
-            >
-              <option value="PERCENTAGE">PERCENTAGE (%)</option>
-              <option value="FIXED">FIXED (₹ INR)</option>
-            </select>
+        <article className="bg-white border border-[#E4DDD4] rounded-xl p-5 flex flex-col justify-between gap-2">
+          <header className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-[#52525B]">Total Redemptions</h2>
+            <Gift className="w-5 h-5 text-[#71717A]" />
+          </header>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-2xl font-bold text-[#18181B] tabular-nums">
+              {metrics?.totalCouponRedemptions ?? 0}
+            </p>
+            <span className="text-xs font-semibold text-[#15803D]">Verified</span>
           </div>
+          <p className="text-xs text-[#52525B]">Tracked via public.coupons usage counter</p>
+        </article>
 
-          <div>
-            <label className="block text-[11px] font-bold text-[#44403C] mb-1">
-              {discountType === 'PERCENTAGE' ? 'Discount (%)' : 'Discount (₹)'}
-            </label>
-            <input
-              type="number"
-              required
-              min="1"
-              max={discountType === 'PERCENTAGE' ? '100' : '1000000'}
-              step="0.01"
-              value={discountValue}
-              onChange={(e) => setDiscountValue(e.target.value)}
-              placeholder={discountType === 'PERCENTAGE' ? '25' : '500'}
-              className="w-full rounded-xl border border-[#1C1917]/15 bg-white px-3 py-2 text-xs font-semibold text-[#1C1917] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#EA580C]/30"
-            />
+        <article className="bg-white border border-[#E4DDD4] rounded-xl p-5 flex flex-col justify-between gap-2">
+          <header className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-[#52525B]">Total Issued Codes</h2>
+            <Tag className="w-5 h-5 text-[#71717A]" />
+          </header>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-2xl font-bold text-[#18181B] tabular-nums">
+              {coupons.length}
+            </p>
+            <span className="text-xs font-medium text-[#52525B]">All time</span>
           </div>
+          <p className="text-xs text-[#52525B]">Percentage &amp; fixed INR promo codes</p>
+        </article>
+      </section>
 
-          <div>
-            <label className="block text-[11px] font-bold text-[#44403C] mb-1">
-              Max Uses (optional)
-            </label>
-            <input
-              type="number"
-              min="1"
-              step="1"
-              value={maxUses}
-              onChange={(e) => setMaxUses(e.target.value)}
-              placeholder="Unlimited"
-              className="w-full rounded-xl border border-[#1C1917]/15 bg-white px-3 py-2 text-xs font-semibold text-[#1C1917] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#EA580C]/30"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-bold text-[#44403C] mb-1">
-              Expires At (optional)
-            </label>
-            <input
-              type="date"
-              value={expiresAt}
-              onChange={(e) => setExpiresAt(e.target.value)}
-              className="w-full rounded-xl border border-[#1C1917]/15 bg-white px-3 py-2 text-xs font-medium text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#EA580C]/30"
-            />
-          </div>
-        </div>
-
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            disabled={creating}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold shadow-xs transition-colors disabled:opacity-60"
-          >
-            {creating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
-            Create Coupon
-          </button>
-        </div>
-      </form>
-
-      {/* Error Banner */}
       {error && (
-        <div className="rounded-2xl bg-red-50 border border-red-200 p-4 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs font-medium text-[#DC2626]">
+        <div className="rounded-xl bg-[#FFDAD6] border border-[#BA1A1A]/20 p-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#93000A]">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
           <button
             type="button"
             onClick={onRefresh}
-            className="px-3 py-1.5 rounded-lg bg-white border border-red-200 text-xs font-semibold text-[#DC2626]"
+            className="px-3 py-1.5 rounded-lg bg-white text-xs font-semibold text-[#93000A]"
           >
             Retry
           </button>
@@ -296,162 +235,157 @@ export function CouponsManager({
       )}
 
       {/* Coupons Table */}
-      <div className="rounded-2xl bg-white border border-[#1C1917]/10 shadow-xs overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[#1C1917]/10 bg-[#FFF8F2]/60">
-          <div className="flex items-center gap-2">
-            <Ticket className="w-4 h-4 text-[#EA580C]" />
-            <h3 className="text-sm font-bold text-[#1C1917]">
-              Active &amp; Archived Coupons ({coupons.length})
-            </h3>
+      <section className="bg-white border border-[#E4DDD4] rounded-xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#E4DDD4] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setFilter('ALL')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                filter === 'ALL'
+                  ? 'bg-[#C84B11] text-white'
+                  : 'bg-[#FAF7F2] text-[#52525B] hover:bg-[#F7F0E8]'
+              }`}
+            >
+              All ({counts.all})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilter('ACTIVE')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                filter === 'ACTIVE'
+                  ? 'bg-[#C84B11] text-white'
+                  : 'bg-[#FAF7F2] text-[#52525B] hover:bg-[#F7F0E8]'
+              }`}
+            >
+              Active ({counts.active})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilter('PAUSED')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                filter === 'PAUSED'
+                  ? 'bg-[#C84B11] text-white'
+                  : 'bg-[#FAF7F2] text-[#52525B] hover:bg-[#F7F0E8]'
+              }`}
+            >
+              Paused / Expired ({counts.paused})
+            </button>
           </div>
+
           <button
             type="button"
-            onClick={onRefresh}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#1C1917]/15 hover:bg-[#FFF0E6] text-xs font-semibold text-[#1C1917] transition-colors"
+            onClick={onOpenCreateModal}
+            className="px-3.5 py-1.5 rounded-lg bg-white border border-[#E4DDD4] hover:bg-[#FAF7F2] text-xs font-semibold text-[#18181B] transition-colors"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
+            New Code
           </button>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-[#1C1917]/10 bg-[#FFF8F2]/40 text-[11px] uppercase tracking-wider font-bold text-[#44403C]">
-                <th className="px-5 py-3">Code</th>
-                <th className="px-5 py-3">Discount</th>
-                <th className="px-5 py-3">Usage</th>
-                <th className="px-5 py-3">Status</th>
-                <th className="px-5 py-3">Expires</th>
-                <th className="px-5 py-3 text-right">Actions</th>
+            <thead className="bg-[#FAF7F2] border-b border-[#E4DDD4]">
+              <tr className="text-xs font-semibold text-[#52525B]">
+                <th className="px-4 py-3">Code</th>
+                <th className="px-4 py-3">Discount</th>
+                <th className="px-4 py-3">Used</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Expires</th>
+                <th className="px-4 py-3">Active</th>
+                <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#1C1917]/10 text-xs">
+            <tbody className="divide-y divide-[#E4DDD4] text-sm">
               {loading && coupons.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-10 text-center text-[#64748B]">
+                  <td colSpan={7} className="px-4 py-10 text-center text-xs text-[#71717A]">
                     Loading coupons...
                   </td>
                 </tr>
-              ) : coupons.length === 0 ? (
+              ) : filteredCoupons.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-10 text-center text-[#64748B]">
-                    No coupons created yet. Use the form above to issue your first promo code.
+                  <td colSpan={7} className="px-4 py-10 text-center text-xs text-[#71717A]">
+                    No coupons found. Click &ldquo;Create Coupon&rdquo; to issue a promo code.
                   </td>
                 </tr>
               ) : (
-                coupons.map((c) => {
-                  const pct =
-                    c.maxUses && c.maxUses > 0
-                      ? Math.min(100, Math.round((c.usedCount / c.maxUses) * 100))
-                      : null;
-
-                  return (
-                    <tr key={c.id} className="hover:bg-[#FFF8F2]/50 transition-colors">
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-[#1C1917] bg-[#FFF0E6] border border-[#FED7AA] px-2.5 py-1 rounded-lg">
-                            {c.code}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopyCode(c)}
-                            className="p-1.5 rounded-lg text-[#64748B] hover:text-[#EA580C] hover:bg-[#FFF0E6] transition-colors"
-                            aria-label={`Copy ${c.code}`}
-                          >
-                            {copiedId === c.id ? (
-                              <Check className="w-3.5 h-3.5 text-[#059669]" />
-                            ) : (
-                              <Copy className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                        </div>
-                      </td>
-                      <td className="px-5 py-3.5 font-bold text-[#1C1917] tabular-nums">
-                        {c.discountType === 'PERCENTAGE'
-                          ? `${c.discountValue}% OFF`
-                          : `₹${c.discountValue.toLocaleString('en-IN')} OFF`}
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <div className="space-y-1 min-w-[110px]">
-                          <div className="font-semibold text-[#1C1917] tabular-nums">
-                            {c.usedCount} / {c.maxUses ?? 'Unlimited'}
-                          </div>
-                          {pct !== null && (
-                            <div className="h-1.5 w-24 rounded-full bg-[#1C1917]/10 overflow-hidden">
-                              <div
-                                className={`h-full rounded-full ${
-                                  pct >= 100 ? 'bg-[#DC2626]' : 'bg-[#EA580C]'
-                                }`}
-                                style={{ width: `${pct}%` }}
-                              />
-                            </div>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                            c.effectiveStatus === 'ACTIVE'
-                              ? 'bg-emerald-50 text-[#059669] border-emerald-200'
-                              : c.effectiveStatus === 'INACTIVE'
-                              ? 'bg-slate-100 text-[#64748B] border-slate-200'
-                              : 'bg-red-50 text-[#DC2626] border-red-200'
-                          }`}
+                filteredCoupons.map((c) => (
+                  <tr key={c.id} className="hover:bg-[#FAF7F2] transition-colors">
+                    <td className="px-4 py-3.5 font-mono text-xs font-semibold text-[#18181B]">
+                      {c.code}
+                    </td>
+                    <td className="px-4 py-3.5 text-sm font-medium text-[#18181B] tabular-nums">
+                      {c.discountType === 'PERCENTAGE'
+                        ? `${c.discountValue}% off`
+                        : `₹${c.discountValue.toLocaleString('en-IN')} off`}
+                    </td>
+                    <td className="px-4 py-3.5 text-sm text-[#52525B] tabular-nums">
+                      {c.usedCount} / {c.maxUses ?? '∞'}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                          c.effectiveStatus === 'ACTIVE'
+                            ? 'bg-[#DCFCE7] text-[#14532D]'
+                            : c.effectiveStatus === 'INACTIVE'
+                            ? 'bg-[#F7F0E8] text-[#52525B]'
+                            : 'bg-[#FFDAD6] text-[#93000A]'
+                        }`}
+                      >
+                        {c.effectiveStatus}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3.5 text-xs text-[#52525B] tabular-nums">
+                      {formatAdminDate(c.expiresAt, 'No expiry')}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <StitchSwitch
+                        checked={c.isActive}
+                        disabled={togglingId === c.id}
+                        ariaLabel={`Toggle coupon ${c.code}`}
+                        onToggle={() => handleToggleActive(c)}
+                      />
+                    </td>
+                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleCopyCode(c)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E4DDD4] text-xs font-semibold text-[#18181B] hover:bg-[#F7F0E8] transition-colors"
                         >
-                          {c.effectiveStatus}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3.5 text-[#44403C]">
-                        {formatAdminDate(c.expiresAt, 'No expiry set')}
-                      </td>
-                      <td className="px-5 py-3.5 text-right">
-                        <div className="inline-flex items-center gap-2">
-                          <button
-                            type="button"
-                            disabled={togglingId === c.id}
-                            onClick={() => handleToggleActive(c)}
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors disabled:opacity-50 ${
-                              c.isActive
-                                ? 'bg-amber-50 text-[#D97706] border-amber-200 hover:bg-amber-100'
-                                : 'bg-emerald-50 text-[#059669] border-emerald-200 hover:bg-emerald-100'
-                            }`}
-                          >
-                            {togglingId === c.id ? (
-                              <Loader2 className="w-3 h-3 animate-spin" />
-                            ) : (
-                              <Power className="w-3 h-3" />
-                            )}
-                            {c.isActive ? 'Disable' : 'Enable'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDeleteError(null);
-                              setDeleteTarget(c);
-                            }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-red-50 text-[#DC2626] border border-red-200 hover:bg-[#DC2626] hover:text-white text-[11px] font-bold transition-colors"
-                            aria-label={`Delete coupon ${c.code}`}
-                          >
-                            <Trash2 className="w-3 h-3" />
-                            Delete
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
+                          {copiedId === c.id ? (
+                            <Check className="w-3.5 h-3.5 text-[#15803D]" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                          Copy
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDeleteError(null);
+                            setDeleteTarget(c);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E4DDD4] text-xs font-semibold text-[#BA1A1A] hover:bg-[#FFDAD6] transition-colors"
+                          aria-label={`Delete coupon ${c.code}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
 
       <ConfirmActionDialog
         open={Boolean(deleteTarget)}
         title={`Delete coupon "${deleteTarget?.code || ''}"?`}
-        description="This permanently revokes and removes the coupon from checkout validation. Existing invoices are unaffected, and this action is recorded in the audit log."
+        description="This permanently revokes and removes the coupon from checkout validation. This action is logged in the immutable audit trail."
         confirmLabel="Permanently Delete"
         variant="danger"
         loading={deleting}
