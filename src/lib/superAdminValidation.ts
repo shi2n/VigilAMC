@@ -1,0 +1,171 @@
+import { z } from 'zod';
+
+const emptyToNull = (val: unknown) => {
+  if (val === undefined || val === null) return null;
+  if (typeof val === 'string' && val.trim() === '') return null;
+  return val;
+};
+
+const optionalNullableDateString = z.preprocess(
+  emptyToNull,
+  z
+    .string()
+    .refine(
+      (s) => {
+        const d = new Date(s);
+        return Number.isFinite(d.getTime());
+      },
+      { message: 'Must be a valid ISO or calendar date string' }
+    )
+    .nullable()
+);
+
+const optionalNullablePositiveInt = z.preprocess(
+  (val) => {
+    if (val === undefined || val === null || val === '') return null;
+    if (typeof val === 'string') {
+      const n = Number(val.trim());
+      return Number.isFinite(n) ? n : val;
+    }
+    return val;
+  },
+  z.number().int().positive('Must be a positive whole number').max(1_000_000).nullable()
+);
+
+export const userIdParamSchema = z
+  .string()
+  .trim()
+  .min(2, 'Invalid user ID')
+  .max(128, 'Invalid user ID')
+  .regex(/^[a-zA-Z0-9_-]+$/, 'User ID contains invalid characters');
+
+export const couponIdParamSchema = z
+  .string()
+  .trim()
+  .uuid('Coupon ID must be a valid UUID');
+
+export const userListQuerySchema = z.object({
+  status: z
+    .enum(['ALL', 'PENDING', 'APPROVED', 'ACTIVE', 'SUSPENDED', 'INACTIVE'])
+    .default('ALL'),
+  plan: z
+    .enum(['ALL', 'FREE', 'BASIC', 'PRO', 'ADVANCED', 'ENTERPRISE', 'NONE'])
+    .default('ALL'),
+  role: z
+    .enum(['ALL', 'ORG_ADMIN', 'SUPER_ADMIN', 'TECHNICIAN', 'CLIENT', 'USER'])
+    .default('ALL'),
+  search: z.string().trim().max(120).optional().default(''),
+  limit: z.coerce.number().int().min(1).max(200).default(100),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+export const updateUserStatusSchema = z.object({
+  status: z.enum(['APPROVED', 'SUSPENDED', 'PENDING']),
+  reason: z.preprocess(
+    emptyToNull,
+    z.string().trim().max(500, 'Reason cannot exceed 500 characters').nullable()
+  ).optional(),
+});
+
+export const updateUserRoleSchema = z.object({
+  role: z.enum(['USER', 'ORG_ADMIN', 'TECHNICIAN', 'CLIENT', 'SUPER_ADMIN']),
+});
+
+export const updateUserSubscriptionSchema = z.object({
+  plan: z.enum(['FREE', 'BASIC', 'PRO', 'ADVANCED', 'ENTERPRISE']),
+  status: z
+    .enum(['ACTIVE', 'TRIAL', 'PAST_DUE', 'CANCELLED', 'EXPIRED'])
+    .default('ACTIVE'),
+  billingCycle: z.enum(['MONTHLY', 'ANNUAL']).default('MONTHLY'),
+  expiresAt: optionalNullableDateString.optional(),
+  amount: z.preprocess(
+    (val) => {
+      if (val === undefined || val === null || val === '') return undefined;
+      return typeof val === 'string' ? Number(val.trim()) : val;
+    },
+    z.number().int().min(0).max(10_000_000).optional()
+  ),
+  notes: z.preprocess(
+    emptyToNull,
+    z.string().trim().max(500, 'Notes cannot exceed 500 characters').nullable()
+  ).optional(),
+  customTechnicians: optionalNullablePositiveInt.optional(),
+  customTowers: optionalNullablePositiveInt.optional(),
+  customAssets: optionalNullablePositiveInt.optional(),
+});
+
+export const createCouponSchema = z
+  .object({
+    code: z
+      .string()
+      .trim()
+      .transform((s) => s.toUpperCase())
+      .refine(
+        (s) => /^[A-Z0-9_-]{3,32}$/.test(s),
+        'Code must be 3 to 32 characters (letters, numbers, hyphens, or underscores)'
+      ),
+    discountType: z
+      .string()
+      .trim()
+      .transform((s) => s.toLowerCase())
+      .refine(
+        (s): s is 'percentage' | 'fixed' => s === 'percentage' || s === 'fixed',
+        'Discount type must be PERCENTAGE or FIXED'
+      ),
+    discountValue: z.coerce
+      .number()
+      .positive('Discount value must be greater than 0')
+      .max(1_000_000, 'Discount value is too large'),
+    maxUses: optionalNullablePositiveInt.optional().default(null),
+    expiresAt: optionalNullableDateString.optional().default(null),
+    isActive: z.boolean().optional().default(true),
+  })
+  .superRefine((data, ctx) => {
+    if (data.discountType === 'percentage' && data.discountValue > 100) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['discountValue'],
+        message: 'Percentage discount cannot exceed 100%',
+      });
+    }
+  });
+
+export const updateCouponSchema = z
+  .object({
+    isActive: z.boolean().optional(),
+    maxUses: optionalNullablePositiveInt.optional(),
+    expiresAt: optionalNullableDateString.optional(),
+    discountType: z
+      .string()
+      .trim()
+      .transform((s) => s.toLowerCase())
+      .refine(
+        (s): s is 'percentage' | 'fixed' => s === 'percentage' || s === 'fixed',
+        'Discount type must be PERCENTAGE or FIXED'
+      )
+      .optional(),
+    discountValue: z.coerce
+      .number()
+      .positive('Discount value must be greater than 0')
+      .max(1_000_000)
+      .optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (
+      data.discountType === 'percentage' &&
+      typeof data.discountValue === 'number' &&
+      data.discountValue > 100
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['discountValue'],
+        message: 'Percentage discount cannot exceed 100%',
+      });
+    }
+  });
+
+export const auditLogQuerySchema = z.object({
+  action: z.string().trim().max(64).optional().default('ALL'),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});

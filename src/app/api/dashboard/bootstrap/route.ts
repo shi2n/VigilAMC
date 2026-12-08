@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getCurrentUser, isPlatformOwner } from '@/lib/auth';
+import { getAccountAccessStatus } from '@/lib/techSession';
 import { evaluateEquipmentStatus } from '@/lib/compliance';
-import { getPlanConfig, PLAN_CONFIGS } from '@/lib/plans';
+import { getPlanConfig, PLAN_CONFIGS, isSubscriptionActive } from '@/lib/plans';
 import { computeAttentionDigest, computeTrendAnalytics } from '@/lib/dashboardAnalytics';
 import { runAutoSchedulerForOrg } from '@/lib/autoScheduler';
 import { calendarDayDiff, fromDbDate, todayCalendarDateString } from '@/lib/dates';
@@ -19,6 +20,19 @@ export async function GET(request: Request) {
   try {
     const auth = await getCurrentUser(request);
     if (!auth) {
+      const accessStatus = await getAccountAccessStatus(request);
+      if (accessStatus.blocked) {
+        return NextResponse.json(
+          {
+            authenticated: false,
+            blocked: true,
+            code: accessStatus.code,
+            status: accessStatus.status,
+            error: accessStatus.message,
+          },
+          { status: 403, headers: EVIDENCE_NO_STORE_HEADERS }
+        );
+      }
       return NextResponse.json(
         {
           authenticated: false,
@@ -626,6 +640,17 @@ export async function GET(request: Request) {
 
     const subscription = auth.subscription;
     const planConfig = getPlanConfig(subscription?.plan);
+    const subCheck = isSubscriptionActive(subscription);
+    const effectivePermissions = subCheck.active
+      ? planConfig.permissions
+      : {
+          messagingIncluded: false,
+          clientPortalIncluded: false,
+          emailReportsPerMonth: 0,
+          whatsappReportsPerMonth: 0,
+          bulkExcelImport: false,
+          customBranding: false,
+        };
     const maxTechnicians = subscription?.customTechnicians || planConfig.maxTechnicians;
     const maxTowers = subscription?.customTowers || planConfig.maxTowers;
     const maxAssets = subscription?.customAssets || planConfig.maxAssets;
@@ -769,8 +794,16 @@ export async function GET(request: Request) {
         attentionDigest,
         analytics,
         subscription: {
-          subscription,
+          subscription: subscription
+            ? {
+                ...subscription,
+                effectiveStatus: subCheck.effectiveStatus,
+                isActive: subCheck.active,
+                expiredByDate: subCheck.expiredByDate,
+              }
+            : null,
           plan: planConfig,
+          permissions: effectivePermissions,
           usage,
           availablePlans: Object.values(PLAN_CONFIGS),
         },

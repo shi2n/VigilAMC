@@ -11,6 +11,7 @@ const BLOG_ORIGIN = 'https://blog.vigilamc.com';
  */
 const MAIN_SITE_PREFIXES = [
   '/about',
+  '/admin',
   '/agency-onboarding',
   '/amc',
   '/assets',
@@ -35,6 +36,7 @@ const MAIN_SITE_PREFIXES = [
   '/reset-password',
   '/sample-report',
   '/security',
+  '/super-admin',
   '/technician',
   '/technician-app',
   '/terms',

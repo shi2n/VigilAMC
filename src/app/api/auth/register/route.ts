@@ -109,15 +109,37 @@ export async function POST(request: Request) {
 
     if (profile) {
       if (profile.status === 'INACTIVE' || profile.status === 'SUSPENDED') {
+        const reasonSuffix = profile.suspensionReason ? `: ${profile.suspensionReason}` : '';
         return NextResponse.json(
-          { error: 'Your account has been deactivated. Please contact your agency administrator.' },
+          {
+            error: `Your account has been suspended${reasonSuffix}. Please contact support.`,
+            code: 'ACCOUNT_SUSPENDED',
+            status: profile.status,
+          },
           { status: 403 }
         );
       }
 
       const isAdminRole = profile.role === 'ORG_ADMIN' || profile.role === 'SUPER_ADMIN';
+      const isPendingUser = profile.status === 'PENDING' && profile.role !== 'SUPER_ADMIN';
+
+      // Block normal sign-in attempts for PENDING accounts unless finishing initial profile completion
+      if (isPendingUser && !isProfileCompletion) {
+        return NextResponse.json(
+          {
+            error: 'Your account is awaiting admin approval. You will be able to access your workspace once approved.',
+            code: 'ACCOUNT_PENDING',
+            status: 'PENDING',
+            pendingApproval: true,
+          },
+          { status: 403 }
+        );
+      }
 
       const updateData: Record<string, any> = {};
+      if (!isPendingUser) {
+        updateData.lastLoginAt = new Date();
+      }
       if (isProfileCompletion && fullName && String(fullName).trim()) {
         updateData.fullName = String(fullName).trim();
       } else if (profile.fullName?.trim().toLowerCase() === 'jordan michael') {
@@ -176,6 +198,10 @@ export async function POST(request: Request) {
       return NextResponse.json({
         success: true,
         alreadyExists: true,
+        pendingApproval: isPendingUser,
+        message: isPendingUser
+          ? 'Your registration details were saved. Your account is awaiting admin approval.'
+          : undefined,
         profile: safeProfile,
         organization,
         userId: profile.id,
@@ -189,20 +215,38 @@ export async function POST(request: Request) {
         name: orgName,
         phone: cleanPhone,
         email: normalizedEmail,
-        city: (city || '').trim(),
-        state: (state || '').trim(),
-        licenseNumber: (licenseNumber || '').trim(),
+        city: (city || '').trim() || null,
+        state: (state || '').trim() || null,
+        licenseNumber: (licenseNumber || '').trim() || null,
+        plan: 'FREE',
+        monthlyPrice: 0,
+        subscriptionStatus: 'TRIAL',
       },
     });
 
-    // 2. Create the UserProfile linked to the Organization
+    // 1b. Provision initial FREE subscription record so Super Admin can manage/override immediately
+    await (db as any).subscription
+      .create({
+        data: {
+          organizationId: org.id,
+          plan: 'FREE',
+          status: 'TRIAL',
+          billingCycle: 'MONTHLY',
+          amount: 0,
+          currency: 'INR',
+        },
+      })
+      .catch(() => {});
+
+    // 2. Create the UserProfile linked to the Organization — defaults to PENDING until Super Admin approves
     profile = await (db as any).userProfile.create({
       data: {
         id: resolvedUserId,
         email: normalizedEmail,
         fullName: cleanFullName,
-        phone: cleanPhone,
+        phone: cleanPhone || null,
         role: 'ORG_ADMIN',
+        status: 'PENDING',
         organizationId: org.id,
       },
       include: {
@@ -219,7 +263,7 @@ export async function POST(request: Request) {
         action: 'ORGANIZATION_CREATED',
         entityType: 'Organization',
         entityId: org.id,
-        details: `Organization "${org.name}" registered by verified email ${profile.email}`,
+        details: `Organization "${org.name}" registered by verified email ${profile.email} (status: PENDING approval)`,
       },
     });
 
@@ -227,6 +271,8 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       alreadyExists: false,
+      pendingApproval: true,
+      message: 'Your account has been created and is awaiting admin approval.',
       profile: safeNewProfile,
       organization: org,
       userId: resolvedUserId,

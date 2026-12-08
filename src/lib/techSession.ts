@@ -504,7 +504,7 @@ export async function getAuthenticatedActor(req?: Request): Promise<Authenticate
           email: authUser.email || '',
           fullName: safeFullName,
           role: serverRole,
-          status: 'ACTIVE',
+          status: serverRole === 'TECHNICIAN' ? 'ACTIVE' : 'PENDING',
           phone: authUser.user_metadata?.phone || '',
           employeeId: null,
           organizationId: orgId || null,
@@ -529,6 +529,22 @@ export async function getAuthenticatedActor(req?: Request): Promise<Authenticate
       return null;
     }
 
+    // Signup gate: block PENDING accounts on the server (SUPER_ADMIN accounts are exempt)
+    if (profile.status === 'PENDING' && profile.role !== 'SUPER_ADMIN') {
+      return null;
+    }
+
+    // Keep lastLoginAt fresh (at most once every 15 minutes) without blocking the response
+    const lastLoginMs = profile.lastLoginAt ? new Date(profile.lastLoginAt).getTime() : 0;
+    if (!lastLoginMs || Date.now() - lastLoginMs > 15 * 60 * 1000) {
+      (db as any).userProfile
+        .update({
+          where: { id: profile.id },
+          data: { lastLoginAt: new Date() },
+        })
+        .catch(() => {});
+    }
+
     let subscription = profile.organization?.subscription || null;
     if (!subscription && profile.organizationId) {
       subscription = await getOrCreateAgencySubscription(profile.organizationId).catch(() => null);
@@ -546,5 +562,97 @@ export async function getAuthenticatedActor(req?: Request): Promise<Authenticate
   } catch (error) {
     console.error('Error in getAuthenticatedActor:', error);
     return null;
+  }
+}
+
+export interface AccountAccessStatus {
+  blocked: boolean;
+  code?: 'ACCOUNT_PENDING' | 'ACCOUNT_SUSPENDED';
+  status?: string;
+  message?: string;
+}
+
+/**
+ * Inspects whether the currently authenticated Supabase session belongs to a
+ * PENDING or SUSPENDED/INACTIVE UserProfile so login & session routes can
+ * return an explicit 403 error message instead of a generic 401.
+ */
+export async function getAccountAccessStatus(req?: Request): Promise<AccountAccessStatus> {
+  try {
+    const supabase = createServerSupabaseClient();
+    let authUser: any = null;
+
+    let authHeader = req?.headers?.get('authorization') || req?.headers?.get('Authorization');
+    if (!authHeader) {
+      try {
+        const headerStore = headers();
+        authHeader = headerStore.get('authorization') || headerStore.get('Authorization');
+      } catch {}
+    }
+
+    if (authHeader?.startsWith('Bearer ')) {
+      const token = authHeader.substring(7).trim();
+      if (token) {
+        const { data, error } = await supabase.auth.getUser(token);
+        if (!error && data?.user) authUser = data.user;
+      }
+    }
+
+    if (!authUser) {
+      const sbCookieToken = extractSupabaseTokenFromCookies(req);
+      if (sbCookieToken) {
+        const { data, error } = await supabase.auth.getUser(sbCookieToken);
+        if (!error && data?.user) authUser = data.user;
+      }
+    }
+
+    if (!authUser) {
+      const { data, error } = await supabase.auth.getUser();
+      if (!error && data?.user) authUser = data.user;
+    }
+
+    if (!authUser) {
+      return { blocked: false };
+    }
+
+    let profile = await (db as any).userProfile.findUnique({
+      where: { id: authUser.id },
+      select: { id: true, role: true, status: true, suspensionReason: true },
+    });
+
+    if (!profile && authUser.email) {
+      profile = await (db as any).userProfile.findUnique({
+        where: { email: authUser.email.trim().toLowerCase() },
+        select: { id: true, role: true, status: true, suspensionReason: true },
+      });
+    }
+
+    if (!profile) {
+      return { blocked: false };
+    }
+
+    if (profile.status === 'SUSPENDED' || profile.status === 'INACTIVE') {
+      return {
+        blocked: true,
+        code: 'ACCOUNT_SUSPENDED',
+        status: profile.status,
+        message: profile.suspensionReason
+          ? `Your account has been suspended: ${profile.suspensionReason}`
+          : 'Your account has been suspended. Please contact support for assistance.',
+      };
+    }
+
+    if (profile.status === 'PENDING' && profile.role !== 'SUPER_ADMIN') {
+      return {
+        blocked: true,
+        code: 'ACCOUNT_PENDING',
+        status: 'PENDING',
+        message: 'Your account is awaiting admin approval. You will be able to sign in once an administrator approves your registration.',
+      };
+    }
+
+    return { blocked: false };
+  } catch {
+    return { blocked: false };
   }
 }

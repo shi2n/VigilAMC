@@ -160,6 +160,15 @@ export default function LoginClient({
       if (urlParams.get('reset') === 'success') {
         setSuccessMsg('Your password has been successfully updated! Please sign in with your new password.');
         setMode('SIGN_IN');
+      } else if (urlParams.get('error') === 'account_pending') {
+        setErrorMsg('Your account is awaiting admin approval. You will be able to sign in once a Super Admin approves your registration.');
+        setMode('SIGN_IN');
+      } else if (
+        urlParams.get('error') === 'account_suspended' ||
+        urlParams.get('error') === 'account_deactivated'
+      ) {
+        setErrorMsg('Your account has been suspended. Please contact support for assistance.');
+        setMode('SIGN_IN');
       } else if (urlParams.get('error') === 'technician_app_required') {
         setErrorMsg('Technicians: get VigilAMC Field on Google Play or the Apple App Store to sign in.');
         setMode('SIGN_IN');
@@ -193,6 +202,21 @@ export default function LoginClient({
             authHeaders['Authorization'] = `Bearer ${activeSession.access_token}`;
           }
           const meRes = await fetch('/api/auth/me', { headers: authHeaders });
+          if (meRes.status === 403) {
+            const blockedData = await meRes.json().catch(() => ({}));
+            if (blockedData?.blocked) {
+              await Promise.allSettled([supabase.auth.signOut(), otpSupabase.auth.signOut()]);
+              setCurrentUser(null);
+              setErrorMsg(
+                blockedData.error ||
+                  (blockedData.code === 'ACCOUNT_PENDING'
+                    ? 'Your account is awaiting admin approval.'
+                    : 'Your account has been suspended.')
+              );
+              setMode('SIGN_IN');
+              return;
+            }
+          }
           if (meRes.ok) {
             const meData = await meRes.json();
             if (meData.authenticated) {
@@ -432,6 +456,18 @@ export default function LoginClient({
         !redirectParam.includes('\\')
           ? redirectParam
           : null;
+
+      if (regData.pendingApproval || regData.profile?.status === 'PENDING') {
+        await Promise.allSettled([supabase.auth.signOut(), otpSupabase.auth.signOut()]);
+        setCurrentUser(null);
+        setMode('SIGN_IN');
+        const pendingMsg =
+          regData.message ||
+          'Your registration is complete and awaiting admin approval. You can sign in once an administrator approves your account.';
+        setSuccessMsg(pendingMsg);
+        toast.success(pendingMsg);
+        return;
+      }
 
       toast.success('Agency workspace configured successfully!');
       router.push(safeRedirect || '/dashboard');
@@ -798,13 +834,31 @@ export default function LoginClient({
           );
         }
 
-        // Refresh the browser session with the newly saved password so cookies stay valid
-        await supabase.auth
-          .signInWithPassword({
-            email: cleanEmail,
-            password: cleanSignupPassword,
-          })
-          .catch(() => null);
+        // Only keep the session active if the account is already approved;
+        // newly created PENDING accounts are signed out and informed cleanly.
+        if (regData.pendingApproval || regData.profile?.status === 'PENDING') {
+          await Promise.allSettled([supabase.auth.signOut(), otpSupabase.auth.signOut()]);
+        } else {
+          // Refresh the browser session with the newly saved password so cookies stay valid
+          await supabase.auth
+            .signInWithPassword({
+              email: cleanEmail,
+              password: cleanSignupPassword,
+            })
+            .catch(() => null);
+        }
+      }
+
+      if (regData.pendingApproval || regData.profile?.status === 'PENDING') {
+        await Promise.allSettled([supabase.auth.signOut(), otpSupabase.auth.signOut()]);
+        setCurrentUser(null);
+        setSignupStep('details');
+        setMode('SIGN_IN');
+        const pendingMsg =
+          'Email verified. Your account has been submitted and is awaiting admin approval before you can access the dashboard.';
+        setSuccessMsg(pendingMsg);
+        toast.success(pendingMsg);
+        return;
       }
 
       toast.success(
@@ -1059,6 +1113,14 @@ export default function LoginClient({
     if (regData.profile?.role === 'TECHNICIAN') {
       await Promise.allSettled([supabase.auth.signOut(), otpSupabase.auth.signOut()]);
       throw new Error('Technicians: get VigilAMC Field on Google Play or the Apple App Store to sign in.');
+    }
+
+    if (regData.pendingApproval || regData.profile?.status === 'PENDING') {
+      await Promise.allSettled([supabase.auth.signOut(), otpSupabase.auth.signOut()]);
+      throw new Error(
+        regData.message ||
+          'Your account is awaiting admin approval. You will be able to sign in once approved.'
+      );
     }
 
     const otpNeedsProfile =

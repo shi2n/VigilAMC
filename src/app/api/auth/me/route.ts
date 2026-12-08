@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser, isPlatformOwner } from '@/lib/auth';
+import { getAccountAccessStatus } from '@/lib/techSession';
 import { db } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
@@ -8,6 +9,23 @@ export async function GET(request: Request) {
   try {
     const auth = await getCurrentUser(request);
     if (!auth) {
+      const accessStatus = await getAccountAccessStatus(request);
+      if (accessStatus.blocked) {
+        return NextResponse.json(
+          {
+            authenticated: false,
+            blocked: true,
+            code: accessStatus.code,
+            status: accessStatus.status,
+            error: accessStatus.message,
+            user: null,
+            profile: null,
+            organization: null,
+            isPlatformOwner: false,
+          },
+          { status: 403 }
+        );
+      }
       return NextResponse.json({ authenticated: false, user: null, profile: null, organization: null, isPlatformOwner: false });
     }
 

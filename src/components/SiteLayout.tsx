@@ -40,11 +40,15 @@ export function SiteLayout({ children }: SiteLayoutProps) {
   const isProductOrStandaloneSurface =
     segment === 'blog' ||
     segment === 'dashboard' ||
+    segment === 'super-admin' ||
+    segment === 'admin' ||
     segment === 'technician' ||
     segment === 'report' ||
     segment === 'verify' ||
     segment === 'login' ||
     pathname?.startsWith('/dashboard') ||
+    pathname?.startsWith('/super-admin') ||
+    pathname?.startsWith('/admin') ||
     pathname === '/technician' ||
     pathname?.startsWith('/technician/') ||
     pathname?.startsWith('/report') ||

@@ -57,7 +57,12 @@ export async function GET(request: Request) {
 
             if (profile?.status === 'INACTIVE' || profile?.status === 'SUSPENDED') {
               await supabase.auth.signOut().catch(() => {});
-              return NextResponse.redirect(`${origin}/login?error=account_deactivated`);
+              return NextResponse.redirect(`${origin}/login?error=account_suspended`);
+            }
+
+            if (profile?.status === 'PENDING' && profile?.role !== 'SUPER_ADMIN') {
+              await supabase.auth.signOut().catch(() => {});
+              return NextResponse.redirect(`${origin}/login?error=account_pending`);
             }
 
             if (profile?.role === 'TECHNICIAN') {

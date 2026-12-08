@@ -53,8 +53,12 @@ export async function requireAdmin(req?: Request): Promise<AuthContext> {
     throw new Error('UNAUTHORIZED: Authentication required');
   }
 
+  if (auth.profile?.status === 'PENDING' && auth.profile?.role !== 'SUPER_ADMIN') {
+    throw new Error('FORBIDDEN: Your account is awaiting admin approval.');
+  }
+
   if (auth.profile?.status === 'INACTIVE' || auth.profile?.status === 'SUSPENDED') {
-    throw new Error('FORBIDDEN: Your account has been deactivated. Please contact your agency administrator.');
+    throw new Error('FORBIDDEN: Your account has been suspended. Please contact support.');
   }
 
   const role = auth.profile?.role;
@@ -78,8 +82,12 @@ export async function requireAuth(req?: Request): Promise<AuthContext> {
     throw new Error('UNAUTHORIZED: Authentication required');
   }
 
+  if (auth.profile?.status === 'PENDING' && auth.profile?.role !== 'SUPER_ADMIN') {
+    throw new Error('FORBIDDEN: Your account is awaiting admin approval.');
+  }
+
   if (auth.profile?.status === 'INACTIVE' || auth.profile?.status === 'SUSPENDED') {
-    throw new Error('FORBIDDEN: Your account has been deactivated. Please contact your agency administrator.');
+    throw new Error('FORBIDDEN: Your account has been suspended. Please contact support.');
   }
 
   return auth;

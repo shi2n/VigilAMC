@@ -717,6 +717,27 @@ export default function AdminDashboardPage() {
           return;
         }
 
+        if (res.status === 403) {
+          const forbiddenJson = await res.json().catch(() => ({}));
+          if (forbiddenJson?.blocked) {
+            try {
+              const lastOrg = sessionStorage.getItem(LAST_ORG_CACHE_KEY);
+              if (lastOrg) {
+                sessionStorage.removeItem(`vigilamc_dash_cache_${lastOrg}`);
+                sessionStorage.removeItem(`vigilamc_dash_cache_ts_${lastOrg}`);
+              }
+              sessionStorage.removeItem(LAST_ORG_CACHE_KEY);
+            } catch {}
+            await supabase.auth.signOut().catch(() => {});
+            const errParam =
+              forbiddenJson.code === 'ACCOUNT_PENDING'
+                ? 'account_pending'
+                : 'account_suspended';
+            window.location.href = `/login?error=${errParam}`;
+            return;
+          }
+        }
+
         const json = await res.json();
         if (json.authenticated === false) {
           window.location.href = '/login?redirect=/dashboard';

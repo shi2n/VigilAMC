@@ -194,7 +194,12 @@ export async function GET(request: Request) {
 
       if (profile?.status === 'INACTIVE' || profile?.status === 'SUSPENDED') {
         await supabase.auth.signOut().catch(() => {});
-        return redirectWithClearedCookie(`${origin}/login?error=account_deactivated`, isHttps);
+        return redirectWithClearedCookie(`${origin}/login?error=account_suspended`, isHttps);
+      }
+
+      if (profile?.status === 'PENDING' && profile?.role !== 'SUPER_ADMIN') {
+        await supabase.auth.signOut().catch(() => {});
+        return redirectWithClearedCookie(`${origin}/login?error=account_pending`, isHttps);
       }
 
       if (profile?.role === 'TECHNICIAN') {

@@ -5,8 +5,19 @@ import {
   todayCalendarDateString,
 } from '@/lib/dates';
 
+export type CanonicalPlanId = 'FREE' | 'BASIC' | 'PRO' | 'ADVANCED' | 'ENTERPRISE';
+
+export interface PlanPermissions {
+  messagingIncluded: boolean;
+  clientPortalIncluded: boolean;
+  emailReportsPerMonth: number;
+  whatsappReportsPerMonth: number;
+  bulkExcelImport: boolean;
+  customBranding: boolean;
+}
+
 export interface PlanConfig {
-  id: 'BASIC' | 'PRO' | 'ENTERPRISE';
+  id: CanonicalPlanId;
   name: string;
   tagline: string;
   maxTechnicians: number;
@@ -15,46 +26,117 @@ export interface PlanConfig {
   priceMonthly: number;
   priceAnnualMonthly: number;
   currency: string;
+  permissions: PlanPermissions;
   features: string[];
 }
 
 export const PLAN_CONFIGS: Record<string, PlanConfig> = {
-  BASIC: {
-    id: 'BASIC',
-    name: 'Free Testing Access',
-    tagline: 'Full platform access enabled for testing',
-    maxTechnicians: 999999,
-    maxTowers: 999999,
-    maxAssets: 999999,
+  FREE: {
+    id: 'FREE',
+    name: 'Free Starter',
+    tagline: 'Evaluation workspace with core compliance tracking',
+    maxTechnicians: 1,
+    maxTowers: 3,
+    maxAssets: 25,
     priceMonthly: 0,
     priceAnnualMonthly: 0,
     currency: 'INR',
+    permissions: {
+      messagingIncluded: false,
+      clientPortalIncluded: false,
+      emailReportsPerMonth: 5,
+      whatsappReportsPerMonth: 0,
+      bulkExcelImport: false,
+      customBranding: false,
+    },
     features: [
-      'Testing Access - All Features Enabled',
-      'Unlimited Technician Accounts',
-      'Unlimited Buildings / Towers',
-      'Unlimited Fire Equipment',
-      'Inspection & Verification Workflows',
-      'Form-B Compliance Reports',
-      'Bulk Excel Data Import'
-    ]
+      'Up to 3 Buildings',
+      'Up to 25 Fire Safety Assets',
+      '1 Technician Account',
+      '5 Email Reports / month',
+      'GPS + Asset Tag ID & Photo Proof',
+    ],
+  },
+  BASIC: {
+    id: 'BASIC',
+    name: 'Basic',
+    tagline: 'Ideal for small teams getting started',
+    maxTechnicians: 2,
+    maxTowers: 10,
+    maxAssets: 100,
+    priceMonthly: 1400,
+    priceAnnualMonthly: 1200,
+    currency: 'INR',
+    permissions: {
+      messagingIncluded: false,
+      clientPortalIncluded: false,
+      emailReportsPerMonth: 20,
+      whatsappReportsPerMonth: 0,
+      bulkExcelImport: true,
+      customBranding: true,
+    },
+    features: [
+      'Up to 10 Buildings',
+      'Up to 100 Fire Safety Assets',
+      '2 Technician Accounts',
+      '20 Email Reports / month',
+      'GPS + Asset Tag ID & Photo Proof',
+      'A4 Inspection Report & GST Quote Generator',
+    ],
   },
   PRO: {
     id: 'PRO',
-    name: 'Free Testing Access',
-    tagline: 'Full platform access enabled for testing',
+    name: 'Pro',
+    tagline: 'For growing AMC operations',
+    maxTechnicians: 10,
+    maxTowers: 50,
+    maxAssets: 500,
+    priceMonthly: 2500,
+    priceAnnualMonthly: 2200,
+    currency: 'INR',
+    permissions: {
+      messagingIncluded: true,
+      clientPortalIncluded: true,
+      emailReportsPerMonth: 50,
+      whatsappReportsPerMonth: 10,
+      bulkExcelImport: true,
+      customBranding: true,
+    },
+    features: [
+      'Up to 50 Buildings',
+      'Up to 500 Fire Safety Assets',
+      '10 Technician Accounts',
+      '50 Email Reports / month',
+      '10 WhatsApp Reports / month',
+      'In-App Messaging & Client Portal Included',
+    ],
+  },
+  ADVANCED: {
+    id: 'ADVANCED',
+    name: 'Advanced',
+    tagline: 'For large portfolios and multi-city agencies',
     maxTechnicians: 999999,
     maxTowers: 999999,
     maxAssets: 999999,
-    priceMonthly: 0,
-    priceAnnualMonthly: 0,
+    priceMonthly: 4000,
+    priceAnnualMonthly: 3799,
     currency: 'INR',
+    permissions: {
+      messagingIncluded: true,
+      clientPortalIncluded: true,
+      emailReportsPerMonth: 300,
+      whatsappReportsPerMonth: 100,
+      bulkExcelImport: true,
+      customBranding: true,
+    },
     features: [
-      'Testing Access - All Features Enabled',
+      'Unlimited Buildings',
+      'Unlimited Fire Safety Assets',
       'Unlimited Technician Accounts',
-      'Unlimited Buildings / Towers',
-      'Unlimited Fire Equipment',
-    ]
+      '300 Email Reports / month',
+      '100 WhatsApp Reports / month',
+      'In-App Messaging & Client Portal Included',
+    ],
   },
   ENTERPRISE: {
     id: 'ENTERPRISE',
@@ -66,22 +148,70 @@ export const PLAN_CONFIGS: Record<string, PlanConfig> = {
     priceMonthly: 19999,
     priceAnnualMonthly: 15999,
     currency: 'INR',
+    permissions: {
+      messagingIncluded: true,
+      clientPortalIncluded: true,
+      emailReportsPerMonth: 1000,
+      whatsappReportsPerMonth: 500,
+      bulkExcelImport: true,
+      customBranding: true,
+    },
     features: [
       'Unlimited / Custom Technician Accounts',
       'Unlimited Buildings / Towers / Facilities',
       'Unlimited Fire Safety Equipment Assets',
-      'Everything in Pro Fleet AMC',
-      'Dedicated Account Lead & Compliance Lead',
+      'Dedicated Account & Compliance Lead',
       'Custom Form-B & Municipal Formats',
-      'Custom ERP, SCADA & Webhook Integrations',
-      'Enterprise SLA & 99.9% Uptime Commitment'
-    ]
-  }
+      'Enterprise SLA & 99.9% Uptime Commitment',
+    ],
+  },
 };
 
-export function getPlanConfig(planId?: string): PlanConfig {
-  const normalized = (planId || 'BASIC').toUpperCase();
-  return PLAN_CONFIGS[normalized] || PLAN_CONFIGS.BASIC;
+const LEGACY_PLAN_ALIASES: Record<string, CanonicalPlanId> = {
+  FREE: 'FREE',
+  TRIAL: 'FREE',
+  BASIC: 'BASIC',
+  STARTER: 'BASIC',
+  PRO: 'PRO',
+  FOUNDING_MONTHLY: 'PRO',
+  FOUNDING_ANNUAL: 'PRO',
+  ADVANCED: 'ADVANCED',
+  BIG_AGENCY: 'ADVANCED',
+  ENTERPRISE: 'ENTERPRISE',
+  CUSTOM: 'ENTERPRISE',
+};
+
+export function normalizePlanId(planId?: string | null): CanonicalPlanId {
+  const key = (planId || 'BASIC').trim().toUpperCase();
+  return LEGACY_PLAN_ALIASES[key] || 'BASIC';
+}
+
+export function getPlanConfig(planId?: string | null): PlanConfig {
+  const canonical = normalizePlanId(planId);
+  return PLAN_CONFIGS[canonical] || PLAN_CONFIGS.BASIC;
+}
+
+export function isSubscriptionActive(subscription?: {
+  status?: string | null;
+  expiresAt?: Date | string | null;
+} | null): { active: boolean; effectiveStatus: string; expiredByDate: boolean } {
+  if (!subscription) {
+    return { active: true, effectiveStatus: 'ACTIVE', expiredByDate: false };
+  }
+
+  const rawStatus = String(subscription.status || 'ACTIVE').toUpperCase();
+  if (rawStatus === 'CANCELLED' || rawStatus === 'EXPIRED') {
+    return { active: false, effectiveStatus: rawStatus, expiredByDate: false };
+  }
+
+  if (subscription.expiresAt) {
+    const expMs = new Date(subscription.expiresAt).getTime();
+    if (Number.isFinite(expMs) && expMs < Date.now()) {
+      return { active: false, effectiveStatus: 'EXPIRED', expiredByDate: true };
+    }
+  }
+
+  return { active: true, effectiveStatus: rawStatus, expiredByDate: false };
 }
 
 export async function getOrCreateAgencySubscription(organizationId: string) {
@@ -101,7 +231,7 @@ export async function getOrCreateAgencySubscription(organizationId: string) {
         billingCycle: 'MONTHLY',
         startedAt: toDbDate(todayStr),
         renewalDate: toDbDate(renewalStr),
-        amount: 3999,
+        amount: PLAN_CONFIGS.BASIC.priceMonthly,
         currency: 'INR',
       },
     });
@@ -113,21 +243,22 @@ export async function getOrCreateAgencySubscription(organizationId: string) {
 export async function getAgencySubscriptionAndUsage(organizationId: string) {
   const subscription = await getOrCreateAgencySubscription(organizationId);
   const planConfig = getPlanConfig(subscription.plan);
+  const subCheck = isSubscriptionActive(subscription);
 
-  // Active technicians count towards seat limit. Inactive technicians do NOT count.
+  // Active technicians count towards seat limit. Inactive/suspended technicians do NOT count.
   const [activeTechniciansCount, inactiveTechniciansCount, towersCount, assetsCount] = await Promise.all([
     (db as any).userProfile.count({
       where: {
         organizationId,
         role: 'TECHNICIAN',
-        status: 'ACTIVE',
+        status: { in: ['ACTIVE', 'APPROVED'] },
       },
     }),
     (db as any).userProfile.count({
       where: {
         organizationId,
         role: 'TECHNICIAN',
-        status: 'INACTIVE',
+        status: { in: ['INACTIVE', 'SUSPENDED'] },
       },
     }),
     (db as any).building.count({
@@ -176,9 +307,26 @@ export async function getAgencySubscriptionAndUsage(organizationId: string) {
     isAtLimit: isUnlimitedAssets ? false : assetsCount >= maxAssets,
   };
 
+  const effectivePermissions: PlanPermissions = subCheck.active
+    ? planConfig.permissions
+    : {
+        messagingIncluded: false,
+        clientPortalIncluded: false,
+        emailReportsPerMonth: 0,
+        whatsappReportsPerMonth: 0,
+        bulkExcelImport: false,
+        customBranding: false,
+      };
+
   return {
-    subscription,
+    subscription: {
+      ...subscription,
+      effectiveStatus: subCheck.effectiveStatus,
+      isActive: subCheck.active,
+      expiredByDate: subCheck.expiredByDate,
+    },
     plan: planConfig,
+    permissions: effectivePermissions,
     usage: {
       technicians: technicianUsage,
       towers: towerUsage,
@@ -187,12 +335,46 @@ export async function getAgencySubscriptionAndUsage(organizationId: string) {
   };
 }
 
+export async function checkPlanFeatureAccess(
+  organizationId: string,
+  feature: keyof PlanPermissions
+): Promise<{ allowed: boolean; message?: string; planName: string }> {
+  const { subscription, plan, permissions } = await getAgencySubscriptionAndUsage(organizationId);
+  if (!subscription.isActive) {
+    return {
+      allowed: false,
+      message: `Your subscription is ${subscription.effectiveStatus.toLowerCase()}. Renew or upgrade your plan to access this feature.`,
+      planName: plan.name,
+    };
+  }
+  const value = permissions[feature];
+  const allowed = typeof value === 'boolean' ? value : value > 0;
+  if (!allowed) {
+    return {
+      allowed: false,
+      message: `Your current ${plan.name} plan does not include this feature. Upgrade your plan to enable it.`,
+      planName: plan.name,
+    };
+  }
+  return { allowed: true, planName: plan.name };
+}
+
 export async function checkPlanLimit(
   organizationId: string,
   resource: 'technicians' | 'towers' | 'assets',
   additionalCount = 1
 ): Promise<{ allowed: boolean; message?: string; current: number; max: number | string; planName: string }> {
-  const { plan, usage } = await getAgencySubscriptionAndUsage(organizationId);
+  const { subscription, plan, usage } = await getAgencySubscriptionAndUsage(organizationId);
+
+  if (!subscription.isActive) {
+    return {
+      allowed: false,
+      message: `Your subscription is ${subscription.effectiveStatus.toLowerCase()}. Renew or upgrade your plan to add new ${resource}.`,
+      current: 0,
+      max: 0,
+      planName: plan.name,
+    };
+  }
 
   if (resource === 'technicians') {
     const current = usage.technicians.active;
@@ -200,7 +382,7 @@ export async function checkPlanLimit(
     if (max < 999999 && current + additionalCount > max) {
       return {
         allowed: false,
-        message: `Technician limit reached. Your ${plan.name} includes ${max} active technician account${max === 1 ? '' : 's'}. Upgrade your plan to add more technicians.`,
+        message: `Technician limit reached. Your ${plan.name} plan includes ${max} active technician account${max === 1 ? '' : 's'}. Upgrade your plan to add more technicians.`,
         current,
         max,
         planName: plan.name,
@@ -215,7 +397,7 @@ export async function checkPlanLimit(
     if (max < 999999 && current + additionalCount > max) {
       return {
         allowed: false,
-        message: `Building limit reached. Your ${plan.name} allows up to ${max} building${max === 1 ? '' : 's'} / tower${max === 1 ? '' : 's'}. Upgrade your plan to add more buildings.`,
+        message: `Building limit reached. Your ${plan.name} plan allows up to ${max} building${max === 1 ? '' : 's'}. Upgrade your plan to add more buildings.`,
         current,
         max,
         planName: plan.name,
@@ -230,7 +412,7 @@ export async function checkPlanLimit(
     if (max < 999999 && current + additionalCount > max) {
       return {
         allowed: false,
-        message: `Asset limit reached. Your ${plan.name} allows up to ${max} fire safety assets. Upgrade your plan to add more assets.`,
+        message: `Asset limit reached. Your ${plan.name} plan allows up to ${max} fire safety assets. Upgrade your plan to add more assets.`,
         current,
         max,
         planName: plan.name,
