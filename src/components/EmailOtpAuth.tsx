@@ -262,10 +262,13 @@ export function EmailOtpAuth({
         router.push('/dashboard');
       }
     } catch (err: unknown) {
+      const rawMsg = err instanceof Error && err.message ? err.message : '';
+      const lowerMsg = rawMsg.toLowerCase();
       const msg =
-        err instanceof Error && err.message
-          ? err.message
-          : 'Invalid or expired code. Enter all digits from your latest email or request a new code.';
+        lowerMsg.includes('expired') || lowerMsg.includes('invalid')
+          ? 'This code is invalid or has been replaced by a newer email. Enter the latest code from your most recent VigilAMC email, or click Resend Code.'
+          : rawMsg ||
+            'Invalid or expired code. Enter all digits from your latest email or request a new code.';
       setErrorMessage(msg);
       toast.error(msg);
     } finally {

@@ -613,6 +613,21 @@ export default function LoginClient({
 
     setLoading(true);
     try {
+      const checkRes = await fetch('/api/auth/check-signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanEmail }),
+      });
+      const checkData = await checkRes.json().catch(() => ({}));
+      if (checkRes.ok && checkData?.exists) {
+        const msg =
+          checkData.message ||
+          'An account with this email already exists. Please sign in instead.';
+        setErrorMsg(msg);
+        toast.error(msg);
+        return;
+      }
+
       const { error } = await otpSupabase.auth.signInWithOtp({
         email: cleanEmail,
         options: {
@@ -690,6 +705,7 @@ export default function LoginClient({
 
   const handleVerifySignupOtp = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setErrorMsg(null);
     setSuccessMsg(null);
 
@@ -775,6 +791,17 @@ export default function LoginClient({
       const regData = await regRes.json().catch(() => ({}));
       if (!regRes.ok || !regData.success) {
         await Promise.allSettled([supabase.auth.signOut(), otpSupabase.auth.signOut()]);
+        if (regData.pendingApproval || regData.code === 'ACCOUNT_PENDING') {
+          setCurrentUser(null);
+          setSignupStep('details');
+          setMode('SIGN_IN');
+          const pendingMsg =
+            regData.error ||
+            'Your account is already registered and awaiting admin approval. You can sign in once approved.';
+          setSuccessMsg(pendingMsg);
+          toast.info(pendingMsg);
+          return;
+        }
         throw new Error(regData.error || 'Could not finalize your agency account.');
       }
 
@@ -868,7 +895,12 @@ export default function LoginClient({
       );
       router.push('/dashboard');
     } catch (err: any) {
-      const msg = err?.message || 'Invalid or expired verification code. Please check the latest code or resend.';
+      const rawMsg = err?.message || '';
+      const lowerMsg = rawMsg.toLowerCase();
+      const msg =
+        lowerMsg.includes('expired') || lowerMsg.includes('invalid')
+          ? 'This code is invalid or has been replaced by a newer email. Enter the latest code from your most recent VigilAMC email, or click Resend Code.'
+          : rawMsg || 'Invalid or expired verification code. Please check the latest code or resend.';
       setErrorMsg(msg);
       toast.error(msg);
     } finally {
