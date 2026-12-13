@@ -1,12 +1,12 @@
-# MANDATORY WORKSPACE RULE: ALWAYS BUILD, PUSH TO GITHUB & VERIFY LIVE ON VERCEL
+# MANDATORY WORKSPACE RULE: BUILD, FEATURE BRANCH, PULL REQUEST & APPROVED DEPLOY
 
-Whenever the user asks to add, edit, fix, style, or remove ANYTHING in this project, a task is **NOT complete** when it only works locally on `localhost`! You MUST automatically complete ALL 5 steps below at the end of EVERY code change without waiting for the user to ask:
+Never push unreviewed changes directly to `main` or deploy directly to production without approval. For every code change in VigilAMC, follow all 5 steps:
 
-1. **Secret Safety Check:** Ensure `.env`, `.env.local`, `.env.production`, and all API/DB secrets remain ignored in `.gitignore` and are NEVER staged in git.
-2. **Local Production Build Check:** Run `npm run build` and fix all TypeScript / Next.js build errors until the build succeeds cleanly (`exit code 0`). Never push unbuilt or broken code to GitHub!
-3. **Commit & Push to GitHub:** Run `git add -A`, verify staged files with `git status`, commit with a clear message (`git commit -m "..."`), and push directly to the GitHub remote branch connected to Vercel (`git push origin main` or active production branch).
-4. **Ensure Live Deployment on `https://vigilamc.vercel.app`:** If needed (or if Vercel CLI is linked), trigger/wait for the Vercel production build to finish (`npx vercel --prod --yes` or wait ~60s after `git push`), then run `curl -sL https://vigilamc.vercel.app/` to confirm the live website returns HTTP `200` with the updated content live in production.
-5. **Report Status Clearly:** End every response with:
-   - ✅ **Local Build (`npm run build`):** Passed
-   - ✅ **GitHub Push:** Pushed commit `<hash>` to `<branch>`
-   - ✅ **Live Production Verified:** Confirmed live at `https://vigilamc.vercel.app`
+1. **Secret Safety Check:** Confirm `.env`, `.env.local`, `.env.production`, keystores, and all API/DB credentials remain ignored in `.gitignore` and are NEVER staged in git.
+2. **Local Production Build Check:** Run `npm run check-dates` and `npm run build` until they pass cleanly (`exit code 0`). Never push broken code to GitHub.
+3. **Feature Branch & Commit:** Work on a descriptive feature branch (`feat/...`, `fix/...`, `chore/...`), inspect `git status` and `git diff`, commit with a clear message, and push the feature branch (`git push -u origin <branch>`).
+4. **Open a Pull Request for Review:** Create a Pull Request targeting `main` via `gh pr create` with a summary of changes and local verification results. Wait for GitHub Actions CI (`CI Build & Safety Checks`), the Vercel Preview URL, and explicit user review/approval before merging into `main`.
+5. **Post-Merge Production Verification:** Once the user approves and merges the PR into `main`, Vercel automatically deploys to `https://www.vigilamc.com`. Verify live endpoints (`curl -sL https://www.vigilamc.com/` and `https://www.vigilamc.com/api/health` returning HTTP `200`) and report:
+   - Local Build (`npm run build`): Passed
+   - GitHub Branch & PR: `<branch>` / PR `#<number>`
+   - Production Status: Ready for review (or verified live at `https://www.vigilamc.com` after merge)
