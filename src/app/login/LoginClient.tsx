@@ -32,7 +32,6 @@ import { SITE_CONFIG } from '@/lib/siteConfig';
 import { isIosApp, useWebPurchaseAllowed } from '@/lib/native/nativeBridge';
 import { toast } from 'sonner';
 import { ServiceAreaPicker } from '@/components/jurisdiction/ServiceAreaPicker';
-import { isJurisdictionV2EnvEnabled } from '@/lib/jurisdiction/feature-flag';
 import { getStateRule } from '@/lib/jurisdiction/rules';
 import type { ServiceAreaInput } from '@/lib/jurisdiction/service-areas';
 
@@ -75,7 +74,6 @@ export default function LoginClient({
   const [stateName, setStateName] = useState('');
   const [serviceAreas, setServiceAreas] = useState<ServiceAreaInput[]>([]);
   const [licenseNumber, setLicenseNumber] = useState('');
-  const jurisdictionV2AtSignup = isJurisdictionV2EnvEnabled();
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -420,7 +418,7 @@ export default function LoginClient({
       return;
     }
 
-    if (jurisdictionV2AtSignup && serviceAreas.length === 0) {
+    if (serviceAreas.length === 0) {
       setErrorMsg('Please select at least 1 operating state and 1 city.');
       return;
     }
@@ -430,11 +428,10 @@ export default function LoginClient({
     setLoading(true);
 
     const hqPick = serviceAreas.find((a) => a.isHq) ?? serviceAreas[0];
-    const resolvedCity = jurisdictionV2AtSignup && hqPick ? hqPick.cityName : city.trim();
-    const resolvedState =
-      jurisdictionV2AtSignup && hqPick
-        ? getStateRule(hqPick.stateCode)?.name ?? hqPick.stateCode
-        : stateName.trim();
+    const resolvedCity = hqPick ? hqPick.cityName : city.trim();
+    const resolvedState = hqPick
+      ? getStateRule(hqPick.stateCode)?.name ?? hqPick.stateCode
+      : stateName.trim();
 
     try {
       let sessionData = (await supabase.auth.getSession()).data?.session ?? null;
@@ -459,7 +456,7 @@ export default function LoginClient({
           phone: cleanPhone,
           city: resolvedCity,
           state: resolvedState,
-          ...(jurisdictionV2AtSignup ? { serviceAreas } : {}),
+          serviceAreas,
           licenseNumber: licenseNumber.trim(),
           completeProfile: true,
         }),
@@ -516,7 +513,7 @@ export default function LoginClient({
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (jurisdictionV2AtSignup && serviceAreas.length === 0) {
+    if (serviceAreas.length === 0) {
       setErrorMsg('Please select at least 1 operating state and 1 city.');
       return;
     }
@@ -526,11 +523,10 @@ export default function LoginClient({
     setLoading(true);
 
     const hqPick = serviceAreas.find((a) => a.isHq) ?? serviceAreas[0];
-    const resolvedCity = jurisdictionV2AtSignup && hqPick ? hqPick.cityName : city.trim();
-    const resolvedState =
-      jurisdictionV2AtSignup && hqPick
-        ? getStateRule(hqPick.stateCode)?.name ?? hqPick.stateCode
-        : stateName.trim();
+    const resolvedCity = hqPick ? hqPick.cityName : city.trim();
+    const resolvedState = hqPick
+      ? getStateRule(hqPick.stateCode)?.name ?? hqPick.stateCode
+      : stateName.trim();
 
     try {
       const rawIdentifier = email.trim();
@@ -648,6 +644,13 @@ export default function LoginClient({
     const cleanEmail = email.trim().toLowerCase();
     if (!companyName.trim() || !fullName.trim() || !phone.trim()) {
       const msg = 'Agency name, full name, and mobile number are required.';
+      setErrorMsg(msg);
+      toast.error(msg);
+      return;
+    }
+
+    if (serviceAreas.length === 0) {
+      const msg = 'Please select at least 1 operating state and 1 city.';
       setErrorMsg(msg);
       toast.error(msg);
       return;
@@ -832,6 +835,7 @@ export default function LoginClient({
         // Bearer token auth continues below
       }
 
+      const signupHq = serviceAreas.find((a) => a.isHq) ?? serviceAreas[0];
       const regRes = await fetch('/api/auth/register', {
         method: 'POST',
         headers: {
@@ -843,6 +847,13 @@ export default function LoginClient({
           email: cleanEmail,
           fullName: fullName.trim(),
           agencyName: companyName.trim(),
+          ...(signupHq
+            ? {
+                city: signupHq.cityName,
+                state: getStateRule(signupHq.stateCode)?.name ?? signupHq.stateCode,
+                serviceAreas,
+              }
+            : {}),
           companyName: companyName.trim(),
           phone: phone.trim(),
         }),
@@ -1796,49 +1807,12 @@ export default function LoginClient({
                     </div>
                   </div>
 
-                  {jurisdictionV2AtSignup ? (
-                    <ServiceAreaPicker
-                      value={serviceAreas}
-                      onChange={setServiceAreas}
-                      disabled={loading}
-                      compact
-                    />
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label
-                          htmlFor="profile-city"
-                          className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-1.5"
-                        >
-                          City
-                        </label>
-                        <input
-                          id="profile-city"
-                          type="text"
-                          placeholder="e.g. Mumbai"
-                          value={city}
-                          onChange={(e) => setCity(e.target.value)}
-                          className="w-full min-h-[44px] px-3.5 py-2.5 text-sm text-[#1C1917] bg-white rounded-xl border border-[#DCE7F2] focus:outline-none focus:ring-2 focus:ring-[#EA580C] focus:border-transparent transition-all placeholder:text-stone-400"
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="profile-state"
-                          className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-1.5"
-                        >
-                          State
-                        </label>
-                        <input
-                          id="profile-state"
-                          type="text"
-                          placeholder="e.g. Maharashtra"
-                          value={stateName}
-                          onChange={(e) => setStateName(e.target.value)}
-                          className="w-full min-h-[44px] px-3.5 py-2.5 text-sm text-[#1C1917] bg-white rounded-xl border border-[#DCE7F2] focus:outline-none focus:ring-2 focus:ring-[#EA580C] focus:border-transparent transition-all placeholder:text-stone-400"
-                        />
-                      </div>
-                    </div>
-                  )}
+                  <ServiceAreaPicker
+                    value={serviceAreas}
+                    onChange={setServiceAreas}
+                    disabled={loading}
+                    compact
+                  />
 
                   <div>
                     <label
@@ -2149,6 +2123,16 @@ export default function LoginClient({
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
+                  </div>
+
+                  {/* Operating States & Cities (Required — 7 Supported States) */}
+                  <div className="pt-1">
+                    <ServiceAreaPicker
+                      value={serviceAreas}
+                      onChange={setServiceAreas}
+                      disabled={loading}
+                      compact
+                    />
                   </div>
 
                   <p className="text-[11px] text-[#57534E] leading-snug">

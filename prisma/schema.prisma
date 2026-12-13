@@ -112,7 +112,7 @@ model Organization {
   reportFooterText          String?
   clientPortalEnabled       Boolean                  @default(true)
   publicVerificationEnabled Boolean                  @default(true)
-  jurisdictionV2Enabled     Boolean                  @default(false)
+  jurisdictionV2Enabled     Boolean                  @default(true)
   plan                      String                   @default("FOUNDING_MONTHLY") // TRIAL, FOUNDING_MONTHLY, FOUNDING_ANNUAL, BIG_AGENCY, CUSTOM
   monthlyPrice              Int                      @default(3999)
   subscriptionStatus        String                   @default("ACTIVE") // TRIAL, ACTIVE, EXPIRED

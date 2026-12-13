@@ -806,16 +806,25 @@ export function resolveJurisdiction(
   const rule = resolvedStateCode ? getStateRule(resolvedStateCode) ?? null : null;
   const stateFields = parseBuildingStateFields(resolvedStateCode, building.stateFields);
 
-  // 2. Unsupported or unknown state -> GENERIC_SERVICE_REPORT_V1
+  // 2. Unsupported or missing state -> GENERIC_SERVICE_REPORT_V1 (or block when state is completely missing)
   if (!rule || !resolvedStateCode) {
     const period = computeReportPeriod('ROLLING_12M', now, building);
+    const hasExplicitUnsupportedState = Boolean(building.state && building.state.trim());
     const warnings: string[] = [
-      building.state && building.state.trim()
-        ? `State "${building.state.trim()}" is outside VigilAMC's 7 supported states (MH, DL, UP, HR, RJ, GJ, CH). Generating a generic service report only.`
-        : `No supported state is set for this building. Generating a generic service report only.`,
+      hasExplicitUnsupportedState
+        ? `State "${building.state!.trim()}" is outside VigilAMC's 7 supported states (MH, DL, UP, HR, RJ, GJ, CH). Generating a generic service report only.`
+        : `No state is set for this building. Add the building's state before generating a report.`,
     ];
 
     const missing: MissingFieldItem[] = [];
+    if (!hasExplicitUnsupportedState) {
+      missing.push({
+        field: 'building.state',
+        label: 'Building state',
+        fixHint: 'Select the building state in Edit Building before generating a report.',
+        target: 'building',
+      });
+    }
     for (const k of [
       'building.name',
       'building.addressLine',
@@ -827,6 +836,10 @@ export function resolveJurisdiction(
       const m = checkMissingField(k, 'DL', building, org, stateFields, null, null);
       if (m) missing.push(m);
     }
+
+    const blockReasons: string[] = hasExplicitUnsupportedState
+      ? []
+      : ["Add the building's state before generating a report"];
 
     return {
       supported: false,
@@ -858,8 +871,8 @@ export function resolveJurisdiction(
         },
       ],
       missing,
-      blocked: false,
-      blockReasons: [],
+      blocked: blockReasons.length > 0,
+      blockReasons,
       warnings,
       legacyCode: 'GENERAL',
       refFormat: 'VAMC/GEN/SRV/{YYYY}/{SEQ:5}',
