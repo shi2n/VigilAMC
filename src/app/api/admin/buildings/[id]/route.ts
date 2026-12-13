@@ -3,6 +3,7 @@ import { extractCalendarDateParts } from '@/lib/dateUtils';
 import { db } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
 import { EVIDENCE_NO_STORE_HEADERS, signEquipmentRecords } from '@/lib/evidencePhotos';
+import { SiteFieldError, siteColumnsFromBody } from '@/lib/jurisdiction/facts';
 
 export const dynamic = 'force-dynamic';
 
@@ -114,18 +115,30 @@ export async function PUT(
         })()
       : existing.nextFilingDueDate;
 
+    let siteColumns: Record<string, unknown> = {};
+    try {
+      siteColumns = siteColumnsFromBody(body);
+    } catch (error) {
+      if (error instanceof SiteFieldError) {
+        return NextResponse.json({ error: error.message }, { status: 400 });
+      }
+      throw error;
+    }
+
     const updated = await (db as any).building.update({
       where: { id: params.id },
       data: {
         name: name !== undefined ? name.trim() : existing.name,
         address: address !== undefined ? address.trim() : existing.address,
         state: state !== undefined ? (state ? state.trim() : null) : existing.state,
+        city: body.city !== undefined ? (body.city ? String(body.city).trim() : null) : existing.city,
         reportingCycle: repCycle,
         complianceRuleName: complianceRuleName !== undefined ? (complianceRuleName ? complianceRuleName.trim() : null) : existing.complianceRuleName,
         complianceCycle: complianceCycle !== undefined ? complianceCycle : (repCycle || existing.complianceCycle),
         cycleIntervalMos: computedInterval || 6,
         nextFilingDueDate: parsedNextFilingDate,
         clientId: resolvedClientId,
+        ...siteColumns,
       },
       include: { client: true },
     });

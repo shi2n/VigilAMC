@@ -35,11 +35,13 @@ import {
   Clock,
 } from 'lucide-react';
 import { AdminSidebar, AdminNavTab } from '@/components/admin/AdminSidebar';
+import { JurisdictionOnboardingBanner } from '@/components/jurisdiction/JurisdictionOnboardingBanner';
 import { WorkspaceTabs, WorkspaceTabItem } from '@/components/admin/WorkspaceTabs';
 import { MinimizeTray, MinimizedItem } from '@/components/admin/MinimizeTray';
 import dynamic from 'next/dynamic';
 import type { ImportType } from '@/lib/excelImport';
 import { INDIAN_STATES_AND_UTS, REPORTING_CYCLES } from '@/lib/constants/india';
+import { SiteJurisdictionFields } from '@/components/jurisdiction/SiteJurisdictionFields';
 import { isDuplicateSubmission, clearSubmissionLock } from '@/lib/submissionGuard';
 import {
   toCalendarDateInput,
@@ -2002,6 +2004,7 @@ export default function AdminDashboardPage() {
       <main ref={mainRef} className="flex-1 min-w-0 h-full p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto">
         
         {/* Top Header Bar permanently mounted */}
+        <JurisdictionOnboardingBanner />
         <div data-testid="dashboard-glass-topbar" className="glass-panel-dense rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 flex items-center justify-between gap-3 min-w-0">
           <div className="flex items-center gap-3 min-w-0 flex-1 overflow-hidden">
             <button
@@ -3672,13 +3675,14 @@ export default function AdminDashboardPage() {
                       <label className="block text-slate-700 font-bold mb-1">Local Fire Rule / Format (Optional)</label>
                       <input
                         type="text"
-                        placeholder="e.g. Rule 33, Form-B, NBC 2016"
+                        placeholder="e.g. Rule 33, NBC 2016"
                         value={editBuildingModal.complianceRuleName || ''}
                         onChange={(e) => setEditBuildingModal({ ...editBuildingModal, complianceRuleName: e.target.value })}
                         className="w-full bg-white border border-[#FED7AA] rounded-lg p-2.5 text-slate-900"
                       />
                     </div>
                   </div>
+                  <SiteJurisdictionFields value={editBuildingModal} onChange={setEditBuildingModal} />
                 </div>
 
                 <div className="pt-3 border-t border-[#FED7AA] flex justify-end gap-2 shrink-0">
@@ -4074,6 +4078,18 @@ export default function AdminDashboardPage() {
                             }}
                             className="w-full bg-white border border-[#FED7AA] rounded-lg p-2 text-slate-900 focus:border-[#C2410C] focus:outline-none"
                           />
+                          {editEquipDueDateMode === 'manual' && (
+                            <label className="block text-[11px] font-bold text-slate-700 mt-2">
+                              Reason for a different due date
+                              <input
+                                value={editEquipmentModal.nextDueOverrideReason || ''}
+                                onChange={(e) =>
+                                  setEditEquipmentModal({ ...editEquipmentModal, nextDueOverrideReason: e.target.value })
+                                }
+                                className="mt-1 w-full bg-white border border-[#FED7AA] rounded-lg p-2 text-slate-900"
+                              />
+                            </label>
+                          )}
                         </div>
 
                         {/* Quick Presets Row: anchored strictly to Last Service date */}
