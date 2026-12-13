@@ -665,13 +665,13 @@ export default function ComplianceReportPage() {
               <span>Dashboard</span>
             </button>
 
-            {/* Jurisdiction & Report Type: V2 read-only chip (no dropdowns) vs Legacy selectors */}
-            {data?.jurisdictionV2Enabled && data?.jurisdiction ? (
+            {/* Server-resolved Jurisdiction Chip (no jurisdiction or report-type dropdowns) */}
+            {data?.jurisdiction ? (
               <div className="flex items-center gap-2 flex-wrap" data-testid="jurisdiction-v2-chip">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFF8F2] border border-[#FED7AA] text-[#1C1917] text-xs font-bold">
                   <ShieldCheck className="w-3.5 h-3.5 text-[#EA580C] shrink-0" />
                   <span>
-                    {data.jurisdiction.stateName || 'Unsupported State'}
+                    {data.jurisdiction.stateName || 'State Required'}
                     {building?.city ? ` · ${building.city}` : ''}
                     {` · ${data.jurisdiction.title}`}
                     {data.jurisdiction.period?.label ? ` · ${data.jurisdiction.period.label}` : ''}
@@ -689,54 +689,10 @@ export default function ComplianceReportPage() {
                 )}
               </div>
             ) : (
-              <>
-                {/* Jurisdiction Selector */}
-                <div className="flex items-center gap-1.5">
-                  <label htmlFor="jurisdiction-select" className="text-[10px] font-bold uppercase text-slate-500">
-                    Jurisdiction:
-                  </label>
-                  <select
-                    id="jurisdiction-select"
-                    data-testid="report-jurisdiction-select"
-                    value={selectedJurisdiction || activeJurisdictionCode}
-                    onChange={(e) => {
-                      const val = e.target.value as JurisdictionCode;
-                      setSelectedJurisdiction(val);
-                      fetchReport(selectedReportType, val);
-                    }}
-                    className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-900 text-xs font-bold focus:outline-none focus:border-[#EA580C]"
-                  >
-                    <option value="DELHI">1. Delhi (Delhi AMC Inspection Report)</option>
-                    <option value="UP_NOIDA">2. Uttar Pradesh – Noida (Noida Report)</option>
-                    <option value="HR_GURUGRAM">3. Haryana – Gurugram (Gurugram Report)</option>
-                    <option value="GENERAL">General Inspection Report</option>
-                  </select>
-                </div>
-
-                {/* Report Type Selector */}
-                <div className="flex items-center gap-1.5">
-                  <label htmlFor="report-type-select" className="text-[10px] font-bold uppercase text-slate-500">
-                    Report Type:
-                  </label>
-                  <select
-                    id="report-type-select"
-                    data-testid="report-type-select"
-                    value={selectedReportType}
-                    onChange={(e) => {
-                      const val = e.target.value as ReportTypeCode;
-                      setSelectedReportType(val);
-                      fetchReport(val, selectedJurisdiction);
-                    }}
-                    className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-900 text-xs font-bold focus:outline-none focus:border-[#EA580C]"
-                  >
-                    {Object.values(REPORT_TYPES).map((rt) => (
-                      <option key={rt.code} value={rt.code}>
-                        {rt.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFF8F2] border border-[#FED7AA] text-[#1C1917] text-xs font-bold">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#EA580C] shrink-0" />
+                <span>{jurisdictionConfig.label}</span>
+              </span>
             )}
           </div>
 

@@ -29,7 +29,6 @@ import { isMessageSoundEnabled, setMessageSoundEnabled } from '@/lib/messagingSo
 import { compressImageToDataUrl, uploadCompressedPhoto } from '@/lib/compressImage';
 import { formatBuildingPickerLabel } from '@/lib/buildingUtils';
 import { ServiceAreasSettingsSection } from '@/components/jurisdiction/ServiceAreasSettingsSection';
-import { isJurisdictionV2Enabled } from '@/lib/jurisdiction/feature-flag';
 
 export type SettingsSubTab =
   | 'PROFILE'
@@ -584,11 +583,9 @@ export function SettingsView({
             </div>
           </form>
 
-          {isJurisdictionV2Enabled(company) && (
-            <div className="max-w-2xl pt-6 border-t border-[#1C1917]/10">
-              <ServiceAreasSettingsSection onSaved={onRefreshDashboard} />
-            </div>
-          )}
+          <div className="max-w-2xl pt-6 border-t border-[#1C1917]/10">
+            <ServiceAreasSettingsSection onSaved={onRefreshDashboard} />
+          </div>
 
           {/* White-Label Report Branding (Inside Profile) */}
           <div data-testid="settings-branding-panel" className="space-y-4 max-w-2xl pt-6 border-t border-[#1C1917]/10">

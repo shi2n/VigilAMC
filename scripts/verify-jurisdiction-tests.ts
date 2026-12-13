@@ -1184,22 +1184,22 @@ runTest('FINAL ACCEPTANCE TABLE: all 10 per-state & edge-case acceptance scenari
   return '10/10 per-state & edge-case acceptance scenarios PASSED';
 });
 
-runTest('STEP 0: feature flag ignores NEXT_PUBLIC_JURISDICTION_V2 in production; obeys DB toggle', () => {
+runTest('ON-by-default flag: enabled for all orgs by default; explicit false is emergency OFF; env ignored in prod', () => {
   const prevVercel = process.env.VERCEL_ENV;
   const prevNext = process.env.NEXT_PUBLIC_JURISDICTION_V2;
   try {
     process.env.VERCEL_ENV = 'production';
     process.env.NEXT_PUBLIC_JURISDICTION_V2 = 'true';
     assert.equal(isJurisdictionV2EnvEnabled(), false);
-    assert.equal(isJurisdictionV2Enabled({ jurisdictionV2Enabled: false }), false);
+    assert.equal(isJurisdictionV2Enabled(null), true);
+    assert.equal(isJurisdictionV2Enabled({}), true);
     assert.equal(isJurisdictionV2Enabled({ jurisdictionV2Enabled: true }), true);
+    assert.equal(isJurisdictionV2Enabled({ jurisdictionV2Enabled: false }), false);
 
     delete process.env.VERCEL_ENV;
     process.env.NEXT_PUBLIC_JURISDICTION_V2 = 'true';
     assert.equal(isJurisdictionV2EnvEnabled(), true);
-    assert.equal(isJurisdictionV2Enabled({ jurisdictionV2Enabled: false }), true);
-
-    process.env.NEXT_PUBLIC_JURISDICTION_V2 = 'false';
+    // Emergency OFF switch still disables even when env is set
     assert.equal(isJurisdictionV2Enabled({ jurisdictionV2Enabled: false }), false);
     assert.equal(isJurisdictionV2Enabled({ jurisdictionV2Enabled: true }), true);
   } finally {
@@ -1208,7 +1208,26 @@ runTest('STEP 0: feature flag ignores NEXT_PUBLIC_JURISDICTION_V2 in production;
     if (prevNext === undefined) delete process.env.NEXT_PUBLIC_JURISDICTION_V2;
     else process.env.NEXT_PUBLIC_JURISDICTION_V2 = prevNext;
   }
-  return 'Production strictly uses DB toggle; env override works in local dev only';
+  return 'ON by default, emergency OFF respected, env ignored in production';
+});
+
+runTest('Old building with no state (stateCode=null, state=null) blocks report cleanly asking for state', () => {
+  const noState = resolveJurisdiction(
+    makeBuilding({
+      stateCode: null,
+      state: null,
+      jurisdictionCode: null,
+      city: 'Delhi',
+    }),
+    BASE_ORG,
+    DATE_JAN_2027
+  );
+  assert.equal(noState.supported, false);
+  assert.equal(noState.blocked, true);
+  assert.ok(
+    noState.blockReasons.some((r) => r.toLowerCase().includes("add the building's state"))
+  );
+  return 'Missing-state building asks for state cleanly without crashing';
 });
 
 const failed = results.filter((r) => !r.passed);

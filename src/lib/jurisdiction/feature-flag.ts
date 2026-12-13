@@ -1,9 +1,10 @@
 /**
  * Jurisdiction V2 Feature Flag
  *
- * Production ALWAYS decides V2 strictly from the per-agency database toggle
- * (`Organization.jurisdictionV2Enabled`). `NEXT_PUBLIC_JURISDICTION_V2=true`
- * is strictly a local/non-production override and can NEVER enable V2 in production.
+ * The 7-state jurisdiction engine is ON by default for all agencies.
+ * `Organization.jurisdictionV2Enabled` acts as an emergency OFF switch in Super Admin:
+ * only an explicit `false` disables V2 for that organization.
+ * `NEXT_PUBLIC_JURISDICTION_V2` is always ignored in production.
  */
 export function isJurisdictionV2EnvEnabled(): boolean {
   if (process.env.VERCEL_ENV === 'production') {
@@ -15,8 +16,8 @@ export function isJurisdictionV2EnvEnabled(): boolean {
 export function isJurisdictionV2Enabled(
   org?: { jurisdictionV2Enabled?: boolean | null } | null
 ): boolean {
-  if (Boolean(org?.jurisdictionV2Enabled)) {
-    return true;
+  if (org && org.jurisdictionV2Enabled === false) {
+    return false;
   }
-  return isJurisdictionV2EnvEnabled();
+  return true;
 }

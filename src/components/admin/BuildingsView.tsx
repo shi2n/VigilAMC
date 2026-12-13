@@ -90,8 +90,46 @@ export function BuildingsView({
     );
   }, [buildings, stateFilter]);
 
+  const needsStateBuildings = React.useMemo(
+    () =>
+      buildings.filter(
+        (b: any) =>
+          Boolean(b.jurisdictionNeedsReview) ||
+          (!b.stateCode && !b.state)
+      ),
+    [buildings]
+  );
+
   return (
     <div className="space-y-6">
+      {needsStateBuildings.length > 0 && (
+        <div
+          data-testid="buildings-needs-state-banner"
+          className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-xs text-[#1C1917]"
+        >
+          <span className="font-bold">
+            {needsStateBuildings.length}{' '}
+            {needsStateBuildings.length === 1 ? 'building needs' : 'buildings need'} a state — add state to generate reports
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setStateFilter('NEEDS_REVIEW')}
+              className="px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-[#1C1917] font-bold hover:bg-amber-100 cursor-pointer"
+            >
+              Show ({needsStateBuildings.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => onEditBuilding(needsStateBuildings[0])}
+              className="px-3 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold cursor-pointer"
+            >
+              Quick Edit: {needsStateBuildings[0].name}
+            </button>
+          </div>
+        </div>
+      )}
+
       {clientFilterName && (
         <div
           data-testid="building-client-filter-banner"

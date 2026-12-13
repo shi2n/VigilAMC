@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { extractSupabaseTokenFromCookies } from '@/lib/techSession';
-import { isJurisdictionV2EnvEnabled } from '@/lib/jurisdiction/feature-flag';
 import {
   validateServiceAreas,
   type ValidatedServiceAreasResult,
@@ -84,7 +83,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: check.error }, { status: 400 });
       }
       validatedAreas = check.data;
-    } else if (isProfileCompletion && isJurisdictionV2EnvEnabled()) {
+    } else if (isProfileCompletion) {
       return NextResponse.json(
         { error: 'Please select at least 1 supported state and 1 city.' },
         { status: 400 }
@@ -195,6 +194,7 @@ export async function POST(request: Request) {
               city: cleanCity || null,
               state: cleanState || null,
               licenseNumber: cleanLicense || null,
+              jurisdictionV2Enabled: true,
             },
           });
           if (validatedAreas) {
@@ -284,6 +284,7 @@ export async function POST(request: Request) {
             ? validatedAreas.hqStateName
             : (state || '').trim() || null,
           licenseNumber: (licenseNumber || '').trim() || null,
+          jurisdictionV2Enabled: true,
           plan: 'FREE',
           monthlyPrice: 0,
           subscriptionStatus: 'TRIAL',
