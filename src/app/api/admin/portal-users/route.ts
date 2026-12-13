@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { requireAdmin } from '@/lib/auth';
 import { generateMagicToken } from '@/lib/portalSession';
-import { isSmtpConfigured, sendMagicLinkEmail } from '@/lib/email';
+import { isEmailConfigured, sendMagicLinkEmail } from '@/lib/email';
 import { SITE_CONFIG, getBaseUrl } from '@/lib/siteConfig';
 
 export const runtime = 'nodejs';
@@ -138,7 +138,7 @@ export async function POST(request: Request) {
       },
     });
 
-    if (isSmtpConfigured()) {
+    if (isEmailConfigured()) {
       const emailRes = await sendMagicLinkEmail({
         to: email,
         name,

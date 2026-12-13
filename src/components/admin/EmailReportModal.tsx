@@ -13,6 +13,7 @@ interface EmailReportModalProps {
   buildingName: string;
   clientEmail?: string | null;
   clientName?: string | null;
+  mode?: 'client' | 'custom';
   onSuccess?: (sentAt: string) => void;
 }
 
@@ -23,6 +24,7 @@ export function EmailReportModal({
   buildingName,
   clientEmail,
   clientName,
+  mode = 'client',
   onSuccess,
 }: EmailReportModalProps) {
   const [to, setTo] = useState('');
@@ -35,16 +37,16 @@ export function EmailReportModal({
 
   useEffect(() => {
     if (isOpen) {
-      setTo(clientEmail || '');
+      setTo(mode === 'custom' ? '' : (clientEmail || ''));
       setCc('vigil.amc@vigilamc.com');
       const todayStr = formatCalendarDate(new Date());
       const rawSubject = `VigilAMC — Form B Report: ${buildingName} · ${todayStr}`;
       setSubject(rawSubject.slice(0, 60));
-      setMessage('Please find attached the official 5-page Form B Fire Safety Inspection & Maintenance Report for your premises.');
+      setMessage('Please find attached the official Form-B Fire Safety Inspection & Maintenance Report for your premises.');
       setSentTime(null);
       setConfigMissing(false);
     }
-  }, [isOpen, clientEmail, buildingName]);
+  }, [isOpen, clientEmail, buildingName, mode]);
 
   if (!isOpen) return null;
 
@@ -72,7 +74,7 @@ export function EmailReportModal({
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        if (data.errorCode === 'CONFIG_MISSING' || data.error?.includes('ZOHO_SMTP_')) {
+        if (data.errorCode === 'CONFIG_MISSING' || data.error?.includes('RESEND_API_KEY')) {
           setConfigMissing(true);
         }
         throw new Error(data.error || 'Failed to dispatch Form B email');
@@ -118,7 +120,7 @@ export function EmailReportModal({
             </div>
             <div>
               <h2 id="email-report-title" className="text-base font-extrabold text-[#1C1917] tracking-tight">
-                Email Form B Report to Client
+                {mode === 'custom' ? 'Email Form B Report' : 'Email Form B Report to Client'}
               </h2>
               <p className="text-xs text-[#44403C] line-clamp-1">
                 {buildingName} {clientName ? `• ${clientName}` : ''}
@@ -141,10 +143,10 @@ export function EmailReportModal({
             <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs space-y-1 animate-in fade-in">
               <div className="font-bold flex items-center gap-1.5 text-amber-900">
                 <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
-                <span>Email not configured: ZOHO_SMTP_* missing in environment</span>
+                <span>Email not configured: RESEND_API_KEY missing in environment</span>
               </div>
               <p className="text-[11px] text-amber-900 leading-relaxed">
-                Add <strong>ZOHO_SMTP_HOST</strong>, <strong>ZOHO_SMTP_PORT</strong>, <strong>ZOHO_SMTP_USER</strong>, and <strong>ZOHO_SMTP_PASS</strong> in your <strong>Vercel Project Settings &rarr; Environment Variables</strong> (or in <code>.env.local</code> for local development), then redeploy to dispatch live emails.
+                Add <strong>RESEND_API_KEY</strong> (and optionally <strong>RESEND_FROM_EMAIL</strong>) in your <strong>Vercel Project Settings &rarr; Environment Variables</strong> (or in <code>.env.local</code> for local development), then redeploy to dispatch live emails.
               </p>
             </div>
           )}

@@ -1,6 +1,3 @@
-import fs from 'fs';
-import path from 'path';
-import nodemailer from 'nodemailer';
 import { SITE_CONFIG } from './siteConfig';
 import { db } from './db';
 
@@ -102,6 +99,7 @@ export interface FormBEmailOptions {
   buildingId: string;
   buildingName: string;
   reportRef: string;
+  inspectionDate?: string | null;
   pdfBuffer: Buffer;
   pdfFilename: string;
   viewReportUrl?: string | null;
@@ -141,42 +139,29 @@ function sanitizeEnv(value: string | undefined): string {
   return (value || '').trim().replace(/^["']|["']$/g, '');
 }
 
-function getZohoSmtpConfig(): {
-  host: string;
-  port: number;
-  user: string;
-  pass: string;
-} | null {
-  const user = sanitizeEnv(process.env.ZOHO_SMTP_USER) || sanitizeEnv(process.env.SMTP_USER);
-  const pass = sanitizeEnv(process.env.ZOHO_SMTP_PASS) || sanitizeEnv(process.env.SMTP_PASS);
-  const host = sanitizeEnv(process.env.ZOHO_SMTP_HOST) || sanitizeEnv(process.env.SMTP_HOST) || 'smtp.zoho.in';
-  const rawPort = sanitizeEnv(process.env.ZOHO_SMTP_PORT) || sanitizeEnv(process.env.SMTP_PORT);
-  const port = rawPort ? parseInt(rawPort, 10) : 465;
+const DEFAULT_RESEND_FROM = 'VigilAMC <noreply@vigilamc.com>';
 
-  if (!host || !user || !pass || Number.isNaN(port) || port <= 0) {
-    return null;
-  }
-
-  return { host, port, user, pass };
+function getResendApiKey(): string {
+  return sanitizeEnv(process.env.RESEND_API_KEY);
 }
 
-export function getMissingSmtpEnvVars(): string[] {
-  const missing: string[] = [];
-  if (!sanitizeEnv(process.env.ZOHO_SMTP_HOST) && !sanitizeEnv(process.env.SMTP_HOST)) {
-    missing.push('ZOHO_SMTP_HOST');
-  }
-  if (!sanitizeEnv(process.env.ZOHO_SMTP_USER) && !sanitizeEnv(process.env.SMTP_USER)) {
-    missing.push('ZOHO_SMTP_USER');
-  }
-  if (!sanitizeEnv(process.env.ZOHO_SMTP_PASS) && !sanitizeEnv(process.env.SMTP_PASS)) {
-    missing.push('ZOHO_SMTP_PASS');
-  }
-  return missing;
+export function getResendFromEmail(): string {
+  return sanitizeEnv(process.env.RESEND_FROM_EMAIL) || DEFAULT_RESEND_FROM;
 }
 
-export function isSmtpConfigured(): boolean {
-  return Boolean(getZohoSmtpConfig());
+export function getMissingEmailEnvVars(): string[] {
+  return getResendApiKey() ? [] : ['RESEND_API_KEY'];
 }
+
+export function isEmailConfigured(): boolean {
+  return Boolean(getResendApiKey());
+}
+
+/** @deprecated Use isEmailConfigured() instead. Retained for backward compatibility. */
+export const isSmtpConfigured = isEmailConfigured;
+
+/** @deprecated Use getMissingEmailEnvVars() instead. Retained for backward compatibility. */
+export const getMissingSmtpEnvVars = getMissingEmailEnvVars;
 
 function escapeHtml(str: string | null | undefined): string {
   if (!str) return '';
@@ -189,60 +174,17 @@ function escapeHtml(str: string | null | undefined): string {
 }
 
 /**
- * Collects VigilAMC logo and optional sender signature CID attachments.
+ * Passes through real file attachments (such as PDFs) for Resend dispatch.
+ * Inline CID images are served via HTTPS URL in the HTML shell instead.
  */
 export function getBrandedEmailAttachments(extraAttachments: EmailAttachment[] = []): {
   attachments: EmailAttachment[];
   hasSignatureImage: boolean;
 } {
-  const attachments: EmailAttachment[] = [...extraAttachments];
-
-  // 1. CID inline Logo (source: public/logo.jpg < 60KB)
-  try {
-    const logoPath = path.join(process.cwd(), 'public', 'logo.jpg');
-    if (fs.existsSync(logoPath)) {
-      const logoBase64 = fs.readFileSync(logoPath).toString('base64');
-      attachments.push({
-        filename: 'logo.jpg',
-        content: logoBase64,
-        content_type: 'image/jpeg',
-        content_id: 'vigilamc-logo',
-        disposition: 'inline',
-      });
-    }
-  } catch (err) {
-    console.warn('[Branded Email]: Unable to load logo inline image:', err);
-  }
-
-  // 2. Optional Signature image if /public/signature.png or .jpg exists
-  let hasSignatureImage = false;
-  try {
-    const sigPng = path.join(process.cwd(), 'public', 'signature.png');
-    const sigJpg = path.join(process.cwd(), 'public', 'signature.jpg');
-    if (fs.existsSync(sigPng)) {
-      attachments.push({
-        filename: 'signature.png',
-        content: fs.readFileSync(sigPng).toString('base64'),
-        content_type: 'image/png',
-        content_id: 'sender-signature',
-        disposition: 'inline',
-      });
-      hasSignatureImage = true;
-    } else if (fs.existsSync(sigJpg)) {
-      attachments.push({
-        filename: 'signature.jpg',
-        content: fs.readFileSync(sigJpg).toString('base64'),
-        content_type: 'image/jpeg',
-        content_id: 'sender-signature',
-        disposition: 'inline',
-      });
-      hasSignatureImage = true;
-    }
-  } catch (err) {
-    console.warn('[Branded Email]: Signature check exception:', err);
-  }
-
-  return { attachments, hasSignatureImage };
+  return {
+    attachments: extraAttachments.filter((att) => att.disposition !== 'inline'),
+    hasSignatureImage: false,
+  };
 }
 
 /**
@@ -282,8 +224,8 @@ export function renderEmailShell(options: RenderEmailShellOptions): { html: stri
               <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0">
                 <tr>
                   <td align="left" valign="middle" style="width: 200px;">
-                    <a href="https://vigilamc.com" target="_blank" rel="noopener noreferrer" style="text-decoration: none; display: inline-block;">
-                      <img src="cid:vigilamc-logo" alt="VigilAMC" width="180" style="display: block; max-width: 180px; height: auto; border: 0;" />
+                    <a href="https://www.vigilamc.com" target="_blank" rel="noopener noreferrer" style="text-decoration: none; display: inline-block;">
+                      <img src="https://www.vigilamc.com/logo.jpg" alt="VigilAMC" width="180" style="display: block; max-width: 180px; height: auto; border: 0;" />
                     </a>
                   </td>
                   <td align="right" valign="middle" style="font-size: 11px; font-weight: 700; color: #78716C; text-transform: uppercase; letter-spacing: 0.5px;">
@@ -380,112 +322,39 @@ VigilAMC · New Delhi, India · support@vigilamc.com · vigilamc.com
   return { html, text };
 }
 
-function createSmtpTransport() {
-  const cfg = getZohoSmtpConfig();
-  if (!cfg) {
-    return null;
+function mapResendError(status: number, errBody: any): { errorCode: EmailErrorCode; message: string } {
+  const detail =
+    (typeof errBody?.message === 'string' && errBody.message.trim()) ||
+    (typeof errBody?.error === 'string' && errBody.error.trim()) ||
+    `Resend API returned HTTP ${status}`;
+
+  if (status === 401 || status === 403) {
+    return {
+      errorCode: 'AUTH_FAILED',
+      message: `Resend authentication failed (${status}): ${detail}`,
+    };
   }
-
-  const secure = cfg.port === 465;
-
+  if (status === 429) {
+    return {
+      errorCode: 'QUOTA_EXCEEDED',
+      message: `Resend rate limit or quota exceeded (${status}): ${detail}`,
+    };
+  }
+  if (status === 400 || status === 422) {
+    return {
+      errorCode: 'INVALID_ADDRESS',
+      message: `Resend rejected email request (${status}): ${detail}`,
+    };
+  }
   return {
-    user: cfg.user,
-    transporter: nodemailer.createTransport({
-      host: cfg.host,
-      port: cfg.port,
-      secure,
-      requireTLS: !secure,
-      auth: {
-        user: cfg.user,
-        pass: cfg.pass,
-      },
-      tls: {
-        rejectUnauthorized: true,
-        minVersion: 'TLSv1.2',
-      },
-      connectionTimeout: 15000,
-      greetingTimeout: 15000,
-      socketTimeout: 20000,
-    }),
+    errorCode: 'DISPATCH_FAILED',
+    message: `Resend email dispatch failed (${status}): ${detail}`,
   };
 }
 
 /**
- * Ensures Zoho SMTP sends from the authenticated mailbox address (prevents 553 Relaying disallowed)
- * while preserving the requested display name (e.g. "VigilAMC Reports" or "<Agency> via VigilAMC").
- */
-function resolveAuthenticatedFrom(requestedFrom: string | undefined, smtpUser?: string): string {
-  const fallbackAddress = smtpUser || 'support@vigilamc.com';
-  const raw = (requestedFrom || '').trim();
-
-  if (!raw) {
-    return `VigilAMC <${fallbackAddress}>`;
-  }
-
-  if (!smtpUser || !smtpUser.includes('@')) {
-    return raw;
-  }
-
-  const angleMatch = raw.match(/^(.*?)\s*<([^>]+)>$/);
-  if (angleMatch) {
-    const displayName = angleMatch[1].trim();
-    return displayName ? `${displayName} <${smtpUser}>` : smtpUser;
-  }
-
-  return `VigilAMC <${smtpUser}>`;
-}
-
-function mapNodemailerError(err: any): { errorCode: EmailErrorCode; message: string } {
-  const code = (err?.code || '').toString().toUpperCase();
-  const responseCode = Number(err?.responseCode || 0);
-  const response = (err?.response || '').toString().toLowerCase();
-
-  if (
-    code === 'EAUTH' ||
-    responseCode === 535 ||
-    response.includes('authentication') ||
-    response.includes('bad credentials') ||
-    response.includes('invalid login')
-  ) {
-    return {
-      errorCode: 'AUTH_FAILED',
-      message: 'SMTP authentication failed. Verify ZOHO_SMTP_USER and ZOHO_SMTP_PASS.',
-    };
-  }
-  if (
-    responseCode === 452 ||
-    responseCode === 552 ||
-    response.includes('quota') ||
-    response.includes('rate limit') ||
-    response.includes('too many')
-  ) {
-    return { errorCode: 'QUOTA_EXCEEDED', message: 'Email quota or rate limit exceeded.' };
-  }
-  if (
-    code === 'EENVELOPE' ||
-    responseCode === 550 ||
-    responseCode === 553 ||
-    response.includes('recipient') ||
-    response.includes('invalid address') ||
-    response.includes('relaying disallowed')
-  ) {
-    return {
-      errorCode: 'INVALID_ADDRESS',
-      message: 'Invalid sender/recipient email address or unverified From alias.',
-    };
-  }
-  if (code === 'ETIMEDOUT' || code === 'ECONNECTION' || code === 'ESOCKET' || code === 'EDNS') {
-    return {
-      errorCode: 'DISPATCH_FAILED',
-      message: 'Could not connect to SMTP server. Verify ZOHO_SMTP_HOST and ZOHO_SMTP_PORT.',
-    };
-  }
-  return { errorCode: 'DISPATCH_FAILED', message: 'Email dispatch failed via SMTP.' };
-}
-
-/**
- * Universal spam-safe email dispatcher.
- * Sends via Zoho SMTP (swappable to ZeptoMail via env vars only) with plain-text + HTML and CID/PDF attachments.
+ * Universal email dispatcher powered by Resend REST API.
+ * Uses RESEND_API_KEY and RESEND_FROM_EMAIL (defaults to "VigilAMC <noreply@vigilamc.com>").
  */
 export async function sendEmail(options: SendEmailOptions): Promise<EmailResult> {
   const { from, to, cc, replyTo = 'support@vigilamc.com', subject, text, html, attachments = [] } = options;
@@ -498,49 +367,65 @@ export async function sendEmail(options: SendEmailOptions): Promise<EmailResult>
   }
 
   const ccList = cc ? (Array.isArray(cc) ? cc : [cc]).map((e) => e.trim()).filter((e) => e.includes('@')) : undefined;
+  const fromAddress = sanitizeEnv(process.env.RESEND_FROM_EMAIL) || (from && from.includes('@') ? from : DEFAULT_RESEND_FROM);
 
-  // 1. Zoho SMTP Transport (Primary)
-  const smtp = createSmtpTransport();
-  if (smtp) {
-    const fromAddress = resolveAuthenticatedFrom(from, smtp.user);
-    try {
-      const nodemailerAttachments = attachments.map((att) => ({
+  // 1. Resend REST API Transport
+  const resendApiKey = getResendApiKey();
+  if (resendApiKey) {
+    const resendAttachments = attachments
+      .filter((att) => att.disposition !== 'inline' && att.filename && att.content)
+      .map((att) => ({
         filename: att.filename,
-        content: Buffer.from(att.content, 'base64'),
-        cid: att.content_id,
-        contentType: att.content_type,
-        contentDisposition: att.disposition,
+        content: att.content,
+        ...(att.content_type ? { content_type: att.content_type } : {}),
       }));
 
-      const info = await smtp.transporter.sendMail({
-        from: fromAddress,
-        to: validRecipients,
-        cc: ccList && ccList.length > 0 ? ccList : undefined,
-        replyTo,
-        subject: subject.slice(0, 60),
-        text,
-        html: html || undefined,
-        attachments: nodemailerAttachments,
+    const payload: Record<string, unknown> = {
+      from: getResendFromEmail(),
+      to: validRecipients,
+      subject: subject.slice(0, 120),
+      text,
+    };
+    if (html) payload.html = html;
+    if (ccList && ccList.length > 0) payload.cc = ccList;
+    if (replyTo) payload.reply_to = replyTo;
+    if (resendAttachments.length > 0) payload.attachments = resendAttachments;
+
+    try {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendApiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
       });
 
-      return { success: true, messageId: info.messageId };
+      const resBody = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        const mapped = mapResendError(response.status, resBody);
+        console.error('[Resend API Error]:', {
+          status: response.status,
+          errorCode: mapped.errorCode,
+          message: mapped.message,
+        });
+        return { success: false, ...mapped };
+      }
+
+      return { success: true, messageId: resBody?.id || undefined };
     } catch (err: any) {
-      const mapped = mapNodemailerError(err);
-      console.error('[Zoho SMTP Transport Error]:', {
-        errorCode: mapped.errorCode,
-        message: mapped.message,
-        code: err?.code || null,
-        responseCode: err?.responseCode || null,
-      });
-      return { success: false, ...mapped };
+      console.error('[Resend Network Error]:', err?.message || err);
+      return {
+        success: false,
+        errorCode: 'DISPATCH_FAILED',
+        message: err?.message ? `Resend network error: ${err.message}` : 'Failed to connect to Resend API.',
+      };
     }
   }
 
-  // 2. Local Development Simulation Fallback:
-  // If running in development (e.g. npm run dev on localhost) and ZOHO_SMTP_* env vars are not set,
-  // simulate the email send so developer UI testing, PDF generation, and sent states work cleanly without throwing.
+  // 2. Local Development Simulation Fallback
   if (process.env.NODE_ENV === 'development') {
-    const fromAddress = resolveAuthenticatedFrom(from);
     const devSimId = `dev_mock_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     console.log(`\n======================================================`);
     console.log(`[VigilAMC Email DEV SIMULATION]`);
@@ -548,10 +433,10 @@ export async function sendEmail(options: SendEmailOptions): Promise<EmailResult>
     if (ccList && ccList.length > 0) console.log(`Cc: ${ccList.join(', ')}`);
     console.log(`From: ${fromAddress}`);
     console.log(`Reply-To: ${replyTo}`);
-    console.log(`Subject: ${subject.slice(0, 60)}`);
+    console.log(`Subject: ${subject.slice(0, 120)}`);
     console.log(`Attachments (${attachments.length}): ${attachments.map(a => `${a.filename} (${a.content_type || 'application/octet-stream'}, ~${Math.round((a.content.length * 0.75) / 1024)} KB)`).join(', ') || 'None'}`);
     console.log(`MessageId: ${devSimId}`);
-    console.log(`[Note] Email simulated locally in development mode. To send live emails via Zoho SMTP, configure ZOHO_SMTP_HOST, ZOHO_SMTP_PORT, ZOHO_SMTP_USER, and ZOHO_SMTP_PASS in .env.local.`);
+    console.log(`[Note] Email simulated locally in development mode. Set RESEND_API_KEY in .env.local to send live emails via Resend.`);
     console.log(`======================================================\n`);
 
     return {
@@ -562,13 +447,12 @@ export async function sendEmail(options: SendEmailOptions): Promise<EmailResult>
     };
   }
 
-  // 3. In production without credentials -> typed CONFIG_MISSING (do not expose env var names)
-  const missingVars = getMissingSmtpEnvVars();
-  console.error('[Email] SMTP credentials missing in environment:', missingVars.join(', '));
+  // 3. Production without RESEND_API_KEY
+  console.error('[Email] RESEND_API_KEY is missing in environment variables.');
   return {
     success: false,
     errorCode: 'CONFIG_MISSING',
-    message: 'Email delivery service is not configured on this server.',
+    message: 'Email delivery is not configured: RESEND_API_KEY is missing in environment variables.',
   };
 }
 
@@ -585,6 +469,7 @@ export async function sendFormBReportEmail(options: FormBEmailOptions): Promise<
     buildingId,
     buildingName,
     reportRef,
+    inspectionDate,
     pdfBuffer,
     pdfFilename,
     viewReportUrl,
@@ -603,12 +488,23 @@ export async function sendFormBReportEmail(options: FormBEmailOptions): Promise<
     };
   }
 
-  const from = 'VigilAMC <support@vigilamc.com>';
+  const from = getResendFromEmail();
+  const formattedInspectionDate =
+    inspectionDate ||
+    new Date().toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+  const canonicalReportUrl =
+    viewReportUrl || `https://www.vigilamc.com/report/${encodeURIComponent(buildingId)}`;
+  const canonicalDownloadUrl =
+    downloadPdfUrl || `https://www.vigilamc.com/api/report/${encodeURIComponent(buildingId)}/pdf`;
 
   const bodyHtml = `
 <p style="margin: 0 0 14px 0;">Hello,</p>
 <p style="margin: 0 0 14px 0;">
-  Please find attached the certified <strong>Form B Fire Safety Inspection &amp; Maintenance Report</strong> for <strong>${escapeHtml(buildingName)}</strong> (Reference: <code>${escapeHtml(reportRef)}</code>).
+  Your <strong>Form-B Fire Safety Inspection &amp; Maintenance Report</strong> for <strong>${escapeHtml(buildingName)}</strong> is ready. You can view it online, download the PDF directly, or open the attached copy below.
 </p>
 ${message ? `
 <div style="background-color: #FFF8F2; border-left: 3px solid #EA580C; padding: 12px 16px; margin: 16px 0; font-size: 13.5px; color: #1C1917; border-radius: 4px;">
@@ -616,58 +512,64 @@ ${message ? `
 </div>` : ''}
 <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; margin: 16px 0; padding: 14px;">
   <tr>
-    <td style="font-size: 12px; color: #64748B; width: 35%; padding-bottom: 6px;">Premises / Site:</td>
+    <td style="font-size: 12px; color: #64748B; width: 35%; padding-bottom: 6px;">Facility / Premises:</td>
     <td style="font-size: 13px; font-weight: 700; color: #1C1917; padding-bottom: 6px;">${escapeHtml(buildingName)}</td>
   </tr>
   <tr>
-    <td style="font-size: 12px; color: #64748B; padding-bottom: 6px;">Report Reference:</td>
+    <td style="font-size: 12px; color: #64748B; padding-bottom: 6px;">Form-B Reference:</td>
     <td style="font-size: 12px; font-family: monospace; font-weight: 700; color: #EA580C; padding-bottom: 6px;">${escapeHtml(reportRef)}</td>
   </tr>
   <tr>
-    <td style="font-size: 12px; color: #64748B; padding-bottom: 6px;">Attached Document:</td>
+    <td style="font-size: 12px; color: #64748B; padding-bottom: 6px;">Inspection Date:</td>
+    <td style="font-size: 12px; font-weight: 600; color: #1C1917; padding-bottom: 6px;">${escapeHtml(formattedInspectionDate)}</td>
+  </tr>
+  <tr>
+    <td style="font-size: 12px; color: #64748B; padding-bottom: 6px;">Attached PDF:</td>
     <td style="font-size: 12px; font-weight: 600; color: #1C1917; padding-bottom: 6px;">${escapeHtml(pdfFilename)} (${Math.round(pdfBuffer.length / 1024)} KB)</td>
   </tr>
   <tr>
     <td style="font-size: 12px; color: #64748B;">Authenticity Check:</td>
     <td style="font-size: 12px; color: #EA580C;">
-      <a href="https://vigilamc.com/verify/${encodeURIComponent(reportRef)}" target="_blank" rel="noopener noreferrer" style="color: #EA580C; font-weight: 600; text-decoration: underline;">
+      <a href="https://www.vigilamc.com/verify/${encodeURIComponent(reportRef)}" target="_blank" rel="noopener noreferrer" style="color: #EA580C; font-weight: 600; text-decoration: underline;">
         Verify Report Integrity &rarr;
       </a>
     </td>
   </tr>
 </table>
-${viewReportUrl || downloadPdfUrl ? `
 <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin: 18px 0 8px 0;">
   <tr>
     <td align="left" style="padding: 4px 0;">
-      ${viewReportUrl ? `
-      <a href="${escapeHtml(viewReportUrl)}" target="_blank" rel="noopener noreferrer" style="display: inline-block; background-color: #EA580C; color: #FFFFFF; font-size: 13px; font-weight: 700; text-decoration: none; padding: 11px 18px; border-radius: 8px; margin-right: 10px; margin-bottom: 8px;">
-        View Report Online
-      </a>` : ''}
-      ${downloadPdfUrl ? `
-      <a href="${escapeHtml(downloadPdfUrl)}" target="_blank" rel="noopener noreferrer" style="display: inline-block; background-color: #1C1917; color: #FFFFFF; font-size: 13px; font-weight: 700; text-decoration: none; padding: 11px 18px; border-radius: 8px; margin-bottom: 8px;">
+      <a href="${escapeHtml(canonicalReportUrl)}" target="_blank" rel="noopener noreferrer" style="display: inline-block; background-color: #EA580C; color: #FFFFFF; font-size: 13px; font-weight: 700; text-decoration: none; padding: 11px 18px; border-radius: 8px; margin-right: 10px; margin-bottom: 8px;">
+        View Form-B Report Online
+      </a>
+      <a href="${escapeHtml(canonicalDownloadUrl)}" target="_blank" rel="noopener noreferrer" style="display: inline-block; background-color: #1C1917; color: #FFFFFF; font-size: 13px; font-weight: 700; text-decoration: none; padding: 11px 18px; border-radius: 8px; margin-bottom: 8px;">
         Download PDF Report
-      </a>` : ''}
+      </a>
     </td>
   </tr>
-</table>` : ''}
-<p style="margin: 14px 0 0 0; font-size: 12.5px; color: #78716C;">
-  This document carries full field inspection logs, asset rosters, and statutory Form-B maintenance declarations. No login is required to open or download the links above.
+</table>
+<p style="margin: 12px 0 0 0; font-size: 12px; color: #44403C;">
+  Direct report link: <a href="${escapeHtml(canonicalReportUrl)}" target="_blank" rel="noopener noreferrer" style="color: #EA580C; text-decoration: underline;">${escapeHtml(canonicalReportUrl)}</a>
+</p>
+<p style="margin: 10px 0 0 0; font-size: 12.5px; color: #78716C;">
+  No login is required to view or download this report.
 </p>
   `.trim();
 
   const bodyText = `
 Hello,
 
-Please find attached the certified Form B Fire Safety Inspection & Maintenance Report for ${buildingName} (Ref: ${reportRef}).
+Your Form-B Fire Safety Inspection & Maintenance Report for ${buildingName} is ready.
 
 ${message ? `Note from Agency:\n${message}\n\n` : ''}
-Premises: ${buildingName}
-Report Ref: ${reportRef}
-Attached File: ${pdfFilename} (${Math.round(pdfBuffer.length / 1024)} KB)
-${viewReportUrl ? `View Report Online (no login required): ${viewReportUrl}\n` : ''}${downloadPdfUrl ? `Download PDF Report: ${downloadPdfUrl}\n` : ''}Verify Report: https://vigilamc.com/verify/${encodeURIComponent(reportRef)}
+Facility: ${buildingName}
+Form-B Reference: ${reportRef}
+Inspection Date: ${formattedInspectionDate}
+Attached PDF: ${pdfFilename} (${Math.round(pdfBuffer.length / 1024)} KB)
 
-This document carries full field inspection logs, asset rosters, and statutory Form-B declarations.
+View Form-B Report Online (no login required): ${canonicalReportUrl}
+Download PDF Report: ${canonicalDownloadUrl}
+Verify Report: https://www.vigilamc.com/verify/${encodeURIComponent(reportRef)}
   `.trim();
 
   const { html, text } = renderEmailShell({

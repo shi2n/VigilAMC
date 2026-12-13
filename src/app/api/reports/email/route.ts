@@ -3,8 +3,6 @@ import { db } from '@/lib/db';
 import { generateFormBReportPdf } from '@/lib/pdf/generateFormBReport';
 import { buildFormBReportPayload } from '@/lib/pdf/buildFormBReportData';
 import { sendFormBReportEmail, EmailSenderInfo } from '@/lib/email';
-import { getBaseUrl } from '@/lib/siteConfig';
-import { buildSharedReportUrls, signReportShareToken } from '@/lib/reportShareToken';
 import { toCalendarDateInput } from '@/lib/dateUtils';
 
 export const runtime = 'nodejs';
@@ -74,15 +72,20 @@ export async function POST(request: Request) {
     const pdfBuffer = await generateFormBReportPdf(reportData);
     const safeDateStr = toCalendarDateInput(new Date());
 
-    const { token: shareToken } = signReportShareToken({
-      buildingId: building.id,
-      organizationId: orgId,
-    });
-    const { shareUrl: viewReportUrl, downloadUrl: downloadPdfUrl } = buildSharedReportUrls({
-      baseUrl: getBaseUrl(request),
-      buildingId: building.id,
-      shareToken,
-    });
+    const rawInspectedDate = reportData.latestGpsInspection?.inspectedAt
+      ? new Date(reportData.latestGpsInspection.inspectedAt)
+      : new Date();
+    const inspectionDateFormatted = !isNaN(rawInspectedDate.getTime())
+      ? rawInspectedDate.toLocaleDateString('en-IN', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        })
+      : safeDateStr;
+
+    const encodedId = encodeURIComponent(building.id);
+    const viewReportUrl = `https://www.vigilamc.com/report/${encodedId}`;
+    const downloadPdfUrl = `https://www.vigilamc.com/api/report/${encodedId}/pdf`;
 
     const sender: EmailSenderInfo = {
       name: profile.fullName || auth.user.email.split('@')[0],
@@ -92,8 +95,8 @@ export async function POST(request: Request) {
       email: auth.user.email,
     };
 
-    const defaultSubject = `VigilAMC — Form B Report: ${building.name} · ${safeDateStr}`.slice(0, 60);
-    const finalSubject = (subject && typeof subject === 'string' && subject.trim()) ? subject.trim().slice(0, 60) : defaultSubject;
+    const defaultSubject = `VigilAMC — Form B Report: ${building.name} · ${safeDateStr}`.slice(0, 120);
+    const finalSubject = (subject && typeof subject === 'string' && subject.trim()) ? subject.trim().slice(0, 120) : defaultSubject;
 
     const emailResult = await sendFormBReportEmail({
       to: to.trim(),
@@ -103,6 +106,7 @@ export async function POST(request: Request) {
       buildingId: building.id,
       buildingName: building.name,
       reportRef: refNum,
+      inspectionDate: inspectionDateFormatted,
       pdfBuffer,
       pdfFilename,
       viewReportUrl,
@@ -113,12 +117,20 @@ export async function POST(request: Request) {
     });
 
     if (!emailResult.success) {
+      const errStatus =
+        emailResult.errorCode === 'CONFIG_MISSING'
+          ? 503
+          : emailResult.errorCode === 'INVALID_ADDRESS'
+          ? 400
+          : emailResult.errorCode === 'QUOTA_EXCEEDED'
+          ? 429
+          : 502;
       return NextResponse.json(
         {
-          error: emailResult.message || 'Failed to dispatch email via SMTP',
+          error: emailResult.message || 'Failed to dispatch email via Resend',
           errorCode: emailResult.errorCode,
         },
-        { status: 500 }
+        { status: errStatus }
       );
     }
 
