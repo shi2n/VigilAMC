@@ -157,12 +157,6 @@ export function isEmailConfigured(): boolean {
   return Boolean(getResendApiKey());
 }
 
-/** @deprecated Use isEmailConfigured() instead. Retained for backward compatibility. */
-export const isSmtpConfigured = isEmailConfigured;
-
-/** @deprecated Use getMissingEmailEnvVars() instead. Retained for backward compatibility. */
-export const getMissingSmtpEnvVars = getMissingEmailEnvVars;
-
 function escapeHtml(str: string | null | undefined): string {
   if (!str) return '';
   return String(str)
