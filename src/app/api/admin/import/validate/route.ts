@@ -2,6 +2,10 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { requireAdmin } from '@/lib/auth';
 import { IMPORT_CONFIGS, ImportType, validateRow } from '@/lib/excelImport';
+import {
+  evaluateBuildingImportRow,
+  makeBuildingDedupeKey,
+} from '@/lib/jurisdiction/bulk-import';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,6 +62,7 @@ export async function POST(request: Request) {
       });
     }
     let existingIdentifiers = new Set<string>();
+    let agencyServiceStates: string[] = [];
 
     if (type === 'CLIENTS') {
       const existing = await (db as any).client.findMany({
@@ -69,12 +74,27 @@ export async function POST(request: Request) {
         if (c.email) existingIdentifiers.add(c.email.trim().toLowerCase());
       });
     } else if (type === 'BUILDINGS') {
-      const existing = await (db as any).building.findMany({
-        where: { organizationId },
-        select: { name: true },
-      });
+      const [existing, areas] = await Promise.all([
+        (db as any).building.findMany({
+          where: { organizationId },
+          select: { name: true, stateCode: true, state: true },
+        }),
+        (db as any).agencyServiceArea
+          .findMany({
+            where: { organizationId },
+            select: { stateCode: true },
+          })
+          .catch(() => []),
+      ]);
+      agencyServiceStates = Array.from(
+        new Set(areas.map((a: any) => String(a.stateCode)))
+      ) as string[];
       existing.forEach((b: any) => {
-        if (b.name) existingIdentifiers.add(b.name.trim().toLowerCase());
+        if (b.name) {
+          existingIdentifiers.add(
+            makeBuildingDedupeKey(b.name, b.stateCode || b.state || '')
+          );
+        }
       });
     } else if (type === 'FIRE_ASSETS') {
       const existing = await (db as any).equipment.findMany({
@@ -129,12 +149,40 @@ export async function POST(request: Request) {
       let isDuplicate = false;
       const warnings: string[] = [];
 
+      let jurisdictionEval: ReturnType<typeof evaluateBuildingImportRow> | null = null;
+      if (type === 'BUILDINGS') {
+        jurisdictionEval = evaluateBuildingImportRow(
+          validation.parsedData,
+          agencyServiceStates
+        );
+        if (jurisdictionEval.errors.length > 0) {
+          validation.isValid = false;
+          validation.errors.push(...jurisdictionEval.errors);
+        }
+        if (jurisdictionEval.warnings.length > 0) {
+          warnings.push(...jurisdictionEval.warnings);
+        }
+        validation.parsedData.stateCode = jurisdictionEval.derivedStateCode;
+        validation.parsedData.state = jurisdictionEval.derivedStateName;
+        validation.parsedData.city = jurisdictionEval.derivedCity;
+        validation.parsedData.district = jurisdictionEval.derivedDistrict;
+        validation.parsedData.pincode = jurisdictionEval.derivedPincode;
+        validation.parsedData.jurisdictionSource = jurisdictionEval.jurisdictionSource;
+        validation.parsedData.jurisdictionNeedsReview =
+          jurisdictionEval.jurisdictionNeedsReview;
+        validation.parsedData.jurisdictionCode =
+          jurisdictionEval.legacyJurisdictionCode;
+      }
+
       // Check duplicates
       let uniqueVal = '';
       if (type === 'CLIENTS') {
         uniqueVal = (validation.parsedData.name || '').trim().toLowerCase();
       } else if (type === 'BUILDINGS') {
-        uniqueVal = (validation.parsedData.name || '').trim().toLowerCase();
+        uniqueVal = makeBuildingDedupeKey(
+          validation.parsedData.name || '',
+          validation.parsedData.stateCode || validation.parsedData.state || ''
+        );
       } else if (type === 'FIRE_ASSETS') {
         uniqueVal = (validation.parsedData.qrCode || '').trim().toUpperCase();
       } else if (type === 'TECHNICIANS') {
@@ -214,6 +262,14 @@ export async function POST(request: Request) {
         errors: validation.errors,
         warnings,
         suggestedCorrections: validation.suggestedCorrections,
+        ...(jurisdictionEval
+          ? {
+              jurisdictionStatus: jurisdictionEval.status,
+              derivedStateCode: jurisdictionEval.derivedStateCode,
+              derivedStateName: jurisdictionEval.derivedStateName,
+              derivedReportLabel: jurisdictionEval.reportLabel,
+            }
+          : {}),
       });
     });
 

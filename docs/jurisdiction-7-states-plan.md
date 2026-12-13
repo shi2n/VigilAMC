@@ -190,7 +190,7 @@ model ReportSequence {
 - [x] Phase 3 — Signup: `ServiceAreaPicker` + `/api/auth/register`
 - [x] Phase 4 — Settings: Service areas management + per-state licences
 - [x] Phase 5 — Single building: address, city, state, PIN → jurisdiction
-- [ ] Phase 6 — Bulk upload (Excel)
+- [x] Phase 6 — Bulk upload (Excel)
 - [ ] Phase 7 — Server-resolved reports + remove dropdowns + sequential refs
 - [ ] Phase 8 — Templates per state (web + PDF) + post-render lint + 8 sample PDFs
 - [ ] Phase 9 — Fix 12 Delhi sample defects across all templates
@@ -222,3 +222,9 @@ model ReportSequence {
 - **Files changed:** `src/lib/jurisdiction/building-input.ts`, `src/components/jurisdiction/BuildingJurisdictionFields.tsx`, `src/app/api/buildings/route.ts`, `src/app/api/admin/buildings/route.ts`, `src/app/api/admin/buildings/[id]/route.ts`, `src/app/dashboard/page.tsx`, `src/components/admin/BuildingsView.tsx`, `scripts/verify-jurisdiction-tests.ts`.
 - **Behaviour:** Added server-side Zod + `suggestFromPin` re-verification across `POST /api/buildings`, `POST /api/admin/buildings`, and `PUT`/`PATCH /api/admin/buildings/[id]` (also logs `BUILDING_STATE_CHANGED` in `ActivityLog` and keeps legacy `jurisdictionCode` populated). Added `BuildingJurisdictionFields` with 7-state select (HQ default), 6-digit PIN live suggestion + one-tap accept, conflict warning + confirmation, and unsupported/outside-area notices. Added state chip, "Needs review" badge, and state filter to `BuildingsView.tsx`.
 - **Tests:** `npm run test:jurisdiction` — 27/27 passed.
+
+
+### Phase 6 Summary (Bulk Excel Upload & Validation)
+- **Files changed:** `src/lib/jurisdiction/bulk-import.ts`, `src/lib/excelImport.ts`, `src/app/api/admin/import/validate/route.ts`, `src/app/api/admin/import/batch/route.ts`, `src/components/admin/ImportModal.tsx`, `scripts/verify-jurisdiction-tests.ts`.
+- **Behaviour:** Added `state`, `pincode`, `district`, `buildingHeight` (`height_m`), `occupancyType` (`occupancy`) columns and aliases to `excelImport.ts` with updated Noida/Gurugram/Pune template samples and 7-state guideline note. Validation returns OK/WARNING/ERROR with PIN `CITY`-confidence auto-fill (`PIN_SUGGESTED`) and preview chips in `ImportModal.tsx`. Removed all `'Delhi NCR'` hardcodes (`address`, `city`, `complianceCycle`, `assignedRegion`) and non-extinguisher `'ABC Dry Powder 6kg'` default capacity in `batch/route.ts`. Buildings with the same name in different states create separate records.
+- **Tests:** `npm run test:jurisdiction` — 28/28 passed.

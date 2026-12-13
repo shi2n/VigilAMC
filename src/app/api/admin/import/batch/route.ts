@@ -3,6 +3,11 @@ import { db } from '@/lib/db';
 import { requireAdmin, logAuditActivity } from '@/lib/auth';
 import { ImportType, DuplicateStrategy } from '@/lib/excelImport';
 import { logEquipmentHistory } from '@/lib/equipmentHistory';
+import {
+  evaluateBuildingImportRow,
+  makeBuildingDedupeKey,
+  sanitizeEquipmentCapacityForType,
+} from '@/lib/jurisdiction/bulk-import';
 import { addCalendarMonths, toDbDate, fromDbDate, todayCalendarDateString } from '@/lib/dates';
 
 export const dynamic = 'force-dynamic';
@@ -11,7 +16,7 @@ const MAX_BATCH_ROWS = 500;
 
 export async function POST(request: Request) {
   try {
-    let auth;
+    let auth: any;
     try {
       auth = await requireAdmin(request);
     } catch (e: any) {
@@ -82,7 +87,7 @@ export async function POST(request: Request) {
       }),
       (db as any).building.findMany({
         where: { organizationId },
-        select: { id: true, name: true, clientId: true },
+        select: { id: true, name: true, clientId: true, stateCode: true, state: true },
       }),
     ]);
 
@@ -90,7 +95,13 @@ export async function POST(request: Request) {
     existingClients.forEach((c: any) => clientMapByName.set(c.name.trim().toLowerCase(), c));
 
     const buildingMapByName = new Map<string, any>();
-    existingBuildings.forEach((b: any) => buildingMapByName.set(b.name.trim().toLowerCase(), b));
+    existingBuildings.forEach((b: any) => {
+      const stateKey = b.stateCode || b.state || '';
+      buildingMapByName.set(makeBuildingDedupeKey(b.name, stateKey), b);
+      if (!buildingMapByName.has(b.name.trim().toLowerCase())) {
+        buildingMapByName.set(b.name.trim().toLowerCase(), b);
+      }
+    });
 
     // Helper: get or create client
     async function getOrCreateClient(name: string, contactPerson?: string, phone?: string, email?: string) {
@@ -112,26 +123,38 @@ export async function POST(request: Request) {
       return created;
     }
 
-    // Helper: get or create building
-    async function getOrCreateBuilding(buildingName: string, clientName?: string, address?: string, city?: string) {
+    // Helper: get or create building (no hardcoded 'Delhi NCR' defaults)
+    async function getOrCreateBuilding(
+      buildingName: string,
+      clientName?: string,
+      address?: string,
+      city?: string,
+      stateCode?: string | null
+    ) {
       const cleanBldName = (buildingName || 'Main Facility').trim();
+      const dedupeKey = makeBuildingDedupeKey(cleanBldName, stateCode || '');
       const lowerBld = cleanBldName.toLowerCase();
+      if (buildingMapByName.has(dedupeKey)) {
+        return buildingMapByName.get(dedupeKey);
+      }
       if (buildingMapByName.has(lowerBld)) {
         return buildingMapByName.get(lowerBld);
       }
       const client = await getOrCreateClient(clientName || `${cleanBldName} Management`);
+      const fallbackCity = (city || auth.organization?.city || '').trim() || null;
       const created = await (db as any).building.create({
         data: {
           organizationId,
           clientId: client.id,
           name: cleanBldName,
-          address: address || `${cleanBldName}, Delhi NCR`,
-          city: city || 'Delhi NCR',
-          complianceCycle: 'Delhi NCR Statutory Form-B (Half-Yearly)',
+          address: (address || '').trim() || cleanBldName,
+          city: fallbackCity,
+          complianceCycle: 'Half-Yearly',
           cycleIntervalMos: 6,
-          nextFilingDueDate: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000),
+          nextFilingDueDate: toDbDate(addCalendarMonths(todayCalendarDateString(), 6)),
         },
       });
+      buildingMapByName.set(dedupeKey, created);
       buildingMapByName.set(lowerBld, created);
       return created;
     }
@@ -184,7 +207,14 @@ export async function POST(request: Request) {
             throw new Error('Building name cannot be empty');
           }
 
-          const existing = buildingMapByName.get(buildingName.toLowerCase());
+          const evalRes = evaluateBuildingImportRow(parsedData, []);
+          const stateKey = evalRes.derivedStateCode || evalRes.derivedStateName || '';
+          const dedupeKey = makeBuildingDedupeKey(buildingName, stateKey);
+
+          const existing =
+            buildingMapByName.get(dedupeKey) ||
+            (!stateKey ? buildingMapByName.get(buildingName.toLowerCase()) : undefined);
+
           if (existing) {
             if (duplicateStrategy === 'SKIP') {
               skippedCount++;
@@ -194,7 +224,20 @@ export async function POST(request: Request) {
                 where: { id: existing.id },
                 data: {
                   address: parsedData.address || existing.address,
-                  city: parsedData.city || existing.city,
+                  city: evalRes.derivedCity ?? existing.city,
+                  state: evalRes.derivedStateName ?? existing.state,
+                  stateCode: evalRes.derivedStateCode ?? existing.stateCode,
+                  pincode: evalRes.derivedPincode ?? existing.pincode,
+                  district: evalRes.derivedDistrict ?? existing.district,
+                  buildingHeight: parsedData.buildingHeight
+                    ? String(parsedData.buildingHeight).trim()
+                    : existing.buildingHeight,
+                  occupancyType: parsedData.occupancyType
+                    ? String(parsedData.occupancyType).trim()
+                    : existing.occupancyType,
+                  jurisdictionSource: evalRes.jurisdictionSource,
+                  jurisdictionNeedsReview: evalRes.jurisdictionNeedsReview,
+                  jurisdictionCode: evalRes.legacyJurisdictionCode,
                   complianceCycle: parsedData.complianceCycle || existing.complianceCycle,
                 },
               });
@@ -209,14 +252,27 @@ export async function POST(request: Request) {
               organizationId,
               clientId: client.id,
               name: buildingName,
-              address: parsedData.address || `${buildingName}, Delhi NCR`,
-              city: parsedData.city || 'Delhi NCR',
+              address: (parsedData.address || '').trim() || buildingName,
+              city: evalRes.derivedCity,
+              state: evalRes.derivedStateName,
+              stateCode: evalRes.derivedStateCode,
+              pincode: evalRes.derivedPincode,
+              district: evalRes.derivedDistrict,
+              buildingHeight: parsedData.buildingHeight
+                ? String(parsedData.buildingHeight).trim()
+                : null,
+              occupancyType: parsedData.occupancyType
+                ? String(parsedData.occupancyType).trim()
+                : null,
+              jurisdictionSource: evalRes.jurisdictionSource,
+              jurisdictionNeedsReview: evalRes.jurisdictionNeedsReview,
+              jurisdictionCode: evalRes.legacyJurisdictionCode,
               complianceCycle: parsedData.complianceCycle || 'Half-Yearly',
               cycleIntervalMos: 6,
-              nextFilingDueDate: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000),
+              nextFilingDueDate: toDbDate(addCalendarMonths(todayCalendarDateString(), 6)),
             },
           });
-          buildingMapByName.set(buildingName.toLowerCase(), newBuilding);
+          buildingMapByName.set(dedupeKey, newBuilding);
           importedCount++;
         } else if (type === 'FIRE_ASSETS') {
           const qrCode = (parsedData.qrCode || '').trim().toUpperCase();
@@ -330,7 +386,10 @@ export async function POST(request: Request) {
               buildingId: targetBuilding.id,
               qrCode,
               type: parsedData.type || 'Fire Extinguisher',
-              capacity: parsedData.capacity || 'ABC Dry Powder 6kg',
+              capacity: sanitizeEquipmentCapacityForType(
+                parsedData.type || 'Fire Extinguisher',
+                parsedData.capacity
+              ),
               location: locCombined,
               serviceIntervalMonths: intervalMonths,
               lastServiceDate: lastServ,
@@ -395,7 +454,7 @@ export async function POST(request: Request) {
               role: 'TECHNICIAN',
               phone: parsedData.phone || '',
               employeeId: parsedData.employeeId || `EMP-${Date.now().toString().slice(-4)}`,
-              assignedRegion: parsedData.assignedRegion || 'Delhi NCR',
+              assignedRegion: parsedData.assignedRegion || auth.organization?.city || null,
               organizationId,
             },
           });
@@ -427,7 +486,7 @@ export async function POST(request: Request) {
                 buildingId,
                 qrCode,
                 type: 'Fire Extinguisher',
-                capacity: 'ABC Dry Powder 6kg',
+                capacity: '',
                 location: 'Inspection Location',
                 lastServiceDate: parsedData.date ? toDbDate(fromDbDate(parsedData.date)) : toDbDate(todayCalendarDateString()),
                 nextDueDate: toDbDate(addCalendarMonths(todayCalendarDateString(), 12)),

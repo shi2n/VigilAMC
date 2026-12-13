@@ -26,6 +26,11 @@ import {
   validateServiceAreas,
 } from '../src/lib/jurisdiction/service-areas';
 import { normalizeBuildingJurisdictionInput } from '../src/lib/jurisdiction/building-input';
+import {
+  evaluateBuildingImportRow,
+  makeBuildingDedupeKey,
+  sanitizeEquipmentCapacityForType,
+} from '../src/lib/jurisdiction/bulk-import';
 
 interface TestResult {
   name: string;
@@ -608,6 +613,50 @@ runTest('Phase 5: PIN 201301 + UP normalizes cleanly; PIN 122002 + DL flags need
   assert.equal(pune.data.stateCode, 'MH');
   assert.equal(pune.data.jurisdictionCode, 'GENERAL');
   return 'UP/Noida clean, DL+122002 flagged needsReview, MH/Pune independent';
+});
+
+// ============================================================
+// PHASE 6 — Bulk Excel Import Validation & Dedupe Tests
+// ============================================================
+
+runTest('Phase 6: 10-row sheet (7 states + 2 extra + Karnataka) -> 9 clean/supported, 1 flagged unsupported', () => {
+  const rows = [
+    { name: 'B1', city: 'Mumbai', state: 'Maharashtra', pincode: '400001' },
+    { name: 'B2', city: 'Pune', state: 'MH', pincode: '411001' },
+    { name: 'B3', city: 'New Delhi', state: 'Delhi', pincode: '110001' },
+    { name: 'B4', city: 'Noida', state: 'Uttar Pradesh', pincode: '201301' },
+    { name: 'B5', city: 'Greater Noida', state: '', pincode: '201308' }, // PIN auto-fill!
+    { name: 'B6', city: 'Gurugram', state: 'Haryana', pincode: '122002' },
+    { name: 'B7', city: 'Jaipur', state: 'Rajasthan', pincode: '302001' },
+    { name: 'B8', city: 'Ahmedabad', state: 'Gujarat', pincode: '380015' },
+    { name: 'B9', city: 'Chandigarh', state: 'Chandigarh', pincode: '160017' },
+    { name: 'B10', city: 'Bengaluru', state: 'Karnataka', pincode: '560001' },
+  ];
+
+  const evaluated = rows.map((r) => evaluateBuildingImportRow(r, []));
+  const supported = evaluated.filter((e) => e.derivedStateCode !== null && e.errors.length === 0);
+  const flagged = evaluated.filter((e) => e.jurisdictionNeedsReview);
+  assert.equal(supported.length, 9);
+  assert.equal(flagged.length, 1);
+  assert.equal(evaluated[4].derivedStateCode, 'UP');
+  assert.equal(evaluated[4].jurisdictionSource, 'PIN_SUGGESTED');
+  assert.equal(evaluated[9].derivedStateCode, null);
+  assert.equal(evaluated[9].status, 'WARNING');
+
+  // Same building name in different states produces different dedupe keys
+  assert.notEqual(
+    makeBuildingDedupeKey('Apex Tower', 'MH'),
+    makeBuildingDedupeKey('Apex Tower', 'UP')
+  );
+  // Hydrant gets blank spec instead of 'ABC Dry Powder 6kg'
+  assert.equal(sanitizeEquipmentCapacityForType('Fire Hydrant', ''), '');
+  assert.equal(sanitizeEquipmentCapacityForType('Hose Reel', null), '');
+
+  // Legacy sheet (no state, no PIN) still imports with WARNING
+  const legacy = evaluateBuildingImportRow({ name: 'Old Bld', city: 'Noida' }, []);
+  assert.equal(legacy.errors.length, 0);
+  assert.equal(legacy.status, 'WARNING');
+  return '9 supported + 1 KA flagged; PIN auto-fill + legacy sheet + hydrant blank spec verified';
 });
 
 const failed = results.filter((r) => !r.passed);
