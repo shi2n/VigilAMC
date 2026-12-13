@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { getCurrentUser } from '@/lib/auth';
-import { generateFormBReportPdf, FormBReportData } from '@/lib/pdf/generateFormBReport';
+import { generateFormBReportPdf } from '@/lib/pdf/generateFormBReport';
+import { buildFormBReportPayload } from '@/lib/pdf/buildFormBReportData';
 import { sendFormBReportEmail, EmailSenderInfo } from '@/lib/email';
-import { calculateBuildingCompliance, computeReportIntegrityHash } from '@/lib/compliance-engine';
-import { toCalendarDateInput, formatCalendarDate } from '@/lib/dateUtils';
-import { parsePhotosField, resolveSignedEvidenceUrlMap } from '@/lib/evidencePhotos';
+import { getBaseUrl } from '@/lib/siteConfig';
+import { buildSharedReportUrls, signReportShareToken } from '@/lib/reportShareToken';
+import { toCalendarDateInput } from '@/lib/dateUtils';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -54,232 +54,35 @@ export async function POST(request: Request) {
       );
     }
 
-    const building = await (db as any).building.findFirst({
-      where: { id: buildingId, organizationId: orgId },
-      include: {
-        client: true,
-        defects: {
-          orderBy: { reportedAt: 'desc' },
-        },
-        equipments: {
-          orderBy: { createdAt: 'asc' },
-          include: {
-            inspections: {
-              where: { approvalStatus: 'APPROVED' },
-              orderBy: { date: 'desc' },
-              take: 1,
-              include: {
-                inspectionPhotos: {
-                  orderBy: { createdAt: 'desc' },
-                  take: 2,
-                },
-                technician: {
-                  select: {
-                    id: true,
-                    fullName: true,
-                    employeeId: true,
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    });
-
-    if (!building) {
-      return NextResponse.json({ error: 'Building not found' }, { status: 404 });
-    }
-
     const org = auth.organization || {};
     const profile = auth.profile || {};
 
-    const companyData = {
-      name: org.name || 'Vigil Fire & Safety Solutions',
-      licenseNumber: org.licenseNumber || null,
-      gstin: org.gstin || null,
-      phone: org.phone || profile.phone || '+91 98201 54321',
-      email: org.email || auth.user.email || 'compliance@vigilfire.in',
-      address: org.address ? `${org.address}${org.city ? `, ${org.city}` : ''}` : 'New Delhi, India',
-      signatoryName: org.signatoryName || profile.fullName || 'Authorized Signatory',
-      signatoryDesignation: org.signatoryDesignation || (profile.role === 'ORG_ADMIN' ? 'Authorized Agency Signatory' : 'Managing Director'),
-      isLicenseVerified: Boolean(org.licenseNumber),
-      licenseVerificationLabel: org.licenseNumber ? 'Verified Private Agency' : 'Unverified',
-      reportFooterText: org.reportFooterText || null,
-      brandLogoUrl: org.brandLogoUrl || null,
-      signatorySignatureUrl: org.signatorySignatureUrl || null,
-    };
-
-    const complianceResult = calculateBuildingCompliance({
-      equipments: building.equipments || [],
-      defects: building.defects || [],
+    const built = await buildFormBReportPayload({
+      buildingId,
+      organizationId: orgId,
+      orgOverride: org,
+      profileOverride: profile,
+      userEmailOverride: auth.user?.email || null,
     });
 
-    const refNum = `VAMC-${building.id.slice(0, 8).toUpperCase()}`;
-    const integrityHash = computeReportIntegrityHash({
-      reportReferenceId: refNum,
-      buildingId: building.id,
-      generatedAtIso: new Date().toISOString(),
-      totalRegistered: complianceResult.counts.totalRegistered,
-      operationalCount: complianceResult.counts.operationalCount,
-      nonOperationalCount: complianceResult.counts.nonOperationalCount,
-      notInspectedCount: complianceResult.counts.notInspectedCount,
-      inspectionStatus: complianceResult.reportStatus,
-    });
-
-    // Find latest inspection with GPS if available
-    let latestGps: any = null;
-    for (const eq of building.equipments || []) {
-      const ins = eq.inspections?.[0];
-      if (ins) {
-        latestGps = {
-          technicianName: ins.technician?.fullName || null,
-          inspectedAt: ins.date,
-        };
-        break;
-      }
-    }
-    if (building.latitude && building.longitude) {
-      latestGps = {
-        ...(latestGps || {}),
-        latitude: building.latitude,
-        longitude: building.longitude,
-      };
+    if (!built) {
+      return NextResponse.json({ error: 'Building not found' }, { status: 404 });
     }
 
-    // Collect verified evidence photos from recent building inspections + completed work orders for PDF appendix
-    const [recentInspections, completedWorkOrders] = await Promise.all([
-      (db as any).inspection
-        .findMany({
-          where: { buildingId: building.id, organizationId: orgId },
-          orderBy: { date: 'desc' },
-          take: 10,
-          include: {
-            equipment: { select: { qrCode: true, location: true } },
-            inspectionPhotos: { orderBy: { createdAt: 'desc' }, take: 2 },
-          },
-        })
-        .catch(() => []),
-      (db as any).workOrder
-        .findMany({
-          where: { buildingId: building.id, organizationId: orgId, status: 'COMPLETED' },
-          orderBy: { completedAt: 'desc' },
-          take: 8,
-          include: {
-            equipment: { select: { qrCode: true, location: true } },
-            photos: { orderBy: { createdAt: 'desc' }, take: 2 },
-          },
-        })
-        .catch(() => []),
-    ]);
-
-    const rawPhotoCandidates: Array<{ rawUrl: string; caption: string }> = [];
-    const seenRawUrls = new Set<string>();
-    const addCandidate = (rawUrl: unknown, caption: string) => {
-      if (typeof rawUrl !== 'string') return;
-      const trimmed = rawUrl.trim();
-      if (!trimmed || seenRawUrls.has(trimmed)) return;
-      seenRawUrls.add(trimmed);
-      rawPhotoCandidates.push({ rawUrl: trimmed, caption });
-    };
-
-    for (const ins of recentInspections || []) {
-      const label = ins.equipment?.qrCode
-        ? `${ins.equipment.qrCode}${ins.equipment.location ? ` (${ins.equipment.location})` : ''}`
-        : ins.remarks || 'Field Inspection Photo';
-      if (Array.isArray(ins.inspectionPhotos)) {
-        for (const p of ins.inspectionPhotos) {
-          addCandidate(p?.photoUrl, p?.caption || label);
-        }
-      }
-      for (const legacyUrl of parsePhotosField(ins.photos)) {
-        addCandidate(legacyUrl, label);
-      }
-    }
-    for (const wo of completedWorkOrders || []) {
-      const label = wo.equipment?.qrCode
-        ? `${wo.equipment.qrCode} - ${wo.title || 'Service Photo'}`
-        : wo.title || 'Work Order Photo';
-      if (Array.isArray(wo.photos)) {
-        for (const p of wo.photos) {
-          addCandidate(p?.photoUrl, p?.caption || label);
-        }
-      }
-      if (wo.photoUrl) {
-        addCandidate(wo.photoUrl, label);
-      }
-    }
-
-    const signedPhotoMap =
-      rawPhotoCandidates.length > 0
-        ? await resolveSignedEvidenceUrlMap(
-            rawPhotoCandidates.slice(0, 8).map((c) => c.rawUrl),
-            orgId
-          )
-        : new Map<string, string | null>();
-
-    const resolvedReportPhotos = rawPhotoCandidates
-      .slice(0, 8)
-      .map((c) => {
-        const signed = signedPhotoMap.get(c.rawUrl);
-        return signed ? { url: signed, caption: c.caption } : null;
-      })
-      .filter((item): item is { url: string; caption: string } => Boolean(item))
-      .slice(0, 4);
-
-    const reportData: FormBReportData = {
-      building: {
-        id: building.id,
-        name: building.name,
-        address: building.address,
-        city: building.city,
-        state: building.state,
-        occupancyType: building.occupancyType,
-        buildingHeight: building.buildingHeight,
-        localAuthority: building.localAuthority,
-        fscNumber: building.fscNumber,
-        fscValidityDate: building.fscValidityDate,
-        fireNocNumber: building.fireNocNumber,
-        fireNocIssueDate: building.fireNocIssueDate,
-        fireNocExpiryDate: building.fireNocExpiryDate,
-        reportingCycle: building.reportingCycle || 'Half-Yearly',
-        client: building.client
-          ? {
-              id: building.client.id,
-              name: building.client.name,
-              contactPerson: building.client.contactPerson,
-              phone: building.client.phone,
-              email: building.client.email,
-            }
-          : null,
-      },
-      company: companyData,
-      reportMetadata: {
-        reportReferenceId: refNum,
-        reportTypeName: 'Fire Safety Inspection & Maintenance Report',
-        reportingPeriod: `${building.reportingCycle || 'Half-Yearly'} Statutory Cycle`,
-        templateVersion: '2.0.0',
-        integrityHash,
-        verificationUrl: `https://vigilamc.com/verify/${encodeURIComponent(refNum)}`,
-      },
-      compliance: {
-        reportStatus: complianceResult.reportStatus,
-        statusBadgeColor: complianceResult.statusBadgeColor,
-        compliancePercentage: complianceResult.compliancePercentage,
-        statusBannerMessage: complianceResult.statusBannerMessage,
-        counts: complianceResult.counts,
-      },
-      equipments: building.equipments,
-      defects: building.defects,
-      latestGpsInspection: latestGps,
-      photos: resolvedReportPhotos,
-    };
+    const { building, reportData, pdfFilename, refNum, companyData } = built;
 
     const pdfBuffer = await generateFormBReportPdf(reportData);
-
     const safeDateStr = toCalendarDateInput(new Date());
-    const safeBuildingSlug = building.name.replace(/[^a-zA-Z0-9_-]/g, '_');
-    const pdfFilename = `Form-B-Report-${safeBuildingSlug}-${safeDateStr}.pdf`;
+
+    const { token: shareToken } = signReportShareToken({
+      buildingId: building.id,
+      organizationId: orgId,
+    });
+    const { shareUrl: viewReportUrl, downloadUrl: downloadPdfUrl } = buildSharedReportUrls({
+      baseUrl: getBaseUrl(request),
+      buildingId: building.id,
+      shareToken,
+    });
 
     const sender: EmailSenderInfo = {
       name: profile.fullName || auth.user.email.split('@')[0],
@@ -302,6 +105,8 @@ export async function POST(request: Request) {
       reportRef: refNum,
       pdfBuffer,
       pdfFilename,
+      viewReportUrl,
+      downloadPdfUrl,
       sender,
       organizationId: orgId,
       createdById: profile.id || null,

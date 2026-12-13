@@ -15,6 +15,8 @@ import {
 } from '@/lib/dates';
 import {
   Printer,
+  Download,
+  Loader2,
   ArrowLeft,
   ShieldCheck,
   CheckCircle2,
@@ -95,6 +97,7 @@ export default function ComplianceReportPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const buildingId = (params?.buildingId as string) || '';
+  const urlToken = searchParams?.get('token') || '';
 
   const [selectedReportType, setSelectedReportType] = useState<ReportTypeCode>(
     ((searchParams?.get('reportType') as ReportTypeCode) || 'FIRE_SAFETY_INSPECTION_REPORT')
@@ -105,6 +108,7 @@ export default function ComplianceReportPage() {
 
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Client delivery & Jurisdiction Reference Editor state
@@ -150,6 +154,7 @@ export default function ComplianceReportPage() {
         const qs = new URLSearchParams();
         if (rType) qs.set('reportType', rType);
         if (jur) qs.set('jurisdiction', jur);
+        if (urlToken) qs.set('token', urlToken);
 
         const res = await fetch(`/api/report/${encodeURIComponent(buildingId)}?${qs.toString()}`);
         const json = await res.json().catch(() => ({}));
@@ -195,7 +200,7 @@ export default function ComplianceReportPage() {
         setLoading(false);
       }
     },
-    [buildingId, selectedReportType, selectedJurisdiction]
+    [buildingId, selectedReportType, selectedJurisdiction, urlToken]
   );
 
   useEffect(() => {
@@ -249,21 +254,73 @@ export default function ComplianceReportPage() {
     router.push('/dashboard');
   };
 
+  const getSafePdfFilename = () => {
+    const rawRef = data?.report?.reportNumber || data?.reportMetadata?.reportReferenceId || 'VAMC-RPT';
+    const safeRef = String(rawRef)
+      .replace(/[^a-zA-Z0-9_-]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    return `Form-B-Report-${safeRef || 'VAMC-RPT'}.pdf`;
+  };
+
   const handlePrint = () => {
-    if (typeof document !== 'undefined' && data?.building?.name) {
-      const refNum = data?.report?.reportNumber || 'VAMC-RPT';
-      const titleName = data?.reportMetadata?.reportTypeName || 'Form-B Fire Equipment Report';
-      document.title = `${data.building.name} - ${titleName} (${refNum})`;
+    if (typeof document !== 'undefined') {
+      document.title = getSafePdfFilename().replace(/\.pdf$/i, '');
     }
     window.print();
   };
+
+  const activeShareToken = data?.shareToken || urlToken || '';
+  const isAgencyOwner = data?.accessMode === 'agency';
 
   const getReportUrl = () => {
     const origin = typeof window !== 'undefined' ? window.location.origin : SITE_CONFIG.SITE_URL;
     const qs = new URLSearchParams();
     if (selectedReportType) qs.set('reportType', selectedReportType);
     if (selectedJurisdiction) qs.set('jurisdiction', selectedJurisdiction);
+    if (activeShareToken) qs.set('token', activeShareToken);
     return `${origin}/report/${buildingId}${qs.toString() ? `?${qs.toString()}` : ''}`;
+  };
+
+  const getDownloadPdfUrl = () => {
+    const qs = new URLSearchParams();
+    if (selectedReportType) qs.set('reportType', selectedReportType);
+    if (selectedJurisdiction) qs.set('jurisdiction', selectedJurisdiction);
+    if (activeShareToken) qs.set('token', activeShareToken);
+    return `/api/report/${encodeURIComponent(buildingId)}/pdf${qs.toString() ? `?${qs.toString()}` : ''}`;
+  };
+
+  const handleDownloadPdf = async () => {
+    if (downloadingPdf || !buildingId) return;
+    try {
+      setDownloadingPdf(true);
+      const res = await fetch(getDownloadPdfUrl(), {
+        method: 'GET',
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || `Failed to download PDF (HTTP ${res.status})`);
+      }
+
+      const blob = await res.blob();
+      const disposition = res.headers.get('content-disposition') || '';
+      const filenameMatch = disposition.match(/filename="?([^"]+)"?/i);
+      const filename = filenameMatch?.[1] || getSafePdfFilename();
+
+      const objectUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => window.URL.revokeObjectURL(objectUrl), 1000);
+      showToast('Form-B PDF report downloaded');
+    } catch (err: any) {
+      showToast(err?.message || 'Could not download Form-B PDF. Please retry.', 'error');
+    } finally {
+      setDownloadingPdf(false);
+    }
   };
 
   const getVerifyUrl = () => {
@@ -510,7 +567,9 @@ export default function ComplianceReportPage() {
           </div>
           <h2 className="text-lg font-extrabold text-slate-900">Unable to Load Inspection Report</h2>
           <p className="text-xs text-slate-600 leading-relaxed">
-            {error || 'This building report could not be found or generated right now.'}
+            {urlToken && error?.toLowerCase().includes('unauthorized')
+              ? 'This report link has expired or is invalid. Please ask your fire safety service agency for a fresh link.'
+              : error || 'This building report could not be found or generated right now.'}
           </p>
           <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
             <button
@@ -520,13 +579,15 @@ export default function ComplianceReportPage() {
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Retry</span>
             </button>
-            <Link
-              href="/dashboard"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition-all"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Back to Dashboard</span>
-            </Link>
+            {!urlToken && (
+              <Link
+                href="/dashboard"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition-all"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to Dashboard</span>
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -583,7 +644,29 @@ export default function ComplianceReportPage() {
         </div>
       )}
 
-      {/* Sticky Top Action & Template Selector Bar (Screen Only) */}
+      {/* Role-Based Action Controls (Screen Only — Hidden on Print) */}
+      {!isAgencyOwner ? (
+        <div
+          data-testid="public-report-download-bar"
+          className="no-print print:hidden max-w-[210mm] mx-auto mb-4 flex justify-end sticky top-3 z-40 pointer-events-none"
+        >
+          <button
+            type="button"
+            data-testid="report-download-pdf-btn"
+            disabled={downloadingPdf}
+            onClick={handleDownloadPdf}
+            className="pointer-events-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#EA580C] to-[#C2410C] hover:from-[#C2410C] hover:to-[#9A3412] text-white font-extrabold text-xs shadow-lg border border-white/30 transition-all cursor-pointer disabled:opacity-70"
+            title="Download Form-B PDF Report"
+          >
+            {downloadingPdf ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Download className="w-4 h-4 stroke-[2.3]" />
+            )}
+            <span>{downloadingPdf ? 'Preparing PDF...' : 'Download PDF'}</span>
+          </button>
+        </div>
+      ) : (
       <div
         data-testid="report-glass-action-bar"
         className="no-print print:hidden max-w-[210mm] mx-auto mb-6 sticky top-3 z-40 glass-panel-dense rounded-xl p-3 sm:px-4 space-y-3"
@@ -664,7 +747,7 @@ export default function ComplianceReportPage() {
               type="button"
               onClick={handleSendWhatsApp}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
-              title="Send report link on WhatsApp"
+              title="Send client-accessible report link on WhatsApp"
             >
               <MessageCircle className="w-3.5 h-3.5" />
               <span>WhatsApp</span>
@@ -674,7 +757,7 @@ export default function ComplianceReportPage() {
               type="button"
               onClick={handleSendEmail}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
-              title="Email report to client"
+              title="Email client-accessible report link"
             >
               <Mail className="w-3.5 h-3.5" />
               <span>Email</span>
@@ -684,7 +767,7 @@ export default function ComplianceReportPage() {
               type="button"
               onClick={handleCopyClientLink}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-semibold text-xs transition-all cursor-pointer"
-              title="Copy direct report link"
+              title="Copy client-accessible report link"
             >
               {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copiedLink ? 'Copied ✓' : 'Copy Link'}</span>
@@ -703,10 +786,26 @@ export default function ComplianceReportPage() {
               type="button"
               onClick={() => setEmailModalOpen(true)}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#EA580C] to-[#C2410C] hover:from-[#C2410C] hover:to-[#9A3412] text-white font-extrabold text-xs shadow-md transition-all cursor-pointer"
-              title="Email Form B report directly to client"
+              title="Email Form B PDF report directly to client"
             >
               <Mail className="w-3.5 h-3.5" />
               <span>Email to Client</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="report-download-pdf-btn"
+              disabled={downloadingPdf}
+              onClick={handleDownloadPdf}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white hover:bg-[#FFF0E6] text-[#1C1917] border border-[#FED7AA] font-extrabold text-xs shadow-xs transition-all cursor-pointer disabled:opacity-70"
+              title="Download Form-B PDF directly"
+            >
+              {downloadingPdf ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#EA580C]" />
+              ) : (
+                <Download className="w-3.5 h-3.5 text-[#EA580C] stroke-[2.2]" />
+              )}
+              <span>{downloadingPdf ? 'Downloading...' : 'Download PDF'}</span>
             </button>
 
             <button
@@ -855,6 +954,7 @@ export default function ComplianceReportPage() {
           </div>
         )}
       </div>
+      )}
 
       {/* ========================================================================= */}
       {/* PAGE 1: HEADER + STATUS-AT-A-GLANCE (Clean, Simplified, FIRE Brand)        */}
@@ -956,7 +1056,7 @@ export default function ComplianceReportPage() {
               {occupancyType && (
                 <div className="text-[11px] text-slate-500 pt-0.5">
                   Occupancy: <strong>{occupancyType}</strong>
-                  {buildingHeight ? ` &bull; Height: ${buildingHeight}` : ''}
+                  {buildingHeight ? ` • Height: ${buildingHeight}` : ''}
                 </div>
               )}
             </div>
@@ -971,7 +1071,7 @@ export default function ComplianceReportPage() {
               </div>
               <div className="text-slate-600">
                 SPOC: {building?.client?.contactPerson || 'Facility Manager'}
-                {building?.client?.phone ? ` &bull; ${building.client.phone}` : ''}
+                {building?.client?.phone ? ` • ${building.client.phone}` : ''}
               </div>
               <div className="text-[11px] text-slate-500 pt-0.5 flex flex-wrap gap-2">
                 {fscNumber && <span>FSC Ref: <strong>{fscNumber}</strong></span>}
