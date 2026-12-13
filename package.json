@@ -10,11 +10,8 @@
     "postinstall": "prisma generate",
     "start": "next start",
     "lint": "next lint",
-    "test": "tsx --test src/lib/jurisdiction/engine.test.ts",
     "db:push": "prisma db push",
-    "db:seed": "node prisma/seed.js",
-    "db:seed:jurisdictions": "tsx scripts/seed-jurisdiction-rules.ts",
-    "db:backfill:sites": "tsx scripts/backfill-site-states.ts"
+    "db:seed": "node prisma/seed.js"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.3",
@@ -61,7 +58,6 @@
     "postcss": "^8.4.49",
     "prisma": "^5.22.0",
     "tailwindcss": "^3.4.16",
-    "tsx": "^4.20.6",
     "typescript": "^5.7.2"
   }
 }

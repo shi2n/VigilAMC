@@ -5,7 +5,6 @@ import { checkPlanLimit } from '@/lib/plans';
 import { ensureR2PhotoUrl } from '@/lib/r2';
 import { EVIDENCE_NO_STORE_HEADERS, signEquipmentRecords } from '@/lib/evidencePhotos';
 import { getCalendarDayDiff, parseCalendarDateToUtc, addCalendarMonths } from '@/lib/dateUtils';
-import { equipmentWriteGuard } from '@/lib/jurisdiction/equipmentGuard';
 
 export const dynamic = 'force-dynamic';
 
@@ -191,17 +190,6 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: `Asset ID '${qrCode}' already exists in database.` }, { status: 400 });
       }
 
-      const guard = await equipmentWriteGuard(auth.organization.id, {
-        type: type || 'Fire Extinguisher',
-        capacity: capacity || 'ABC Dry Powder 6kg',
-        location: location || 'Ground Floor Landing',
-        qrCode,
-        lastServiceDate,
-        nextDueDate,
-        serviceIntervalMonths: intervalMos,
-        nextDueOverrideReason: body.nextDueOverrideReason,
-      });
-
       const eq = await (db as any).equipment.create({
         data: {
           organizationId: auth.organization.id,
@@ -213,7 +201,6 @@ export async function POST(request: Request) {
           lastServiceDate: serviceDateObj,
           nextDueDate: nextDueObj,
           serviceIntervalMonths: intervalMos,
-          nextDueOverrideReason: body.nextDueOverrideReason ? String(body.nextDueOverrideReason).trim() : null,
           status: derivedStatus,
           photoUrl: await ensureR2PhotoUrl({ photoUrl, organizationId: auth.organization.id, folder: 'equipment' }),
         },
@@ -240,7 +227,7 @@ export async function POST(request: Request) {
         details: `Created fire asset "${eq.type} (${eq.capacity})" with Asset ID "${eq.qrCode}" at "${building.name}"`,
       });
 
-      return NextResponse.json({ success: true, count: 1, equipment: eq, tagWarning: guard.tagWarning });
+      return NextResponse.json({ success: true, count: 1, equipment: eq });
     }
 
     // Bulk Equipment Creation (capped at 100 per request to prevent DoS)
@@ -323,7 +310,6 @@ export async function POST(request: Request) {
     });
   } catch (error: any) {
     console.error('Error saving equipment:', error);
-    const status = error?.status === 400 ? 400 : 500;
-    return NextResponse.json({ error: error.message }, { status });
+    return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

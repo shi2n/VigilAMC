@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { extractSupabaseTokenFromCookies } from '@/lib/techSession';
-import { OnboardingError, saveAgencyJurisdictionProfile } from '@/lib/jurisdiction/onboarding';
 
 export const dynamic = 'force-dynamic';
 
@@ -195,20 +194,6 @@ export async function POST(request: Request) {
         organization = profile.organization;
       }
 
-      if (isProfileCompletion && organization?.id) {
-        if (!body.hqStateCode && !organization.hqStateCode) {
-          return NextResponse.json({ error: 'Choose your headquarters state.' }, { status: 400 });
-        }
-        try {
-          organization = await saveAgencyJurisdictionProfile(organization.id, body);
-        } catch (error) {
-          if (error instanceof OnboardingError) {
-            return NextResponse.json({ error: error.message }, { status: 400 });
-          }
-          throw error;
-        }
-      }
-
       const { passwordHash: _ph, ...safeProfile } = profile;
       return NextResponse.json({
         success: true,
@@ -238,14 +223,6 @@ export async function POST(request: Request) {
         subscriptionStatus: 'TRIAL',
       },
     });
-    try {
-      await saveAgencyJurisdictionProfile(org.id, body);
-    } catch (error) {
-      if (error instanceof OnboardingError) {
-        return NextResponse.json({ error: error.message }, { status: 400 });
-      }
-      throw error;
-    }
 
     // 1b. Provision initial FREE subscription record so Super Admin can manage/override immediately
     await (db as any).subscription

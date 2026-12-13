@@ -32,9 +32,6 @@ import {
   signReportShareToken,
 } from '@/lib/reportShareToken';
 import { formatEquipmentWorkDone } from '@/lib/reportFormatting';
-import { isJurisdictionEngineV2Enabled } from '@/lib/jurisdiction/engine';
-import { calendarNoon } from '@/lib/jurisdiction/facts';
-import { enginePublicView, prepareBuildingEngine } from '@/lib/jurisdiction/service';
 
 export const dynamic = 'force-dynamic';
 
@@ -362,18 +359,6 @@ export async function GET(
     const rawEquipments = Array.isArray(building.equipments) ? building.equipments : [];
     const rawDefects = Array.isArray(building.defects) ? building.defects : [];
 
-    let enginePrep: Awaited<ReturnType<typeof prepareBuildingEngine>> | null = null;
-    if (orgRecord && isJurisdictionEngineV2Enabled(orgRecord)) {
-      enginePrep = await prepareBuildingEngine({
-        building,
-        org: orgRecord,
-        equipments: rawEquipments,
-      });
-      if (enginePrep.enabled && enginePrep.correctedEquipments) {
-        rawEquipments.splice(0, rawEquipments.length, ...enginePrep.correctedEquipments);
-      }
-    }
-
     // Step 6: Run strict Compliance Calculation Engine
     const complianceResult = calculateBuildingCompliance({
       equipments: rawEquipments,
@@ -388,13 +373,10 @@ export async function GET(
 
     // Step 3 & 12: Resolve Jurisdiction Configuration (Delhi, UP Noida, Haryana Gurugram, General)
     const detectedJurisdiction = detectJurisdictionFromBuilding(building);
-    const engineOn = Boolean(enginePrep?.enabled);
     const activeJurisdictionCode: JurisdictionCode =
-      engineOn
-        ? detectedJurisdiction
-        : requestedJurisdiction && requestedJurisdiction in JURISDICTIONS
-          ? requestedJurisdiction
-          : detectedJurisdiction;
+      requestedJurisdiction && requestedJurisdiction in JURISDICTIONS
+        ? requestedJurisdiction
+        : detectedJurisdiction;
     const jurisdictionConfig = JURISDICTIONS[activeJurisdictionCode];
 
     // Step 4 & 5: Applicable BIS Standards & Legal References
@@ -583,19 +565,15 @@ export async function GET(
       .catch(() => 0);
 
     // Step 2: Generate non-Form-B Report Reference Number
-    const legacyReportNumber = `VAMC-RPT/${activeJurisdictionCode}/${now.getFullYear()}/${building.id.slice(-5).toUpperCase()}`;
+    const reportNumber = `VAMC-RPT/${activeJurisdictionCode}/${now.getFullYear()}/${building.id.slice(-5).toUpperCase()}`;
     const todayStr = todayCalendarDateString();
     const cycleEndStr = addCalendarMonths(todayStr, 6);
     const startCal = parseCalendarDate(todayStr);
     const endCal = parseCalendarDate(cycleEndStr);
     const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const legacyCyclePeriod = startCal && endCal
+    const cyclePeriod = startCal && endCal
       ? `${monthNames[startCal.month - 1]} ${startCal.year} - ${monthNames[endCal.month - 1]} ${endCal.year}`
       : 'Current Cycle';
-    const engineResolution = enginePrep?.enabled ? enginePrep.resolution : null;
-    const reportNumber = engineResolution?.refNo || legacyReportNumber;
-    const cyclePeriod = engineResolution?.period?.label || legacyCyclePeriod;
-    const engineBlocked = Boolean(engineResolution?.blocked);
 
     const integrityHash = computeReportIntegrityHash({
       reportReferenceId: reportNumber,
@@ -609,19 +587,7 @@ export async function GET(
     });
 
     // Only persist/upsert ComplianceReport & InspectionReport records for agency admins/owners
-    const canPersistReport = !engineBlocked && isAgencyActor && (isFounder || auth?.profile?.role === 'ORG_ADMIN' || auth?.profile?.role === 'SUPER_ADMIN');
-    const engineColumns = engineResolution
-      ? {
-          stateCode: engineResolution.stateCode,
-          ruleVersion: engineResolution.ruleVersion,
-          reportKind: engineResolution.effectiveReportKind,
-          periodFrom: calendarNoon(engineResolution.period.from),
-          periodTo: calendarNoon(engineResolution.period.to),
-          resolvedSnapshot: engineResolution,
-          reportTitle: engineResolution.printedTitle,
-          reportingPeriod: cyclePeriod,
-        }
-      : null;
+    const canPersistReport = isAgencyActor && (isFounder || auth?.profile?.role === 'ORG_ADMIN' || auth?.profile?.role === 'SUPER_ADMIN');
     const fallbackReportSummary = {
       reportNumber,
       cyclePeriod,
@@ -668,12 +634,11 @@ export async function GET(
               buildingId: building.id,
               reportReferenceId: reportNumber,
               reportType: reportTypeObj.code,
-              reportTitle: engineResolution?.printedTitle || reportTypeObj.title,
+              reportTitle: reportTypeObj.title,
               reportSubtitle: reportTypeObj.subtitle,
               jurisdictionCode: activeJurisdictionCode,
               templateVersion: '2.0.0',
               reportingPeriod: cyclePeriod,
-              ...(engineColumns || {}),
               inspectionStatus: complianceResult.reportStatus,
               compliancePercentage: complianceResult.compliancePercentage,
               totalRegistered: complianceResult.counts.totalRegistered,
@@ -689,10 +654,9 @@ export async function GET(
             },
             update: {
               reportType: reportTypeObj.code,
-              reportTitle: engineResolution?.printedTitle || reportTypeObj.title,
+              reportTitle: reportTypeObj.title,
               reportSubtitle: reportTypeObj.subtitle,
               jurisdictionCode: activeJurisdictionCode,
-              ...(engineColumns || {}),
               inspectionStatus: complianceResult.reportStatus,
               compliancePercentage: complianceResult.compliancePercentage,
               totalRegistered: complianceResult.counts.totalRegistered,
@@ -707,10 +671,7 @@ export async function GET(
               integrityHash,
             },
           })
-          .catch((error: any) => {
-            if (engineOn) throw error;
-            return null;
-          })
+          .catch(() => null)
       : await (db as any).inspectionReport
           .findFirst({
             where: { buildingId: building.id, organizationId: building.organizationId },
@@ -731,13 +692,12 @@ export async function GET(
       shareToken: issuedShareToken,
       company,
       signatoryName,
-      jurisdictionEngine: enginePrep ? enginePublicView(enginePrep) : { enabled: false },
       reportMetadata: {
         reportReferenceId: reportNumber,
         reportType: reportTypeObj.code,
-        reportTitle: engineResolution?.printedTitle || reportTypeObj.title,
-        reportTypeName: engineResolution?.printedTitle || reportTypeObj.name,
-        reportSubtitle: engineResolution ? engineResolution.reportLabel : reportTypeObj.subtitle,
+        reportTypeName: reportTypeObj.name,
+        reportTitle: reportTypeObj.title,
+        reportSubtitle: reportTypeObj.subtitle,
         jurisdictionCode: activeJurisdictionCode,
         detectedJurisdictionCode: detectedJurisdiction,
         jurisdiction: jurisdictionConfig,

@@ -29,7 +29,6 @@ import { EmailOtpAuth } from '@/components/EmailOtpAuth';
 import { OtpCodeInput } from '@/components/OtpCodeInput';
 import type { Session, User as SupabaseUser } from '@supabase/supabase-js';
 import { SITE_CONFIG } from '@/lib/siteConfig';
-import { AgencyJurisdictionFields, type AgencyJurisdictionValue } from '@/components/jurisdiction/AgencyJurisdictionFields';
 import { isIosApp, useWebPurchaseAllowed } from '@/lib/native/nativeBridge';
 import { toast } from 'sonner';
 
@@ -71,14 +70,6 @@ export default function LoginClient({
   const [city, setCity] = useState('');
   const [stateName, setStateName] = useState('');
   const [licenseNumber, setLicenseNumber] = useState('');
-  const [jurisdiction, setJurisdiction] = useState<AgencyJurisdictionValue>({
-    hqStateCode: '',
-    city: '',
-    hqDistrict: '',
-    hqPin: '',
-    gstin: '',
-    operatingStates: [],
-  });
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -416,19 +407,6 @@ export default function LoginClient({
       toast.error(msg);
       return;
     }
-    if (!jurisdiction.hqStateCode) {
-      const msg = 'Choose your headquarters state.';
-      setErrorMsg(msg);
-      toast.error(msg);
-      return;
-    }
-    if (jurisdiction.hqPin && !/^\d{6}$/.test(jurisdiction.hqPin)) {
-      const msg = 'Headquarters PIN must be 6 digits.';
-      setErrorMsg(msg);
-      toast.error(msg);
-      return;
-    }
-
     if (!cleanPhone || cleanPhone.replace(/\D/g, '').length < 7) {
       const msg = 'Please enter a valid contact phone number.';
       setErrorMsg(msg);
@@ -461,15 +439,9 @@ export default function LoginClient({
           agencyName: cleanCompany,
           companyName: cleanCompany,
           phone: cleanPhone,
-          city: (jurisdiction.city || city).trim(),
+          city: city.trim(),
           state: stateName.trim(),
           licenseNumber: licenseNumber.trim(),
-          hqStateCode: jurisdiction.hqStateCode,
-          hqCity: jurisdiction.city || city.trim(),
-          hqDistrict: jurisdiction.hqDistrict,
-          hqPin: jurisdiction.hqPin,
-          gstin: jurisdiction.gstin,
-          operatingStates: jurisdiction.operatingStates,
           completeProfile: true,
         }),
       });
@@ -663,12 +635,6 @@ export default function LoginClient({
       toast.error(msg);
       return;
     }
-    if (!jurisdiction.hqStateCode) {
-      const msg = 'Choose your headquarters state.';
-      setErrorMsg(msg);
-      toast.error(msg);
-      return;
-    }
 
     setLoading(true);
     try {
@@ -848,13 +814,6 @@ export default function LoginClient({
           agencyName: companyName.trim(),
           companyName: companyName.trim(),
           phone: phone.trim(),
-          city: jurisdiction.city,
-          hqStateCode: jurisdiction.hqStateCode,
-          hqCity: jurisdiction.city,
-          hqDistrict: jurisdiction.hqDistrict,
-          hqPin: jurisdiction.hqPin,
-          gstin: jurisdiction.gstin,
-          operatingStates: jurisdiction.operatingStates.length ? jurisdiction.operatingStates : [jurisdiction.hqStateCode],
         }),
       });
 
@@ -1806,14 +1765,6 @@ export default function LoginClient({
                     </div>
                   </div>
 
-                  <AgencyJurisdictionFields
-                    value={{ ...jurisdiction, city: jurisdiction.city || city }}
-                    onChange={(next) => {
-                      setJurisdiction(next);
-                      if (next.city) setCity(next.city);
-                    }}
-                  />
-
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label
@@ -2159,8 +2110,6 @@ export default function LoginClient({
                       </button>
                     </div>
                   </div>
-
-                  <AgencyJurisdictionFields value={jurisdiction} onChange={setJurisdiction} />
 
                   <p className="text-[11px] text-[#57534E] leading-snug">
                     We will send an OTP to your official email to verify ownership before activating your account.
