@@ -235,7 +235,7 @@ export default function TermsPage() {
                 Email: <a href="mailto:shaizan@vigilamc.com" className="text-[#C2410C] font-semibold hover:underline">shaizan@vigilamc.com</a>
               </p>
               <p className="text-slate-600">
-                Phone / WhatsApp: <a href="tel:+918383890483" className="text-[#C2410C] font-semibold hover:underline">+91 83838 90483</a>
+                Phone / WhatsApp: <a href="tel:+917042583193" className="text-[#C2410C] font-semibold hover:underline">+91 70425 83193</a>
               </p>
             </div>
           </section>

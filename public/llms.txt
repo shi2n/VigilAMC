@@ -51,7 +51,7 @@
 - [About](https://vigilamc.com/about): Company mission and background.
 - [Founder](https://vigilamc.com/founder): About Shaizan, Founder of VigilAMC (New Delhi, India).
 - [Security](https://vigilamc.com/security): Tenant isolation, data security, and audit integrity practices.
-- [Contact](https://vigilamc.com/contact): Sales and support contact details (`sales@vigilamc.com`, `support@vigilamc.com`, `+91 83838 90483`).
+- [Contact](https://vigilamc.com/contact): Sales and support contact details (`sales@vigilamc.com`, `support@vigilamc.com`, `+91 70425 83193`).
 
 ## Legal
 - [Privacy Policy](https://vigilamc.com/privacy)

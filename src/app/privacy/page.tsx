@@ -178,7 +178,7 @@ export default function PrivacyPolicyPage() {
                 <strong>Grievance Officer:</strong> Shaizan (Founder, VigilAMC Technologies)
               </p>
               <p className="text-slate-600">
-                Email: <a href="mailto:vigilamc@gmail.com" className="text-[#C2410C] font-semibold underline">vigilamc@gmail.com</a> &bull; Direct Phone: +91 83838 90483
+                Email: <a href="mailto:vigilamc@gmail.com" className="text-[#C2410C] font-semibold underline">vigilamc@gmail.com</a> &bull; Direct Phone: +91 70425 83193
               </p>
               <p className="text-slate-500 text-[11px] pt-1">
                 Grievance inquiries are acknowledged within 24 hours and addressed within statutory DPDP timelines.
