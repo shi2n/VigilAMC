@@ -102,12 +102,17 @@ function isGenericSystemText(raw: string, assetTag?: string | null): boolean {
   return GENERIC_BOILERPLATE_REGEX.test(cleaned);
 }
 
+function isCommissioningLog(log: any): boolean {
+  if (!log) return true;
+  const action = String(log.actionType || '').trim();
+  const notes = String(log.notes || '').trim();
+  if (/commissioning|registration/i.test(action)) return true;
+  if (!action && /asset registered in database/i.test(notes)) return true;
+  return false;
+}
+
 /**
- * Extracts only the real technician-written notes from an inspection.remarks string.
- * When remarks was auto-assembled from a work order completion in sync/route.ts:
- *   "[Task] <title> • Action: <ACTION> • <technician notes>"
- * we strip the "[Task] <title>" and "Action: <ACTION>" segments and return ONLY
- * the actual technician notes if present.
+ * Extracts only the real technician-written notes from an inspection.remarks / log.notes string.
  */
 function extractRealNotesFromRemarks(raw: unknown, assetTag?: string | null): string | null {
   if (typeof raw !== 'string') return null;
@@ -137,7 +142,6 @@ function extractRealNotesFromRemarks(raw: unknown, assetTag?: string | null): st
 function extractPartsSummary(inspection: any, checklist: Record<string, any> | null): string | null {
   const partEntries: string[] = [];
 
-  // 1. Prisma InspectionPart[] relation (partsUsed)
   if (Array.isArray(inspection?.partsUsed) && inspection.partsUsed.length > 0) {
     for (const part of inspection.partsUsed) {
       const name = (part?.partName || '').trim();
@@ -148,7 +152,6 @@ function extractPartsSummary(inspection: any, checklist: Record<string, any> | n
     }
   }
 
-  // 2. Checklist JSON partsReplaced / componentsReplaced / workPerformed
   const fromChecklist =
     checklist?.partsReplaced ||
     checklist?.componentsReplaced ||
@@ -182,45 +185,190 @@ function extractCustomPhotoCaption(
   return null;
 }
 
-export function formatEquipmentWorkDone(eq: any): string {
-  if (!eq) return 'No additional remarks logged';
+function matchesEquipmentRecord(
+  record: any,
+  eqId: string | null,
+  eqTagLower: string | null
+): boolean {
+  if (!record) return false;
+  if (eqId && (record.equipmentId === eqId || record.equipment?.id === eqId)) {
+    return true;
+  }
+  if (!eqTagLower) return false;
+  const recTag = String(record.equipment?.qrCode || '').trim().toLowerCase();
+  if (recTag && recTag === eqTagLower) return true;
 
-  if (typeof eq.workDoneSummary === 'string' && eq.workDoneSummary.trim()) {
+  // Fallback: match case-insensitive asset tag in title/remarks/notes if equipmentId wasn't linked
+  if (!record.equipmentId) {
+    const hay = [record.title, record.remarks, record.notes]
+      .filter((v) => typeof v === 'string')
+      .join(' ')
+      .toLowerCase();
+    if (hay) {
+      const escaped = eqTagLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'i').test(hay)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function toTimestamp(val: any): number {
+  if (!val) return 0;
+  const t = new Date(val).getTime();
+  return Number.isNaN(t) ? 0 : t;
+}
+
+export interface WorkDoneLookupContext {
+  buildingInspections?: any[];
+  buildingWorkOrders?: any[];
+}
+
+/**
+ * Formats the "Work Done / Action" cell for an equipment unit.
+ * - Returns "" (empty string) for unvisited assets (no technician inspection, completed work order,
+ *   inspected job asset, or non-commissioning service log).
+ * - Prioritizes real technician notes/remarks and replaced parts over generic labels.
+ */
+export function formatEquipmentWorkDone(eq: any, context?: WorkDoneLookupContext): string {
+  if (!eq) return '';
+
+  // Respect pre-computed value on API payload (including explicit "" for unvisited assets)
+  if (typeof eq.workDoneSummary === 'string') {
     return eq.workDoneSummary.trim();
   }
 
-  const latestInspection = Array.isArray(eq.inspections) ? eq.inspections[0] || null : null;
-  const latestWorkOrder = Array.isArray(eq.workOrders) ? eq.workOrders[0] || null : null;
-  const latestLog = Array.isArray(eq.serviceLogs) ? eq.serviceLogs[0] || null : null;
-  const assetTag = eq.qrCode || null;
+  const eqId: string | null = eq.id || null;
+  const assetTag: string | null = eq.qrCode || null;
+  const eqTagLower = assetTag ? assetTag.trim().toLowerCase() : null;
 
-  const checklist = parseChecklistJson(latestInspection?.checklist);
+  // Merge asset-linked inspections + building-level inspections (including PENDING / unlinked tag matches), newest first
+  const seenInspIds = new Set<string>();
+  const allInspections: any[] = [];
+  const pushInsp = (insp: any) => {
+    if (!insp) return;
+    if (String(insp.approvalStatus || '').toUpperCase() === 'REJECTED') return;
+    if (insp.id && seenInspIds.has(insp.id)) return;
+    if (insp.id) seenInspIds.add(insp.id);
+    allInspections.push(insp);
+  };
+  if (Array.isArray(eq.inspections)) {
+    eq.inspections.forEach(pushInsp);
+  }
+  if (Array.isArray(context?.buildingInspections)) {
+    for (const insp of context.buildingInspections) {
+      if (matchesEquipmentRecord(insp, eqId, eqTagLower)) {
+        pushInsp(insp);
+      }
+    }
+  }
+  allInspections.sort(
+    (a, b) =>
+      Math.max(toTimestamp(b.date), toTimestamp(b.createdAt)) -
+      Math.max(toTimestamp(a.date), toTimestamp(a.createdAt))
+  );
 
-  // 1. Collect explicit maintenance action (Refilled, Serviced, Replaced, Repaired, Hydro-Tested, etc.)
+  // Merge asset-linked completed work orders + building-level completed work orders, newest first
+  const seenWoIds = new Set<string>();
+  const allWorkOrders: any[] = [];
+  const pushWo = (wo: any) => {
+    if (!wo) return;
+    if (wo.id && seenWoIds.has(wo.id)) return;
+    if (wo.id) seenWoIds.add(wo.id);
+    allWorkOrders.push(wo);
+  };
+  if (Array.isArray(eq.workOrders)) {
+    eq.workOrders.forEach(pushWo);
+  }
+  if (Array.isArray(context?.buildingWorkOrders)) {
+    for (const wo of context.buildingWorkOrders) {
+      if (matchesEquipmentRecord(wo, eqId, eqTagLower)) {
+        pushWo(wo);
+      }
+    }
+  }
+  allWorkOrders.sort(
+    (a, b) =>
+      Math.max(toTimestamp(b.completedAt), toTimestamp(b.updatedAt), toTimestamp(b.createdAt)) -
+      Math.max(toTimestamp(a.completedAt), toTimestamp(a.updatedAt), toTimestamp(a.createdAt))
+  );
+
+  // Non-commissioning service logs, newest first
+  const realServiceLogs = (Array.isArray(eq.serviceLogs) ? eq.serviceLogs : [])
+    .filter((log: any) => !isCommissioningLog(log))
+    .sort((a: any, b: any) => toTimestamp(b.servicedAt) - toTimestamp(a.servicedAt));
+
+  // Inspected job assets, newest first
+  const inspectedJobAssets = (Array.isArray(eq.jobAssets) ? eq.jobAssets : [])
+    .filter((ja: any) => String(ja?.status || '').toUpperCase() === 'INSPECTED')
+    .sort((a: any, b: any) => toTimestamp(b.inspectedAt || b.createdAt) - toTimestamp(a.inspectedAt || a.createdAt));
+
+  const latestInspection = allInspections[0] || null;
+  const latestLog = realServiceLogs[0] || null;
+  const latestJobAsset = inspectedJobAssets[0] || null;
+
+  // If the technician has NEVER visited/inspected this asset -> leave cell completely blank!
+  const hasAnyTechnicianVisit = Boolean(
+    allInspections.length > 0 ||
+      allWorkOrders.length > 0 ||
+      realServiceLogs.length > 0 ||
+      inspectedJobAssets.length > 0
+  );
+  if (!hasAnyTechnicianVisit) {
+    return '';
+  }
+
+  // 1. Collect explicit maintenance action from newest work order / inspection with an actionTaken
   let actionLabel = '';
-  if (latestWorkOrder?.actionTaken && typeof latestWorkOrder.actionTaken === 'string') {
-    actionLabel = formatActionToken(latestWorkOrder.actionTaken);
-  } else if (checklist?.actionTaken && typeof checklist.actionTaken === 'string') {
-    actionLabel = formatActionToken(checklist.actionTaken);
-  } else if (typeof latestInspection?.remarks === 'string') {
-    const match = latestInspection.remarks.match(/Action:\s*([A-Za-z0-9_-]+)/i);
-    if (match?.[1]) {
-      actionLabel = formatActionToken(match[1]);
+  for (const wo of allWorkOrders) {
+    if (wo?.actionTaken && typeof wo.actionTaken === 'string') {
+      actionLabel = formatActionToken(wo.actionTaken);
+      if (actionLabel) break;
+    }
+  }
+  if (!actionLabel) {
+    for (const insp of allInspections) {
+      const cl = parseChecklistJson(insp?.checklist);
+      if (cl?.actionTaken && typeof cl.actionTaken === 'string') {
+        actionLabel = formatActionToken(cl.actionTaken);
+        if (actionLabel) break;
+      }
+      if (typeof insp?.remarks === 'string') {
+        const match = insp.remarks.match(/Action:\s*([A-Za-z0-9_-]+)/i);
+        if (match?.[1]) {
+          actionLabel = formatActionToken(match[1]);
+          if (actionLabel) break;
+        }
+      }
     }
   }
 
-  // 2. Collect real technician-written notes (prioritizing direct written notes/remarks first)
-  const realNotesCandidates: Array<string | null> = [
-    extractRealNotesFromRemarks(latestWorkOrder?.notes, assetTag),
-    extractRealNotesFromRemarks(latestInspection?.remarks, assetTag),
-    extractRealNotesFromRemarks(latestLog?.notes, assetTag),
-    extractCustomPhotoCaption(latestInspection?.inspectionPhotos, assetTag),
-    extractCustomPhotoCaption(latestWorkOrder?.photos, assetTag),
-  ];
+  // 2. Collect real technician-written notes across all visit sources (newest first)
+  const realNotesCandidates: Array<string | null> = [];
+  for (const wo of allWorkOrders) {
+    realNotesCandidates.push(extractRealNotesFromRemarks(wo?.notes, assetTag));
+  }
+  for (const insp of allInspections) {
+    realNotesCandidates.push(extractRealNotesFromRemarks(insp?.remarks, assetTag));
+  }
+  if (latestJobAsset?.notes) {
+    realNotesCandidates.push(extractRealNotesFromRemarks(latestJobAsset.notes, assetTag));
+  }
+  for (const log of realServiceLogs) {
+    realNotesCandidates.push(extractRealNotesFromRemarks(log?.notes, assetTag));
+  }
+  for (const insp of allInspections) {
+    realNotesCandidates.push(extractCustomPhotoCaption(insp?.inspectionPhotos, assetTag));
+  }
+  for (const wo of allWorkOrders) {
+    realNotesCandidates.push(extractCustomPhotoCaption(wo?.photos, assetTag));
+  }
   const realNotes = realNotesCandidates.find((n): n is string => Boolean(n)) || null;
 
-  // 3. Collect parts replaced (InspectionPart[] or checklist)
-  const partsSummary = extractPartsSummary(latestInspection, checklist);
+  // 3. Collect parts replaced across latest inspection
+  const latestChecklist = parseChecklistJson(latestInspection?.checklist);
+  const partsSummary = extractPartsSummary(latestInspection, latestChecklist);
 
   // 4. Collect logged inspection issues if present
   const issueDescriptions = Array.isArray(latestInspection?.issues)
@@ -264,15 +412,19 @@ export function formatEquipmentWorkDone(eq: any): string {
     return `${actionLabel} — ${suffix}`;
   }
 
-  // Priority C: Approved inspection exists, but technician left remarks blank
-  if (latestInspection) {
-    const statusUpper = String(latestInspection.status || '').toUpperCase();
-    if (statusUpper === 'SERVICE_REQUIRED') return 'Service required — No remarks logged';
-    if (statusUpper === 'REPLACEMENT_REQUIRED') return 'Replacement required — No remarks logged';
-    if (statusUpper === 'FAILED') return 'Defect noted — No remarks logged';
-    return 'Verified OK — No repairs needed';
+  // Priority C: Real serviceLog actionType if non-generic
+  if (latestLog?.actionType && !isGenericSystemText(latestLog.actionType, assetTag)) {
+    return String(latestLog.actionType).replace(/\s*\(Approved\)\s*$/i, '').trim();
   }
 
-  // Priority D: No technician remarks or field inspection logged yet
-  return 'No additional remarks logged';
+  // Priority D: Visited/inspected by technician, remarks left blank
+  if (latestInspection) {
+    const statusUpper = String(latestInspection.status || '').toUpperCase();
+    if (statusUpper === 'SERVICE_REQUIRED') return 'Service required';
+    if (statusUpper === 'REPLACEMENT_REQUIRED') return 'Replacement required';
+    if (statusUpper === 'FAILED') return 'Defect noted';
+    return 'Verified OK';
+  }
+
+  return 'Verified OK';
 }

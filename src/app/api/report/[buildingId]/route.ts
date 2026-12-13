@@ -106,12 +106,17 @@ export async function GET(
             inspectionIssues: true,
             serviceLogs: {
               orderBy: { servicedAt: 'desc' },
-              take: 1,
+              take: 3,
+            },
+            jobAssets: {
+              where: { status: 'INSPECTED' },
+              orderBy: { inspectedAt: 'desc' },
+              take: 2,
             },
             workOrders: {
               where: { status: 'COMPLETED' },
               orderBy: { completedAt: 'desc' },
-              take: 1,
+              take: 3,
               include: {
                 photos: {
                   orderBy: { createdAt: 'desc' },
@@ -440,11 +445,18 @@ export async function GET(
         ...eq,
         photoUrl: resolvedPhotoUrl,
         inspectionNotes,
-        workDoneSummary: formatEquipmentWorkDone({
-          ...rawEq,
-          serviceLogs: eq.serviceLogs,
-          workOrders: rawEq?.workOrders,
-        }),
+        workDoneSummary: formatEquipmentWorkDone(
+          {
+            ...rawEq,
+            serviceLogs: eq.serviceLogs,
+            jobAssets: rawEq?.jobAssets,
+            workOrders: rawEq?.workOrders,
+          },
+          {
+            buildingInspections: buildingInspectionsRaw,
+            buildingWorkOrders: completedWorkOrdersRaw,
+          }
+        ),
         currentStatus: displayStatus,
         evaluationStatus:
           calcItem.inspectionStatus === 'OPERATIONAL'
