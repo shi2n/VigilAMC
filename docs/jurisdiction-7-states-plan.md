@@ -189,7 +189,7 @@ model ReportSequence {
 - [x] Phase 2 — Schema (additive) + server resolver + unit tests
 - [x] Phase 3 — Signup: `ServiceAreaPicker` + `/api/auth/register`
 - [x] Phase 4 — Settings: Service areas management + per-state licences
-- [ ] Phase 5 — Single building: address, city, state, PIN → jurisdiction
+- [x] Phase 5 — Single building: address, city, state, PIN → jurisdiction
 - [ ] Phase 6 — Bulk upload (Excel)
 - [ ] Phase 7 — Server-resolved reports + remove dropdowns + sequential refs
 - [ ] Phase 8 — Templates per state (web + PDF) + post-render lint + 8 sample PDFs
@@ -216,3 +216,9 @@ model ReportSequence {
 - **Files changed:** `src/lib/jurisdiction/service-areas.ts`, `src/app/api/admin/service-areas/route.ts`, `src/components/jurisdiction/ServiceAreasSettingsSection.tsx`, `src/components/admin/SettingsView.tsx`, `scripts/verify-jurisdiction-tests.ts`.
 - **Behaviour:** Exported `GET` and `PUT` on `/api/admin/service-areas` (ORG_ADMIN/SUPER_ADMIN only, org-scoped). Removing an area with active buildings returns HTTP 409 with exact building count message and never deletes buildings; HQ updates `Organization.city/state`; per-state licence capture (MH, CH, UP) saves to `AgencyCredential.stateCode`. Gated behind `isJurisdictionV2Enabled(company)`.
 - **Tests:** `npm run test:jurisdiction` — 26/26 passed.
+
+
+### Phase 5 Summary (Single Building Form, APIs & BuildingsView)
+- **Files changed:** `src/lib/jurisdiction/building-input.ts`, `src/components/jurisdiction/BuildingJurisdictionFields.tsx`, `src/app/api/buildings/route.ts`, `src/app/api/admin/buildings/route.ts`, `src/app/api/admin/buildings/[id]/route.ts`, `src/app/dashboard/page.tsx`, `src/components/admin/BuildingsView.tsx`, `scripts/verify-jurisdiction-tests.ts`.
+- **Behaviour:** Added server-side Zod + `suggestFromPin` re-verification across `POST /api/buildings`, `POST /api/admin/buildings`, and `PUT`/`PATCH /api/admin/buildings/[id]` (also logs `BUILDING_STATE_CHANGED` in `ActivityLog` and keeps legacy `jurisdictionCode` populated). Added `BuildingJurisdictionFields` with 7-state select (HQ default), 6-digit PIN live suggestion + one-tap accept, conflict warning + confirmation, and unsupported/outside-area notices. Added state chip, "Needs review" badge, and state filter to `BuildingsView.tsx`.
+- **Tests:** `npm run test:jurisdiction` — 27/27 passed.

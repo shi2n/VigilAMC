@@ -25,6 +25,7 @@ import {
   checkServiceAreaRemovalImpact,
   validateServiceAreas,
 } from '../src/lib/jurisdiction/service-areas';
+import { normalizeBuildingJurisdictionInput } from '../src/lib/jurisdiction/building-input';
 
 interface TestResult {
   name: string;
@@ -559,6 +560,54 @@ runTest('Phase 4: removing HR/Gurugram blocked while Gurugram buildings exist, a
   );
   assert.equal(conflictsAfterMove.length, 0);
   return '3 Gurugram buildings blocked removal; 0 conflicts after move';
+});
+
+// ============================================================
+// PHASE 5 — Single Building Input Normalization & PIN Checks
+// ============================================================
+
+runTest('Phase 5: PIN 201301 + UP normalizes cleanly; PIN 122002 + DL flags needsReview', () => {
+  const noida = normalizeBuildingJurisdictionInput(
+    {
+      stateCode: 'UP',
+      city: 'Noida',
+      pincode: '201301',
+      jurisdictionSource: 'PIN_SUGGESTED',
+    },
+    ['UP', 'MH']
+  );
+  assert.equal(noida.ok, true);
+  if (!noida.ok) throw new Error('expected ok');
+  assert.equal(noida.data.stateCode, 'UP');
+  assert.equal(noida.data.district, 'Gautam Buddh Nagar');
+  assert.equal(noida.data.jurisdictionCode, 'UP_NOIDA');
+  assert.equal(noida.data.jurisdictionNeedsReview, false);
+
+  const conflict = normalizeBuildingJurisdictionInput(
+    {
+      stateCode: 'DL',
+      city: 'New Delhi',
+      pincode: '122002', // Gurugram PIN
+      jurisdictionSource: 'USER_SELECTED',
+    },
+    ['DL']
+  );
+  assert.equal(conflict.ok, true);
+  if (!conflict.ok) throw new Error('expected ok');
+  assert.equal(conflict.data.stateCode, 'DL'); // never silently overwritten
+  assert.equal(conflict.data.jurisdictionNeedsReview, true);
+  assert.ok(conflict.data.warnings.some((w) => w.includes('disagrees')));
+
+  // Mixed-state client: Pune (MH) + Noida (UP) normalize independently
+  const pune = normalizeBuildingJurisdictionInput(
+    { stateCode: 'MH', city: 'Pune', pincode: '411001' },
+    ['MH', 'UP']
+  );
+  assert.equal(pune.ok, true);
+  if (!pune.ok) throw new Error('expected ok');
+  assert.equal(pune.data.stateCode, 'MH');
+  assert.equal(pune.data.jurisdictionCode, 'GENERAL');
+  return 'UP/Noida clean, DL+122002 flagged needsReview, MH/Pune independent';
 });
 
 const failed = results.filter((r) => !r.passed);

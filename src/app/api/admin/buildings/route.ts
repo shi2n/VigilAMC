@@ -4,6 +4,8 @@ import { addCalendarMonths, todayCalendarDateString, toDbDate } from '@/lib/date
 import { db } from '@/lib/db';
 import { getCurrentUser, logAuditActivity, isPlatformOwner } from '@/lib/auth';
 import { checkPlanLimit } from '@/lib/plans';
+import { isJurisdictionV2Enabled } from '@/lib/jurisdiction/feature-flag';
+import { normalizeBuildingJurisdictionInput } from '@/lib/jurisdiction/building-input';
 import { EVIDENCE_NO_STORE_HEADERS, signEquipmentRecords } from '@/lib/evidencePhotos';
 
 export const dynamic = 'force-dynamic';
@@ -222,15 +224,52 @@ export async function POST(request: Request) {
       },
     });
 
-    const repCycle = reportingCycle || 'Half-Yearly';
+    const v2Enabled = isJurisdictionV2Enabled(auth.organization);
+    const hasV2Fields =
+      body.stateCode !== undefined ||
+      body.pincode !== undefined ||
+      body.district !== undefined ||
+      body.fscDate !== undefined ||
+      body.stateFields !== undefined;
+
+    let v2Data: ReturnType<typeof normalizeBuildingJurisdictionInput> | null = null;
+    if (v2Enabled || hasV2Fields) {
+      const orgAreas = await (db as any).agencyServiceArea
+        .findMany({
+          where: { organizationId },
+          select: { stateCode: true },
+        })
+        .catch(() => []);
+      const serviceStates = Array.from(
+        new Set(orgAreas.map((a: any) => String(a.stateCode)))
+      ) as string[];
+      v2Data = normalizeBuildingJurisdictionInput(body, serviceStates);
+      if (!v2Data.ok) {
+        return NextResponse.json({ error: v2Data.error }, { status: 400 });
+      }
+    }
+
+    const repCycle =
+      reportingCycle ||
+      (v2Data?.ok && v2Data.data.defaultCycle
+        ? v2Data.data.defaultCycle.reportingCycle
+        : 'Half-Yearly');
     const intervalMap: Record<string, number> = {
       Monthly: 1,
       Quarterly: 3,
       'Half-Yearly': 6,
       Yearly: 12,
     };
-    const interval = Number(cycleIntervalMos) || intervalMap[repCycle] || 6;
-    const nextFiling = toDbDate(addCalendarMonths(todayCalendarDateString(), interval));
+    const interval =
+      Number(cycleIntervalMos) ||
+      intervalMap[repCycle] ||
+      (v2Data?.ok && v2Data.data.defaultCycle
+        ? v2Data.data.defaultCycle.cycleIntervalMos
+        : 6);
+    const nextFiling =
+      v2Data?.ok && v2Data.data.defaultCycle?.nextFilingDueDate && !reportingCycle
+        ? v2Data.data.defaultCycle.nextFilingDueDate
+        : toDbDate(addCalendarMonths(todayCalendarDateString(), interval));
 
     // 2. Create Building associated with user's organization
     const building = await (db as any).building.create({
@@ -239,7 +278,29 @@ export async function POST(request: Request) {
         clientId: client.id,
         name: (buildingName || 'Main Tower').trim(),
         address: (address || 'Facility Address').trim(),
-        state: state?.trim() || null,
+        city: v2Data?.ok ? v2Data.data.city : body.city ? String(body.city).trim() : null,
+        state: v2Data?.ok ? v2Data.data.state : state?.trim() || null,
+        ...(v2Data?.ok
+          ? {
+              stateCode: v2Data.data.stateCode,
+              pincode: v2Data.data.pincode,
+              district: v2Data.data.district,
+              jurisdictionSource: v2Data.data.jurisdictionSource,
+              jurisdictionNeedsReview: v2Data.data.jurisdictionNeedsReview,
+              jurisdictionCode: v2Data.data.jurisdictionCode,
+              fscDate: v2Data.data.fscDate,
+              fscValidityDate: v2Data.data.fscValidityDate,
+              fireNocIssueDate: v2Data.data.fireNocIssueDate,
+              fireNocExpiryDate: v2Data.data.fireNocExpiryDate,
+              ...(v2Data.data.stateFields !== null
+                ? { stateFields: v2Data.data.stateFields }
+                : {}),
+            }
+          : {}),
+        ...(body.occupancyType ? { occupancyType: String(body.occupancyType).trim() } : {}),
+        ...(body.buildingHeight ? { buildingHeight: String(body.buildingHeight).trim() } : {}),
+        ...(body.fscNumber ? { fscNumber: String(body.fscNumber).trim() } : {}),
+        ...(body.fireNocNumber ? { fireNocNumber: String(body.fireNocNumber).trim() } : {}),
         reportingCycle: repCycle,
         complianceRuleName: complianceRuleName?.trim() || null,
         complianceCycle: complianceCycle || repCycle,
