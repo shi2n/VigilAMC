@@ -4,6 +4,8 @@ import React, { useState } from 'react';
 import {
   FileText,
   Printer,
+  Download,
+  Loader2,
   Share2,
   Building2,
   CheckCircle2,
@@ -18,6 +20,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'sonner';
+import { fetchWithAuth } from '@/lib/clientAuth';
 import { formatStandardDate } from '@/lib/constants/india';
 import { toDateInputString, calendarDayDiff, fromDbDate, todayCalendarDateString, addCalendarDays, addCalendarMonths, dueChip } from '@/lib/dates';
 import { ClientPortalAdminPanel } from './ClientPortalAdminPanel';
@@ -57,6 +60,8 @@ export function ReportsView({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [designerOpen, setDesignerOpen] = useState<boolean>(false);
   const [exportingRegister, setExportingRegister] = useState<boolean>(false);
+  const [downloadingBuildingId, setDownloadingBuildingId] = useState<string | null>(null);
+  const [sharingBuildingId, setSharingBuildingId] = useState<string | null>(null);
   const [emailModalBuilding, setEmailModalBuilding] = useState<{
     id: string;
     name: string;
@@ -206,20 +211,73 @@ export function ReportsView({
     includeDualSignature: true,
   });
 
-  const handleShareWhatsApp = (b: any) => {
-    const reportUrl =
-      typeof window !== 'undefined'
-        ? `${window.location.origin}/report/${b.id}`
-        : `${SITE_CONFIG.SITE_URL}/report/${b.id}`;
-    const message = encodeURIComponent(
-      `*Fire Safety Inspection & Maintenance Report*\n\n` +
-        `Building: *${b.name}*\n` +
-        `Client: ${b.client?.name || 'Registered Premises'}\n` +
-        `Standards Reference: ${b.complianceRuleName || 'IS 2190:2024 / NBC 2016 Part 4'}\n` +
-        `Date: ${formatStandardDate(new Date())}\n\n` +
-        `View & Print 5-Page Inspection Report:\n${reportUrl}`
-    );
-    window.open(`https://wa.me/?text=${message}`, '_blank', 'noopener,noreferrer');
+  const handleDownloadPdf = async (b: any) => {
+    if (downloadingBuildingId) return;
+    try {
+      setDownloadingBuildingId(b.id);
+      const res = await fetchWithAuth(`/api/report/${encodeURIComponent(b.id)}/pdf`, {
+        method: 'GET',
+      });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || `Failed to download Form-B PDF (HTTP ${res.status})`);
+      }
+      const blob = await res.blob();
+      const disposition = res.headers.get('content-disposition') || '';
+      const filenameMatch = disposition.match(/filename="?([^"]+)"?/i);
+      const safeSlug = (b.name || 'Building').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const filename = filenameMatch?.[1] || `Form-B-Report-${safeSlug}.pdf`;
+
+      const objectUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => window.URL.revokeObjectURL(objectUrl), 1000);
+      toast.success(`Downloaded Form-B PDF for ${b.name}`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to download Form-B PDF. Please retry.');
+    } finally {
+      setDownloadingBuildingId(null);
+    }
+  };
+
+  const handleShareWhatsApp = async (b: any) => {
+    if (sharingBuildingId) return;
+    const popup = typeof window !== 'undefined' ? window.open('about:blank', '_blank') : null;
+    if (popup) popup.opener = null;
+    try {
+      setSharingBuildingId(b.id);
+      const res = await fetchWithAuth(`/api/report/${encodeURIComponent(b.id)}/share`, {
+        method: 'GET',
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.shareUrl) {
+        throw new Error(json.error || `Could not create client share link (HTTP ${res.status})`);
+      }
+      const reportUrl = json.shareUrl;
+      const message = encodeURIComponent(
+        `*Fire Safety Inspection & Maintenance Report*\n\n` +
+          `Building: *${b.name}*\n` +
+          `Client: ${b.client?.name || 'Registered Premises'}\n` +
+          `Standards Reference: ${b.complianceRuleName || 'IS 2190:2024 / NBC 2016 Part 4'}\n` +
+          `Date: ${formatStandardDate(new Date())}\n\n` +
+          `View & Download Form-B Inspection Report:\n${reportUrl}`
+      );
+      const waUrl = `https://wa.me/?text=${message}`;
+      if (popup) {
+        popup.location.href = waUrl;
+      } else {
+        window.open(waUrl, '_blank', 'noopener,noreferrer');
+      }
+    } catch (err: any) {
+      if (popup && !popup.closed) popup.close();
+      toast.error(err?.message || 'Could not generate WhatsApp share link');
+    } finally {
+      setSharingBuildingId(null);
+    }
   };
 
   const states = Array.from(new Set(buildings.map((b) => b.state || 'Delhi')));
@@ -480,9 +538,24 @@ export function ReportsView({
                         className="btn-flame flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-white text-xs font-bold shadow-xs"
                       >
                         <Printer className="w-3.5 h-3.5" />
-                        <span>Open &amp; Print 5-Page PDF</span>
+                        <span>Open Report</span>
                         <ExternalLink className="w-3 h-3 opacity-80" />
                       </Link>
+
+                      <button
+                        type="button"
+                        disabled={downloadingBuildingId === b.id}
+                        onClick={() => handleDownloadPdf(b)}
+                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-[#FFF0E6] text-[#1C1917] border border-[#FED7AA] text-xs font-bold transition-all shadow-xs disabled:opacity-60"
+                        title="Download Form-B PDF directly"
+                      >
+                        {downloadingBuildingId === b.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#EA580C]" />
+                        ) : (
+                          <Download className="w-3.5 h-3.5 text-[#EA580C]" />
+                        )}
+                        <span>{downloadingBuildingId === b.id ? 'PDF...' : 'Download PDF'}</span>
+                      </button>
 
                       <button
                         type="button"
@@ -518,11 +591,17 @@ export function ReportsView({
                       </button>
 
                       <button
+                        type="button"
+                        disabled={sharingBuildingId === b.id}
                         onClick={() => handleShareWhatsApp(b)}
-                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#059669] border border-emerald-200 text-xs font-bold transition-all"
-                        title="Send report link on WhatsApp"
+                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#059669] border border-emerald-200 text-xs font-bold transition-all disabled:opacity-60"
+                        title="Send client-accessible report link on WhatsApp"
                       >
-                        <Share2 className="w-3.5 h-3.5 text-[#059669]" />
+                        {sharingBuildingId === b.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#059669]" />
+                        ) : (
+                          <Share2 className="w-3.5 h-3.5 text-[#059669]" />
+                        )}
                         <span>Share</span>
                       </button>
                     </div>

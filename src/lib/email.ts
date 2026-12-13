@@ -104,6 +104,8 @@ export interface FormBEmailOptions {
   reportRef: string;
   pdfBuffer: Buffer;
   pdfFilename: string;
+  viewReportUrl?: string | null;
+  downloadPdfUrl?: string | null;
   sender: EmailSenderInfo;
   organizationId?: string | null;
   createdById?: string | null;
@@ -585,6 +587,8 @@ export async function sendFormBReportEmail(options: FormBEmailOptions): Promise<
     reportRef,
     pdfBuffer,
     pdfFilename,
+    viewReportUrl,
+    downloadPdfUrl,
     sender,
     organizationId,
     createdById,
@@ -632,8 +636,23 @@ ${message ? `
     </td>
   </tr>
 </table>
+${viewReportUrl || downloadPdfUrl ? `
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin: 18px 0 8px 0;">
+  <tr>
+    <td align="left" style="padding: 4px 0;">
+      ${viewReportUrl ? `
+      <a href="${escapeHtml(viewReportUrl)}" target="_blank" rel="noopener noreferrer" style="display: inline-block; background-color: #EA580C; color: #FFFFFF; font-size: 13px; font-weight: 700; text-decoration: none; padding: 11px 18px; border-radius: 8px; margin-right: 10px; margin-bottom: 8px;">
+        View Report Online
+      </a>` : ''}
+      ${downloadPdfUrl ? `
+      <a href="${escapeHtml(downloadPdfUrl)}" target="_blank" rel="noopener noreferrer" style="display: inline-block; background-color: #1C1917; color: #FFFFFF; font-size: 13px; font-weight: 700; text-decoration: none; padding: 11px 18px; border-radius: 8px; margin-bottom: 8px;">
+        Download PDF Report
+      </a>` : ''}
+    </td>
+  </tr>
+</table>` : ''}
 <p style="margin: 14px 0 0 0; font-size: 12.5px; color: #78716C;">
-  This document carries full field inspection logs, asset rosters, and statutory Form-B maintenance declarations. If any corrective actions are highlighted, please contact our team to schedule required rectifications.
+  This document carries full field inspection logs, asset rosters, and statutory Form-B maintenance declarations. No login is required to open or download the links above.
 </p>
   `.trim();
 
@@ -646,7 +665,7 @@ ${message ? `Note from Agency:\n${message}\n\n` : ''}
 Premises: ${buildingName}
 Report Ref: ${reportRef}
 Attached File: ${pdfFilename} (${Math.round(pdfBuffer.length / 1024)} KB)
-Verify Report: https://vigilamc.com/verify/${encodeURIComponent(reportRef)}
+${viewReportUrl ? `View Report Online (no login required): ${viewReportUrl}\n` : ''}${downloadPdfUrl ? `Download PDF Report: ${downloadPdfUrl}\n` : ''}Verify Report: https://vigilamc.com/verify/${encodeURIComponent(reportRef)}
 
 This document carries full field inspection logs, asset rosters, and statutory Form-B declarations.
   `.trim();

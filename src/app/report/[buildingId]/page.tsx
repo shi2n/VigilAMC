@@ -15,6 +15,8 @@ import {
 } from '@/lib/dates';
 import {
   Printer,
+  Download,
+  Loader2,
   ArrowLeft,
   ShieldCheck,
   CheckCircle2,
@@ -95,6 +97,7 @@ export default function ComplianceReportPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const buildingId = (params?.buildingId as string) || '';
+  const urlToken = searchParams?.get('token') || '';
 
   const [selectedReportType, setSelectedReportType] = useState<ReportTypeCode>(
     ((searchParams?.get('reportType') as ReportTypeCode) || 'FIRE_SAFETY_INSPECTION_REPORT')
@@ -105,6 +108,7 @@ export default function ComplianceReportPage() {
 
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Client delivery & Jurisdiction Reference Editor state
@@ -150,6 +154,7 @@ export default function ComplianceReportPage() {
         const qs = new URLSearchParams();
         if (rType) qs.set('reportType', rType);
         if (jur) qs.set('jurisdiction', jur);
+        if (urlToken) qs.set('token', urlToken);
 
         const res = await fetch(`/api/report/${encodeURIComponent(buildingId)}?${qs.toString()}`);
         const json = await res.json().catch(() => ({}));
@@ -195,7 +200,7 @@ export default function ComplianceReportPage() {
         setLoading(false);
       }
     },
-    [buildingId, selectedReportType, selectedJurisdiction]
+    [buildingId, selectedReportType, selectedJurisdiction, urlToken]
   );
 
   useEffect(() => {
@@ -258,12 +263,61 @@ export default function ComplianceReportPage() {
     window.print();
   };
 
+  const activeShareToken = data?.shareToken || urlToken || '';
+  const isSharedView =
+    data?.accessMode === 'shared' ||
+    (Boolean(urlToken) && data?.accessMode !== 'agency');
+
   const getReportUrl = () => {
     const origin = typeof window !== 'undefined' ? window.location.origin : SITE_CONFIG.SITE_URL;
     const qs = new URLSearchParams();
     if (selectedReportType) qs.set('reportType', selectedReportType);
     if (selectedJurisdiction) qs.set('jurisdiction', selectedJurisdiction);
+    if (activeShareToken) qs.set('token', activeShareToken);
     return `${origin}/report/${buildingId}${qs.toString() ? `?${qs.toString()}` : ''}`;
+  };
+
+  const getDownloadPdfUrl = () => {
+    const qs = new URLSearchParams();
+    if (selectedReportType) qs.set('reportType', selectedReportType);
+    if (selectedJurisdiction) qs.set('jurisdiction', selectedJurisdiction);
+    if (activeShareToken) qs.set('token', activeShareToken);
+    return `/api/report/${encodeURIComponent(buildingId)}/pdf${qs.toString() ? `?${qs.toString()}` : ''}`;
+  };
+
+  const handleDownloadPdf = async () => {
+    if (downloadingPdf || !buildingId) return;
+    try {
+      setDownloadingPdf(true);
+      const res = await fetch(getDownloadPdfUrl(), {
+        method: 'GET',
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || `Failed to download PDF (HTTP ${res.status})`);
+      }
+
+      const blob = await res.blob();
+      const disposition = res.headers.get('content-disposition') || '';
+      const filenameMatch = disposition.match(/filename="?([^"]+)"?/i);
+      const fallbackSlug = (data?.building?.name || 'Building').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const filename = filenameMatch?.[1] || `Form-B-Report-${fallbackSlug}.pdf`;
+
+      const objectUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => window.URL.revokeObjectURL(objectUrl), 1000);
+      showToast('Form-B PDF report downloaded');
+    } catch (err: any) {
+      showToast(err?.message || 'Could not download Form-B PDF. Please retry.', 'error');
+    } finally {
+      setDownloadingPdf(false);
+    }
   };
 
   const getVerifyUrl = () => {
@@ -510,7 +564,9 @@ export default function ComplianceReportPage() {
           </div>
           <h2 className="text-lg font-extrabold text-slate-900">Unable to Load Inspection Report</h2>
           <p className="text-xs text-slate-600 leading-relaxed">
-            {error || 'This building report could not be found or generated right now.'}
+            {urlToken && error?.toLowerCase().includes('unauthorized')
+              ? 'This report link has expired or is invalid. Please ask your fire safety service agency for a fresh link.'
+              : error || 'This building report could not be found or generated right now.'}
           </p>
           <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
             <button
@@ -520,13 +576,15 @@ export default function ComplianceReportPage() {
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Retry</span>
             </button>
-            <Link
-              href="/dashboard"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition-all"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Back to Dashboard</span>
-            </Link>
+            {!urlToken && (
+              <Link
+                href="/dashboard"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition-all"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to Dashboard</span>
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -588,6 +646,47 @@ export default function ComplianceReportPage() {
         data-testid="report-glass-action-bar"
         className="no-print print:hidden max-w-[210mm] mx-auto mb-6 sticky top-3 z-40 glass-panel-dense rounded-xl p-3 sm:px-4 space-y-3"
       >
+        {isSharedView ? (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-[#FFF0E6] border border-[#FED7AA] flex items-center justify-center text-[#EA580C] shrink-0">
+                <FileText className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-extrabold text-[#1C1917] truncate">
+                  {building?.name || 'Form-B Inspection Report'}
+                </div>
+                <div className="text-[11px] text-[#44403C] truncate">
+                  {company?.name || 'Fire Safety Service Agency'} &bull; Ref: {report?.reportNumber || 'VAMC-RPT'}
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-testid="report-download-pdf-btn"
+                disabled={downloadingPdf}
+                onClick={handleDownloadPdf}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gradient-to-r from-[#EA580C] to-[#C2410C] hover:from-[#C2410C] hover:to-[#9A3412] text-white font-extrabold text-xs shadow-md transition-all cursor-pointer disabled:opacity-70"
+              >
+                {downloadingPdf ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Download className="w-3.5 h-3.5 stroke-[2.2]" />
+                )}
+                <span>{downloadingPdf ? 'Preparing PDF...' : 'Download PDF'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1C1917] hover:bg-slate-800 text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5 stroke-[2.2]" />
+                <span>Print Report</span>
+              </button>
+            </div>
+          </div>
+        ) : (
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Left: Back + Selectors */}
           <div className="flex items-center gap-2 flex-wrap">
@@ -664,7 +763,7 @@ export default function ComplianceReportPage() {
               type="button"
               onClick={handleSendWhatsApp}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
-              title="Send report link on WhatsApp"
+              title="Send client-accessible report link on WhatsApp"
             >
               <MessageCircle className="w-3.5 h-3.5" />
               <span>WhatsApp</span>
@@ -674,7 +773,7 @@ export default function ComplianceReportPage() {
               type="button"
               onClick={handleSendEmail}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
-              title="Email report to client"
+              title="Email client-accessible report link"
             >
               <Mail className="w-3.5 h-3.5" />
               <span>Email</span>
@@ -684,7 +783,7 @@ export default function ComplianceReportPage() {
               type="button"
               onClick={handleCopyClientLink}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-semibold text-xs transition-all cursor-pointer"
-              title="Copy direct report link"
+              title="Copy client-accessible report link"
             >
               {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copiedLink ? 'Copied ✓' : 'Copy Link'}</span>
@@ -703,10 +802,26 @@ export default function ComplianceReportPage() {
               type="button"
               onClick={() => setEmailModalOpen(true)}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#EA580C] to-[#C2410C] hover:from-[#C2410C] hover:to-[#9A3412] text-white font-extrabold text-xs shadow-md transition-all cursor-pointer"
-              title="Email Form B report directly to client"
+              title="Email Form B PDF report directly to client"
             >
               <Mail className="w-3.5 h-3.5" />
               <span>Email to Client</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="report-download-pdf-btn"
+              disabled={downloadingPdf}
+              onClick={handleDownloadPdf}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white hover:bg-[#FFF0E6] text-[#1C1917] border border-[#FED7AA] font-extrabold text-xs shadow-xs transition-all cursor-pointer disabled:opacity-70"
+              title="Download Form-B PDF directly"
+            >
+              {downloadingPdf ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#EA580C]" />
+              ) : (
+                <Download className="w-3.5 h-3.5 text-[#EA580C] stroke-[2.2]" />
+              )}
+              <span>{downloadingPdf ? 'Downloading...' : 'Download PDF'}</span>
             </button>
 
             <button
@@ -719,6 +834,7 @@ export default function ComplianceReportPage() {
             </button>
           </div>
         </div>
+        )}
 
         {/* Inline Jurisdiction & FSC / Fire NOC Reference Editor */}
         {showJurisdictionEditor && (

@@ -27,6 +27,11 @@ import {
   signInspectionRecords,
   signWorkOrderRecords,
 } from '@/lib/evidencePhotos';
+import {
+  extractShareTokenFromRequest,
+  signReportShareToken,
+  verifyReportShareToken,
+} from '@/lib/reportShareToken';
 
 export const dynamic = 'force-dynamic';
 
@@ -111,18 +116,29 @@ export async function GET(
       return NextResponse.json({ error: 'Building not found' }, { status: 404 });
     }
 
-    // Strict Authentication & Tenant/Portal Isolation Check:
-    // Require either an authenticated agency actor (owning the building's org, or founder)
-    // OR an authenticated Client Portal user whose clientOrgId owns this building.
+    // Strict Authentication & Tenant/Portal/Share Isolation Check:
+    // Require either an authenticated agency actor (owning the building's org, or founder),
+    // an authenticated Client Portal user whose clientOrgId owns this building,
+    // OR a cryptographically signed client share token scoped to this building + organization.
     const auth = await getCurrentUser(request, { skipSubscription: true }).catch(() => null);
     const portalActor = !auth ? await getPortalActor(request).catch(() => null) : null;
+    const rawShareToken = extractShareTokenFromRequest(request);
+    const sharedPayload =
+      !auth && !portalActor && rawShareToken
+        ? verifyReportShareToken(rawShareToken, building.id, building.organizationId)
+        : null;
 
-    if (!auth && !portalActor) {
+    if (!auth && !portalActor && !sharedPayload) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const isFounder = Boolean(auth && isFounderOwner(auth.user?.email));
     let isAgencyActor = false;
+    const accessMode: 'agency' | 'portal' | 'shared' = auth
+      ? 'agency'
+      : portalActor
+      ? 'portal'
+      : 'shared';
 
     if (auth) {
       if (!isFounder && (!auth.organization?.id || auth.organization.id !== building.organizationId)) {
@@ -650,7 +666,17 @@ export async function GET(
           })
           .catch(() => null);
 
+    const issuedShareToken =
+      accessMode === 'shared' && rawShareToken
+        ? rawShareToken
+        : signReportShareToken({
+            buildingId: building.id,
+            organizationId: building.organizationId,
+          }).token;
+
     return NextResponse.json({
+      accessMode,
+      shareToken: issuedShareToken,
       company,
       signatoryName,
       reportMetadata: {
