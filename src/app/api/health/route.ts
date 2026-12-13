@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { isSmtpConfigured } from '@/lib/email';
+import { isEmailConfigured } from '@/lib/email';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -12,7 +12,7 @@ export async function GET() {
       {
         status: 'ok',
         region: process.env.VERCEL_REGION || 'local',
-        emailConfigured: isSmtpConfigured(),
+        emailConfigured: isEmailConfigured(),
         timestamp: new Date().toISOString(),
       },
       {

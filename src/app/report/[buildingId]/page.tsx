@@ -132,6 +132,7 @@ export default function ComplianceReportPage() {
   const [copiedLink, setCopiedLink] = useState(false);
   const [clipboardFallbackUrl, setClipboardFallbackUrl] = useState<string | null>(null);
   const [emailModalOpen, setEmailModalOpen] = useState(false);
+  const [emailModalMode, setEmailModalMode] = useState<'client' | 'custom'>('client');
   const [lightboxPhoto, setLightboxPhoto] = useState<EvidencePhotoItem | null>(null);
   const [brokenReportPhotoIdx, setBrokenReportPhotoIdx] = useState<Record<number, boolean>>({});
 
@@ -369,33 +370,9 @@ export default function ComplianceReportPage() {
     showToast('Opening WhatsApp with report summary...');
   };
 
-  const handleSendEmail = async () => {
-    const url = getReportUrl();
-    const bldgName = data?.building?.name || 'Client Facility';
-    const agencyName = data?.company?.name || 'Fire Safety Service Agency';
-    const reportTitle = data?.reportMetadata?.reportTypeName || 'Form-B Fire Safety Inspection Report';
-
-    const subject = `${reportTitle} — ${bldgName} (${data?.report?.reportNumber || 'VAMC-RPT'})`;
-    const body = [
-      `Dear ${data?.building?.client?.contactPerson || data?.building?.client?.name || 'Facility Manager'},`,
-      ``,
-      `Please find below the ${reportTitle} for ${bldgName}.`,
-      ``,
-      `Facility: ${bldgName} (${data?.building?.address || ''})`,
-      `Servicing Agency: ${agencyName}`,
-      `Report Reference ID: ${data?.report?.reportNumber || 'VAMC-RPT'}`,
-      ``,
-      `Click below to view and print the Form-B report:`,
-      url,
-      ``,
-      `Regards,`,
-      `${data?.signatoryName || data?.company?.contactPerson || 'Authorized Agency Representative'}`,
-      `${agencyName}`,
-    ].join('\n');
-
-    const mailto = `mailto:${encodeURIComponent(clientEmail.trim())}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    window.location.href = mailto;
-    showToast('Report link copied & email draft opened!');
+  const handleSendEmail = () => {
+    setEmailModalMode('custom');
+    setEmailModalOpen(true);
   };
 
   const company = data?.company || {};
@@ -757,7 +734,7 @@ export default function ComplianceReportPage() {
               type="button"
               onClick={handleSendEmail}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
-              title="Email client-accessible report link"
+              title="Send Form B report to any email address"
             >
               <Mail className="w-3.5 h-3.5" />
               <span>Email</span>
@@ -784,7 +761,10 @@ export default function ComplianceReportPage() {
 
             <button
               type="button"
-              onClick={() => setEmailModalOpen(true)}
+              onClick={() => {
+                setEmailModalMode('client');
+                setEmailModalOpen(true);
+              }}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#EA580C] to-[#C2410C] hover:from-[#C2410C] hover:to-[#9A3412] text-white font-extrabold text-xs shadow-md transition-all cursor-pointer"
               title="Email Form B PDF report directly to client"
             >
@@ -1573,8 +1553,9 @@ export default function ComplianceReportPage() {
           buildingName={building.name}
           clientEmail={clientEmail || building.client?.email || null}
           clientName={building.client?.name || null}
+          mode={emailModalMode}
           onSuccess={() => {
-            showToast('Form B Report PDF successfully emailed to client!');
+            showToast('Form B Report PDF successfully emailed!');
           }}
         />
       )}
