@@ -54,6 +54,7 @@ export async function GET(
               licenseNumber: true,
               clientPortalEnabled: true,
               publicVerificationEnabled: true,
+              jurisdictionV2Enabled: true,
               plan: true,
               monthlyPrice: true,
               subscriptionStatus: true,
@@ -281,6 +282,7 @@ export async function GET(
                 ...user.organization,
                 clientPortalEnabled: Boolean(user.organization.clientPortalEnabled),
                 publicVerificationEnabled: Boolean(user.organization.publicVerificationEnabled),
+                jurisdictionV2Enabled: Boolean(user.organization.jurisdictionV2Enabled),
                 counts: {
                   ...user.organization._count,
                   technicians: technicians.length,

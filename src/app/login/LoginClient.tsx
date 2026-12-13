@@ -31,6 +31,10 @@ import type { Session, User as SupabaseUser } from '@supabase/supabase-js';
 import { SITE_CONFIG } from '@/lib/siteConfig';
 import { isIosApp, useWebPurchaseAllowed } from '@/lib/native/nativeBridge';
 import { toast } from 'sonner';
+import { ServiceAreaPicker } from '@/components/jurisdiction/ServiceAreaPicker';
+import { isJurisdictionV2EnvEnabled } from '@/lib/jurisdiction/feature-flag';
+import { getStateRule } from '@/lib/jurisdiction/rules';
+import type { ServiceAreaInput } from '@/lib/jurisdiction/service-areas';
 
 export type LoginAuthMode =
   | 'SIGN_IN'
@@ -69,7 +73,9 @@ export default function LoginClient({
   const [phone, setPhone] = useState('');
   const [city, setCity] = useState('');
   const [stateName, setStateName] = useState('');
+  const [serviceAreas, setServiceAreas] = useState<ServiceAreaInput[]>([]);
   const [licenseNumber, setLicenseNumber] = useState('');
+  const jurisdictionV2AtSignup = isJurisdictionV2EnvEnabled();
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -414,9 +420,21 @@ export default function LoginClient({
       return;
     }
 
+    if (jurisdictionV2AtSignup && serviceAreas.length === 0) {
+      setErrorMsg('Please select at least 1 operating state and 1 city.');
+      return;
+    }
+
     setErrorMsg(null);
     setSuccessMsg(null);
     setLoading(true);
+
+    const hqPick = serviceAreas.find((a) => a.isHq) ?? serviceAreas[0];
+    const resolvedCity = jurisdictionV2AtSignup && hqPick ? hqPick.cityName : city.trim();
+    const resolvedState =
+      jurisdictionV2AtSignup && hqPick
+        ? getStateRule(hqPick.stateCode)?.name ?? hqPick.stateCode
+        : stateName.trim();
 
     try {
       let sessionData = (await supabase.auth.getSession()).data?.session ?? null;
@@ -439,8 +457,9 @@ export default function LoginClient({
           agencyName: cleanCompany,
           companyName: cleanCompany,
           phone: cleanPhone,
-          city: city.trim(),
-          state: stateName.trim(),
+          city: resolvedCity,
+          state: resolvedState,
+          ...(jurisdictionV2AtSignup ? { serviceAreas } : {}),
           licenseNumber: licenseNumber.trim(),
           completeProfile: true,
         }),
@@ -497,9 +516,21 @@ export default function LoginClient({
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (jurisdictionV2AtSignup && serviceAreas.length === 0) {
+      setErrorMsg('Please select at least 1 operating state and 1 city.');
+      return;
+    }
+
     setErrorMsg(null);
     setSuccessMsg(null);
     setLoading(true);
+
+    const hqPick = serviceAreas.find((a) => a.isHq) ?? serviceAreas[0];
+    const resolvedCity = jurisdictionV2AtSignup && hqPick ? hqPick.cityName : city.trim();
+    const resolvedState =
+      jurisdictionV2AtSignup && hqPick
+        ? getStateRule(hqPick.stateCode)?.name ?? hqPick.stateCode
+        : stateName.trim();
 
     try {
       const rawIdentifier = email.trim();
@@ -1765,40 +1796,49 @@ export default function LoginClient({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label
-                        htmlFor="profile-city"
-                        className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-1.5"
-                      >
-                        City
-                      </label>
-                      <input
-                        id="profile-city"
-                        type="text"
-                        placeholder="e.g. Mumbai"
-                        value={city}
-                        onChange={(e) => setCity(e.target.value)}
-                        className="w-full min-h-[44px] px-3.5 py-2.5 text-sm text-[#1C1917] bg-white rounded-xl border border-[#DCE7F2] focus:outline-none focus:ring-2 focus:ring-[#EA580C] focus:border-transparent transition-all placeholder:text-stone-400"
-                      />
+                  {jurisdictionV2AtSignup ? (
+                    <ServiceAreaPicker
+                      value={serviceAreas}
+                      onChange={setServiceAreas}
+                      disabled={loading}
+                      compact
+                    />
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label
+                          htmlFor="profile-city"
+                          className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-1.5"
+                        >
+                          City
+                        </label>
+                        <input
+                          id="profile-city"
+                          type="text"
+                          placeholder="e.g. Mumbai"
+                          value={city}
+                          onChange={(e) => setCity(e.target.value)}
+                          className="w-full min-h-[44px] px-3.5 py-2.5 text-sm text-[#1C1917] bg-white rounded-xl border border-[#DCE7F2] focus:outline-none focus:ring-2 focus:ring-[#EA580C] focus:border-transparent transition-all placeholder:text-stone-400"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="profile-state"
+                          className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-1.5"
+                        >
+                          State
+                        </label>
+                        <input
+                          id="profile-state"
+                          type="text"
+                          placeholder="e.g. Maharashtra"
+                          value={stateName}
+                          onChange={(e) => setStateName(e.target.value)}
+                          className="w-full min-h-[44px] px-3.5 py-2.5 text-sm text-[#1C1917] bg-white rounded-xl border border-[#DCE7F2] focus:outline-none focus:ring-2 focus:ring-[#EA580C] focus:border-transparent transition-all placeholder:text-stone-400"
+                        />
+                      </div>
                     </div>
-                    <div>
-                      <label
-                        htmlFor="profile-state"
-                        className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-1.5"
-                      >
-                        State
-                      </label>
-                      <input
-                        id="profile-state"
-                        type="text"
-                        placeholder="e.g. Maharashtra"
-                        value={stateName}
-                        onChange={(e) => setStateName(e.target.value)}
-                        className="w-full min-h-[44px] px-3.5 py-2.5 text-sm text-[#1C1917] bg-white rounded-xl border border-[#DCE7F2] focus:outline-none focus:ring-2 focus:ring-[#EA580C] focus:border-transparent transition-all placeholder:text-stone-400"
-                      />
-                    </div>
-                  </div>
+                  )}
 
                   <div>
                     <label

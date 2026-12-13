@@ -5,6 +5,14 @@ import { checkPlanLimit } from '@/lib/plans';
 import { ensureR2PhotoUrl } from '@/lib/r2';
 import { EVIDENCE_NO_STORE_HEADERS, signEquipmentRecords } from '@/lib/evidencePhotos';
 import { getCalendarDayDiff, parseCalendarDateToUtc, addCalendarMonths } from '@/lib/dateUtils';
+import { isJurisdictionV2Enabled } from '@/lib/jurisdiction/feature-flag';
+import {
+  validateAssetTagPattern,
+  validateEquipmentLocation,
+  validateEquipmentNextDueDate,
+  validateEquipmentSpec,
+} from '@/lib/jurisdiction/equipment-validation';
+import { sanitizeEquipmentCapacityForType } from '@/lib/jurisdiction/bulk-import';
 
 export const dynamic = 'force-dynamic';
 
@@ -164,6 +172,35 @@ export async function POST(request: Request) {
       parseCalendarDateToUtc(addCalendarMonths(serviceDateObj, intervalMos))!;
     const derivedStatus = deriveEquipmentDbStatus(nextDueObj);
 
+    const v2Enabled = isJurisdictionV2Enabled(auth.organization);
+    const resolvedType = type || 'Fire Extinguisher';
+
+    if (v2Enabled) {
+      const specCheck = validateEquipmentSpec(resolvedType, capacity);
+      if (!specCheck.ok) {
+        return NextResponse.json({ error: specCheck.error }, { status: 400 });
+      }
+      const dueCheck = validateEquipmentNextDueDate(
+        lastServiceDate || serviceDateObj,
+        intervalMos,
+        nextDueDate,
+        body.manualDueReason
+      );
+      if (!dueCheck.ok) {
+        return NextResponse.json({ error: dueCheck.error }, { status: 400 });
+      }
+      if (isSingle) {
+        const locCheck = validateEquipmentLocation(location);
+        if (!locCheck.ok) {
+          return NextResponse.json({ error: locCheck.error }, { status: 400 });
+        }
+        const tagCheck = validateAssetTagPattern(resolvedType, qrCode, true);
+        if (!tagCheck.ok) {
+          return NextResponse.json({ error: tagCheck.error }, { status: 400 });
+        }
+      }
+    }
+
     // Single Equipment Creation
     if (isSingle) {
       if (!qrCode) {
@@ -195,8 +232,10 @@ export async function POST(request: Request) {
           organizationId: auth.organization.id,
           buildingId: building.id,
           qrCode: qrCode.trim().toUpperCase(),
-          type: type || 'Fire Extinguisher',
-          capacity: capacity || 'ABC Dry Powder 6kg',
+          type: resolvedType,
+          capacity: v2Enabled
+            ? sanitizeEquipmentCapacityForType(resolvedType, capacity)
+            : capacity || 'ABC Dry Powder 6kg',
           location: location || 'Ground Floor Landing',
           lastServiceDate: serviceDateObj,
           nextDueDate: nextDueObj,
@@ -267,8 +306,10 @@ export async function POST(request: Request) {
           organizationId: auth.organization.id,
           buildingId: building.id,
           qrCode: tag,
-          type: type || 'Fire Extinguisher',
-          capacity: capacity || 'ABC Dry Powder 6kg',
+          type: resolvedType,
+          capacity: v2Enabled
+            ? sanitizeEquipmentCapacityForType(resolvedType, capacity)
+            : capacity || 'ABC Dry Powder 6kg',
           location: loc,
           lastServiceDate: serviceDateObj,
           nextDueDate: nextDueObj,

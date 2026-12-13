@@ -20,6 +20,9 @@ import {
   DEFAULT_LEGAL_REFERENCES,
 } from '@/lib/compliance-engine';
 import { todayCalendarDateString, addCalendarMonths, parseCalendarDate } from '@/lib/dates';
+import { isJurisdictionV2Enabled } from '@/lib/jurisdiction/feature-flag';
+import { resolveJurisdiction } from '@/lib/jurisdiction/resolve';
+import { allocateReportRefNumber } from '@/lib/jurisdiction/ref-number';
 import {
   EVIDENCE_NO_STORE_HEADERS,
   resolveSignedEvidenceUrlMap,
@@ -367,14 +370,36 @@ export async function GET(
       now,
     });
 
-    // Step 2: Resolve Report Type & Naming
+    // Step 2 & 3: Jurisdiction V2 (server-resolved, ignores query params) vs Legacy (flag OFF)
+    const v2Enabled = isJurisdictionV2Enabled(building.organization || auth?.organization);
+    const orgCredentialsForV2 = v2Enabled && building.organizationId
+      ? await (db as any).agencyCredential
+          .findMany({
+            where: { organizationId: building.organizationId },
+            select: { stateCode: true, licenseNumber: true, expiryDate: true, verificationStatus: true },
+          })
+          .catch(() => [])
+      : [];
+
+    const resolvedV2 = v2Enabled
+      ? resolveJurisdiction(
+          building,
+          {
+            ...(building.organization || company || {}),
+            agencyCredentials: orgCredentialsForV2,
+          },
+          now
+        )
+      : null;
+
+    // Legacy Step 2 & 3 (only used when jurisdictionV2 is OFF)
     const reportTypeObj =
       REPORT_TYPES[requestedReportType] || REPORT_TYPES.FIRE_SAFETY_INSPECTION_REPORT;
 
-    // Step 3 & 12: Resolve Jurisdiction Configuration (Delhi, UP Noida, Haryana Gurugram, General)
     const detectedJurisdiction = detectJurisdictionFromBuilding(building);
-    const activeJurisdictionCode: JurisdictionCode =
-      requestedJurisdiction && requestedJurisdiction in JURISDICTIONS
+    const activeJurisdictionCode: JurisdictionCode = v2Enabled && resolvedV2
+      ? (resolvedV2.legacyCode as JurisdictionCode)
+      : requestedJurisdiction && requestedJurisdiction in JURISDICTIONS
         ? requestedJurisdiction
         : detectedJurisdiction;
     const jurisdictionConfig = JURISDICTIONS[activeJurisdictionCode];
@@ -564,16 +589,43 @@ export async function GET(
       })
       .catch(() => 0);
 
-    // Step 2: Generate non-Form-B Report Reference Number
-    const reportNumber = `VAMC-RPT/${activeJurisdictionCode}/${now.getFullYear()}/${building.id.slice(-5).toUpperCase()}`;
+    // Step 2: Generate Report Reference Number (sequential per org+state+period in V2; legacy unchanged when flag OFF)
     const todayStr = todayCalendarDateString();
     const cycleEndStr = addCalendarMonths(todayStr, 6);
     const startCal = parseCalendarDate(todayStr);
     const endCal = parseCalendarDate(cycleEndStr);
     const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const cyclePeriod = startCal && endCal
+    const legacyCyclePeriod = startCal && endCal
       ? `${monthNames[startCal.month - 1]} ${startCal.year} - ${monthNames[endCal.month - 1]} ${endCal.year}`
       : 'Current Cycle';
+
+    const cyclePeriod = v2Enabled && resolvedV2 ? resolvedV2.period.label : legacyCyclePeriod;
+
+    let reportNumber = `VAMC-RPT/${activeJurisdictionCode}/${now.getFullYear()}/${building.id.slice(-5).toUpperCase()}`;
+    if (v2Enabled && resolvedV2 && building.organizationId) {
+      const existingPeriodReport = await (db as any).inspectionReport
+        .findFirst({
+          where: {
+            buildingId: building.id,
+            organizationId: building.organizationId,
+            templateKey: resolvedV2.templateKey,
+            reportingPeriod: resolvedV2.period.label,
+          },
+          select: { reportReferenceId: true },
+        })
+        .catch(() => null);
+
+      if (existingPeriodReport?.reportReferenceId) {
+        reportNumber = existingPeriodReport.reportReferenceId;
+      } else {
+        reportNumber = await allocateReportRefNumber(db, {
+          organizationId: building.organizationId,
+          stateCode: resolvedV2.stateCode || 'GEN',
+          periodCode: resolvedV2.period.periodCode,
+          refFormat: resolvedV2.refFormat,
+        });
+      }
+    }
 
     const integrityHash = computeReportIntegrityHash({
       reportReferenceId: reportNumber,
@@ -633,11 +685,28 @@ export async function GET(
               organizationId: building.organizationId || null,
               buildingId: building.id,
               reportReferenceId: reportNumber,
-              reportType: reportTypeObj.code,
-              reportTitle: reportTypeObj.title,
-              reportSubtitle: reportTypeObj.subtitle,
+              reportType: v2Enabled && resolvedV2 ? resolvedV2.templateKey : reportTypeObj.code,
+              reportTitle: v2Enabled && resolvedV2 ? resolvedV2.title : reportTypeObj.title,
+              reportSubtitle: v2Enabled && resolvedV2 ? resolvedV2.subtitle : reportTypeObj.subtitle,
               jurisdictionCode: activeJurisdictionCode,
-              templateVersion: '2.0.0',
+              ...(v2Enabled && resolvedV2
+                ? {
+                    stateCode: resolvedV2.stateCode,
+                    rulesVersion: resolvedV2.rulesVersion,
+                    templateKey: resolvedV2.templateKey,
+                    periodFrom: resolvedV2.period.from,
+                    periodTo: resolvedV2.period.to,
+                    resolvedSnapshotJson: JSON.stringify({
+                      stateCode: resolvedV2.stateCode,
+                      templateKey: resolvedV2.templateKey,
+                      title: resolvedV2.title,
+                      period: resolvedV2.period,
+                      rulesVersion: resolvedV2.rulesVersion,
+                      isDraft: resolvedV2.isDraft,
+                    }),
+                  }
+                : {}),
+              templateVersion: v2Enabled && resolvedV2 ? resolvedV2.rulesVersion : '2.0.0',
               reportingPeriod: cyclePeriod,
               inspectionStatus: complianceResult.reportStatus,
               compliancePercentage: complianceResult.compliancePercentage,
@@ -690,18 +759,54 @@ export async function GET(
     return NextResponse.json({
       accessMode,
       shareToken: issuedShareToken,
+      jurisdictionV2Enabled: v2Enabled,
+      ...(v2Enabled && resolvedV2
+        ? {
+            jurisdiction: {
+              supported: resolvedV2.supported,
+              stateCode: resolvedV2.stateCode,
+              stateName: resolvedV2.stateName,
+              title: resolvedV2.title,
+              subtitle: resolvedV2.subtitle,
+              templateKey: resolvedV2.templateKey,
+              isStatutory: resolvedV2.isStatutory,
+              isDraft: resolvedV2.isDraft,
+              draftReason: resolvedV2.draftReason,
+              banner: resolvedV2.banner,
+              disclaimer: resolvedV2.disclaimer,
+              period: resolvedV2.period,
+              dueDate: resolvedV2.dueDateIso,
+              dueDateLabel: resolvedV2.dueDateLabel,
+              citations: resolvedV2.citations,
+              signatoryBlocks: resolvedV2.signatoryBlocks,
+              missing: resolvedV2.missing,
+              blocked: resolvedV2.blocked,
+              blockReasons: resolvedV2.blockReasons,
+              warnings: resolvedV2.warnings,
+              rulesVersion: resolvedV2.rulesVersion,
+              refFormat: resolvedV2.refFormat,
+              statutoryText: resolvedV2.statutoryText,
+              forbiddenElements: resolvedV2.forbiddenElements,
+              annexures: resolvedV2.annexures,
+              checks: resolvedV2.checks,
+              resolvedLicenceNumber: resolvedV2.resolvedLicenceNumber,
+              verificationStatus: resolvedV2.verificationStatus,
+              todoVerify: resolvedV2.todoVerify,
+            },
+          }
+        : {}),
       company,
       signatoryName,
       reportMetadata: {
         reportReferenceId: reportNumber,
-        reportType: reportTypeObj.code,
-        reportTypeName: reportTypeObj.name,
-        reportTitle: reportTypeObj.title,
-        reportSubtitle: reportTypeObj.subtitle,
+        reportType: v2Enabled && resolvedV2 ? resolvedV2.templateKey : reportTypeObj.code,
+        reportTypeName: v2Enabled && resolvedV2 ? resolvedV2.title : reportTypeObj.name,
+        reportTitle: v2Enabled && resolvedV2 ? resolvedV2.title : reportTypeObj.title,
+        reportSubtitle: v2Enabled && resolvedV2 ? resolvedV2.subtitle : reportTypeObj.subtitle,
         jurisdictionCode: activeJurisdictionCode,
         detectedJurisdictionCode: detectedJurisdiction,
         jurisdiction: jurisdictionConfig,
-        templateVersion: inspectionReportRecord?.templateVersion || '2.0.0',
+        templateVersion: inspectionReportRecord?.templateVersion || (v2Enabled && resolvedV2 ? resolvedV2.rulesVersion : '2.0.0'),
         generatedAt: now.toISOString(),
         reportingPeriod: cyclePeriod,
         integrityHash,

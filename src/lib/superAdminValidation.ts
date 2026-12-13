@@ -221,8 +221,12 @@ export const updateCouponSchema = z
 export const updateOrgFeaturesSchema = z.object({
   clientPortalEnabled: z.boolean().optional(),
   publicVerificationEnabled: z.boolean().optional(),
+  jurisdictionV2Enabled: z.boolean().optional(),
 }).refine(
-  (d) => d.clientPortalEnabled !== undefined || d.publicVerificationEnabled !== undefined,
+  (d) =>
+    d.clientPortalEnabled !== undefined ||
+    d.publicVerificationEnabled !== undefined ||
+    d.jurisdictionV2Enabled !== undefined,
   { message: 'Provide at least one feature flag to update.' }
 );
 

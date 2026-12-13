@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
 import { detectJurisdictionFromBuilding } from '@/lib/compliance-engine';
+import { isJurisdictionV2Enabled } from '@/lib/jurisdiction/feature-flag';
+import { normalizeBuildingJurisdictionInput } from '@/lib/jurisdiction/building-input';
 import { calendarDayDiff, fromDbDate, todayCalendarDateString } from '@/lib/dates';
 
 export const dynamic = 'force-dynamic';
@@ -142,13 +144,41 @@ export async function POST(request: Request) {
       },
     });
 
+    const v2Enabled = isJurisdictionV2Enabled(auth.organization);
+    const hasV2Fields =
+      body.stateCode !== undefined ||
+      body.pincode !== undefined ||
+      body.district !== undefined ||
+      body.fscDate !== undefined ||
+      body.stateFields !== undefined;
+
+    let v2Data: ReturnType<typeof normalizeBuildingJurisdictionInput> | null = null;
+    if (v2Enabled || hasV2Fields) {
+      const orgAreas = await (db as any).agencyServiceArea
+        .findMany({
+          where: { organizationId: auth.organization.id },
+          select: { stateCode: true },
+        })
+        .catch(() => []);
+      const serviceStates = Array.from(
+        new Set(orgAreas.map((a: any) => String(a.stateCode)))
+      ) as string[];
+
+      v2Data = normalizeBuildingJurisdictionInput(body, serviceStates);
+      if (!v2Data.ok) {
+        return NextResponse.json({ error: v2Data.error }, { status: 400 });
+      }
+    }
+
     const detectedJurisdiction =
-      jurisdictionCode ||
-      detectJurisdictionFromBuilding({
-        city,
-        state,
-        address,
-      });
+      v2Data?.ok
+        ? v2Data.data.jurisdictionCode
+        : jurisdictionCode ||
+          detectJurisdictionFromBuilding({
+            city,
+            state,
+            address,
+          });
 
     const building = await (db as any).building.create({
       data: {
@@ -156,19 +186,59 @@ export async function POST(request: Request) {
         clientId: client.id,
         name: name.trim(),
         address: (address || city || 'Facility Address').trim(),
-        city: city ? String(city).trim() : null,
-        state: state ? String(state).trim() : null,
+        city: v2Data?.ok ? v2Data.data.city : city ? String(city).trim() : null,
+        state: v2Data?.ok ? v2Data.data.state : state ? String(state).trim() : null,
+        ...(v2Data?.ok
+          ? {
+              stateCode: v2Data.data.stateCode,
+              pincode: v2Data.data.pincode,
+              district: v2Data.data.district,
+              jurisdictionSource: v2Data.data.jurisdictionSource,
+              jurisdictionNeedsReview: v2Data.data.jurisdictionNeedsReview,
+              fscDate: v2Data.data.fscDate,
+              ...(v2Data.data.stateFields !== null
+                ? { stateFields: v2Data.data.stateFields }
+                : {}),
+            }
+          : {}),
         occupancyType: occupancyType ? String(occupancyType).trim() : null,
         buildingHeight: buildingHeight ? String(buildingHeight).trim() : null,
         localAuthority: localAuthority ? String(localAuthority).trim() : null,
         jurisdictionCode: detectedJurisdiction,
         fscNumber: fscNumber ? String(fscNumber).trim() : null,
-        fscValidityDate: fscValidityDate ? new Date(fscValidityDate) : null,
+        fscValidityDate: v2Data?.ok
+          ? v2Data.data.fscValidityDate
+          : fscValidityDate
+            ? new Date(fscValidityDate)
+            : null,
         fireNocNumber: fireNocNumber ? String(fireNocNumber).trim() : null,
-        fireNocIssueDate: fireNocIssueDate ? new Date(fireNocIssueDate) : null,
-        fireNocExpiryDate: fireNocExpiryDate ? new Date(fireNocExpiryDate) : null,
-        complianceCycle: 'Half-Yearly',
-        nextFilingDueDate: nocExpiryDate ? new Date(nocExpiryDate) : new Date(Date.now() + 180 * 24 * 60 * 60 * 1000),
+        fireNocIssueDate: v2Data?.ok
+          ? v2Data.data.fireNocIssueDate
+          : fireNocIssueDate
+            ? new Date(fireNocIssueDate)
+            : null,
+        fireNocExpiryDate: v2Data?.ok
+          ? v2Data.data.fireNocExpiryDate
+          : fireNocExpiryDate
+            ? new Date(fireNocExpiryDate)
+            : null,
+        complianceCycle:
+          v2Data?.ok && v2Data.data.defaultCycle
+            ? v2Data.data.defaultCycle.complianceCycle
+            : 'Half-Yearly',
+        reportingCycle:
+          v2Data?.ok && v2Data.data.defaultCycle
+            ? v2Data.data.defaultCycle.reportingCycle
+            : 'Half-Yearly',
+        cycleIntervalMos:
+          v2Data?.ok && v2Data.data.defaultCycle
+            ? v2Data.data.defaultCycle.cycleIntervalMos
+            : 6,
+        nextFilingDueDate: nocExpiryDate
+          ? new Date(nocExpiryDate)
+          : v2Data?.ok && v2Data.data.defaultCycle?.nextFilingDueDate
+            ? v2Data.data.defaultCycle.nextFilingDueDate
+            : new Date(Date.now() + 180 * 24 * 60 * 60 * 1000),
       },
       include: {
         client: true,
@@ -176,7 +246,13 @@ export async function POST(request: Request) {
       },
     });
 
-    return NextResponse.json({ success: true, building });
+    return NextResponse.json({
+      success: true,
+      building,
+      ...(v2Data?.ok && v2Data.data.warnings.length > 0
+        ? { warnings: v2Data.data.warnings }
+        : {}),
+    });
   } catch (error: any) {
     console.error('Error creating building:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });

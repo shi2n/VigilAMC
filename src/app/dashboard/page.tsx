@@ -40,6 +40,11 @@ import { MinimizeTray, MinimizedItem } from '@/components/admin/MinimizeTray';
 import dynamic from 'next/dynamic';
 import type { ImportType } from '@/lib/excelImport';
 import { INDIAN_STATES_AND_UTS, REPORTING_CYCLES } from '@/lib/constants/india';
+import { BuildingJurisdictionFields } from '@/components/jurisdiction/BuildingJurisdictionFields';
+import { DueThisMonthByStateCard } from '@/components/jurisdiction/DueThisMonthByStateCard';
+import { isJurisdictionV2Enabled } from '@/lib/jurisdiction/feature-flag';
+import { resolveStateNameToCode } from '@/lib/jurisdiction/building-input';
+import { getStateRule } from '@/lib/jurisdiction/rules';
 import { isDuplicateSubmission, clearSubmissionLock } from '@/lib/submissionGuard';
 import {
   toCalendarDateInput,
@@ -569,12 +574,42 @@ export default function AdminDashboardPage() {
     email: '',
     buildingName: '',
     address: '',
+    city: '',
     state: 'Delhi',
+    stateCode: '',
+    pincode: '',
+    district: '',
+    occupancyType: '',
+    buildingHeight: '',
+    fscNumber: '',
+    fscDate: '',
+    fscValidityDate: '',
+    jurisdictionSource: 'USER_SELECTED',
+    jurisdictionNeedsReview: false,
     reportingCycle: 'Quarterly',
     complianceRuleName: '',
     complianceCycle: 'Quarterly',
     cycleIntervalMos: 3,
   });
+  const [agencyServiceAreas, setAgencyServiceAreas] = useState<
+    Array<{ stateCode: string; cityName: string; isHq?: boolean }>
+  >([]);
+
+  useEffect(() => {
+    if (!isJurisdictionV2Enabled(data?.company)) return;
+    let cancelled = false;
+    fetch('/api/admin/service-areas', { method: 'GET' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res) => {
+        if (!cancelled && Array.isArray(res?.serviceAreas)) {
+          setAgencyServiceAreas(res.serviceAreas);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [data?.company]);
 
   // Bulk add equipment form state
   const [equipmentForm, setEquipmentForm] = useState({
@@ -1012,7 +1047,26 @@ export default function AdminDashboardPage() {
           email: '',
           buildingName: '',
           address: '',
-          state: 'Delhi',
+          city: '',
+          state:
+            getStateRule(
+              resolveStateNameToCode(
+                agencyServiceAreas.find((a) => a.isHq)?.stateCode || data?.company?.state
+              )
+            )?.name || 'Delhi',
+          stateCode:
+            resolveStateNameToCode(
+              agencyServiceAreas.find((a) => a.isHq)?.stateCode || data?.company?.state
+            ) || '',
+          pincode: '',
+          district: '',
+          occupancyType: '',
+          buildingHeight: '',
+          fscNumber: '',
+          fscDate: '',
+          fscValidityDate: '',
+          jurisdictionSource: 'USER_SELECTED',
+          jurisdictionNeedsReview: false,
           reportingCycle: 'Quarterly',
           complianceRuleName: '',
           complianceCycle: 'Quarterly',
@@ -2216,6 +2270,16 @@ export default function AdminDashboardPage() {
             {/* =========================================================================
                 GROUP 1: OVERVIEW SCREEN
             ========================================================================= */}
+            {tab.id === 'OVERVIEW' && isJurisdictionV2Enabled(company) && (
+              <div className="mb-5">
+                <DueThisMonthByStateCard
+                  buildings={data?.buildings || []}
+                  onSelectBuilding={(bldId) => {
+                    window.location.href = `/report/${bldId}`;
+                  }}
+                />
+              </div>
+            )}
             {tab.id === 'OVERVIEW' && (
               <DashboardOverview
                 kpis={{
@@ -2909,29 +2973,65 @@ export default function AdminDashboardPage() {
                           className="w-full bg-white border border-[#FED7AA] rounded-lg p-2.5 text-slate-900 placeholder-slate-400 focus:border-[#C2410C] focus:outline-none"
                         />
                       </div>
-                      <div>
-                        <label className="block text-slate-700 font-semibold mb-1">Premises Address *</label>
-                        <input
-                          type="text"
-                          required
-                          placeholder="Plot No., Road, Sector / Area"
-                          value={buildingForm.address}
-                          onChange={(e) => setBuildingForm({ ...buildingForm, address: e.target.value })}
-                          className="w-full bg-white border border-[#FED7AA] rounded-lg p-2.5 text-slate-900 placeholder-slate-400 focus:border-[#C2410C] focus:outline-none"
+                      {isJurisdictionV2Enabled(company) ? (
+                        <BuildingJurisdictionFields
+                          value={{
+                            address: buildingForm.address,
+                            pincode: buildingForm.pincode,
+                            stateCode:
+                              buildingForm.stateCode ||
+                              resolveStateNameToCode(
+                                agencyServiceAreas.find((a) => a.isHq)?.stateCode ||
+                                  company?.state
+                              ) ||
+                              '',
+                            state: buildingForm.state,
+                            city: buildingForm.city,
+                            district: buildingForm.district,
+                            occupancyType: buildingForm.occupancyType,
+                            buildingHeight: buildingForm.buildingHeight,
+                            fscNumber: buildingForm.fscNumber,
+                            fscDate: buildingForm.fscDate,
+                            fscValidityDate: buildingForm.fscValidityDate,
+                            jurisdictionSource: buildingForm.jurisdictionSource,
+                            jurisdictionNeedsReview: buildingForm.jurisdictionNeedsReview,
+                          }}
+                          onChange={(patch) =>
+                            setBuildingForm((prev) => ({ ...prev, ...patch }))
+                          }
+                          agencyServiceAreas={agencyServiceAreas}
+                          onAddStateToServiceAreas={() => {
+                            setAddBuildingModalOpen(false);
+                            setActiveTab('SETTINGS');
+                          }}
                         />
-                      </div>
-                      <div>
-                        <label className="block text-slate-700 font-semibold mb-1">State / UT *</label>
-                        <select
-                          value={buildingForm.state}
-                          onChange={(e) => setBuildingForm({ ...buildingForm, state: e.target.value })}
-                          className="w-full bg-white border border-[#FED7AA] rounded-lg p-2.5 text-slate-900 focus:border-[#C2410C] focus:outline-none"
-                        >
-                          {INDIAN_STATES_AND_UTS.map((st) => (
-                            <option key={st} value={st}>{st}</option>
-                          ))}
-                        </select>
-                      </div>
+                      ) : (
+                        <>
+                          <div>
+                            <label className="block text-slate-700 font-semibold mb-1">Premises Address *</label>
+                            <input
+                              type="text"
+                              required
+                              placeholder="Plot No., Road, Sector / Area"
+                              value={buildingForm.address}
+                              onChange={(e) => setBuildingForm({ ...buildingForm, address: e.target.value })}
+                              className="w-full bg-white border border-[#FED7AA] rounded-lg p-2.5 text-slate-900 placeholder-slate-400 focus:border-[#C2410C] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-slate-700 font-semibold mb-1">State / UT *</label>
+                            <select
+                              value={buildingForm.state}
+                              onChange={(e) => setBuildingForm({ ...buildingForm, state: e.target.value })}
+                              className="w-full bg-white border border-[#FED7AA] rounded-lg p-2.5 text-slate-900 focus:border-[#C2410C] focus:outline-none"
+                            >
+                              {INDIAN_STATES_AND_UTS.map((st) => (
+                                <option key={st} value={st}>{st}</option>
+                              ))}
+                            </select>
+                          </div>
+                        </>
+                      )}
                       <div className="grid grid-cols-2 gap-2">
                         <div>
                           <label className="block text-slate-700 font-semibold mb-1">Reporting Cycle</label>
@@ -3627,33 +3727,72 @@ export default function AdminDashboardPage() {
                         className="w-full bg-white border border-[#FED7AA] rounded-lg p-2.5 text-slate-900"
                       />
                     </div>
-                    <div>
-                      <label className="block text-slate-700 font-bold mb-1">Premises Address *</label>
-                      <input
-                        type="text"
-                        required
-                        value={editBuildingModal.address}
-                        onChange={(e) => setEditBuildingModal({ ...editBuildingModal, address: e.target.value })}
-                        className="w-full bg-white border border-[#FED7AA] rounded-lg p-2.5 text-slate-900"
+                    {isJurisdictionV2Enabled(company) ? (
+                      <BuildingJurisdictionFields
+                        value={{
+                          address: editBuildingModal.address || '',
+                          pincode: editBuildingModal.pincode || '',
+                          stateCode:
+                            editBuildingModal.stateCode ||
+                            resolveStateNameToCode(editBuildingModal.state) ||
+                            '',
+                          state: editBuildingModal.state || '',
+                          city: editBuildingModal.city || '',
+                          district: editBuildingModal.district || '',
+                          occupancyType: editBuildingModal.occupancyType || '',
+                          buildingHeight: editBuildingModal.buildingHeight || '',
+                          fscNumber: editBuildingModal.fscNumber || '',
+                          fscDate: editBuildingModal.fscDate
+                            ? toDateInputString(editBuildingModal.fscDate)
+                            : '',
+                          fscValidityDate: editBuildingModal.fscValidityDate
+                            ? toDateInputString(editBuildingModal.fscValidityDate)
+                            : '',
+                          jurisdictionSource: editBuildingModal.jurisdictionSource,
+                          jurisdictionNeedsReview: editBuildingModal.jurisdictionNeedsReview,
+                        }}
+                        onChange={(patch) =>
+                          setEditBuildingModal((prev: any) =>
+                            prev ? { ...prev, ...patch } : prev
+                          )
+                        }
+                        agencyServiceAreas={agencyServiceAreas}
+                        onAddStateToServiceAreas={() => {
+                          setEditBuildingModal(null);
+                          setActiveTab('SETTINGS');
+                        }}
                       />
-                    </div>
+                    ) : (
+                      <div>
+                        <label className="block text-slate-700 font-bold mb-1">Premises Address *</label>
+                        <input
+                          type="text"
+                          required
+                          value={editBuildingModal.address}
+                          onChange={(e) => setEditBuildingModal({ ...editBuildingModal, address: e.target.value })}
+                          className="w-full bg-white border border-[#FED7AA] rounded-lg p-2.5 text-slate-900"
+                        />
+                      </div>
+                    )}
                   </div>
 
                   {/* Right Column: Jurisdiction & Reporting */}
                   <div className="space-y-3">
                     <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="block text-slate-700 font-bold mb-1">State / UT</label>
-                        <select
-                          value={editBuildingModal.state || 'Delhi'}
-                          onChange={(e) => setEditBuildingModal({ ...editBuildingModal, state: e.target.value })}
-                          className="w-full bg-white border border-[#FED7AA] rounded-lg p-2.5 text-slate-900"
-                        >
-                          {INDIAN_STATES_AND_UTS.map((st) => (
-                            <option key={st} value={st}>{st}</option>
-                          ))}
-                        </select>
-                      </div>
+                      {!isJurisdictionV2Enabled(company) && (
+                        <div>
+                          <label className="block text-slate-700 font-bold mb-1">State / UT</label>
+                          <select
+                            value={editBuildingModal.state || 'Delhi'}
+                            onChange={(e) => setEditBuildingModal({ ...editBuildingModal, state: e.target.value })}
+                            className="w-full bg-white border border-[#FED7AA] rounded-lg p-2.5 text-slate-900"
+                          >
+                            {INDIAN_STATES_AND_UTS.map((st) => (
+                              <option key={st} value={st}>{st}</option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
                       <div>
                         <label className="block text-slate-700 font-bold mb-1">Reporting Cycle</label>
                         <select

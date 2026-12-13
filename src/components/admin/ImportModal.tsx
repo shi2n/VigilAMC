@@ -1574,6 +1574,9 @@ export function ImportModal({
                                 {f.label}
                               </th>
                             ))}
+                            {currentConfig.type === 'BUILDINGS' && (
+                              <th className="py-2 px-3">Jurisdiction &amp; Report</th>
+                            )}
                             <th className="py-2 px-3">Issues / Notes</th>
                           </tr>
                         </thead>
@@ -1611,6 +1614,24 @@ export function ImportModal({
                                     : '—'}
                                 </td>
                               ))}
+                              {currentConfig.type === 'BUILDINGS' && (
+                                <td className="py-2 px-3 text-[10px]">
+                                  <div className="flex flex-col gap-0.5">
+                                    <span
+                                      className={`inline-flex w-fit items-center px-1.5 py-0.5 rounded font-bold ${
+                                        r.derivedStateCode
+                                          ? 'bg-[#EA580C]/20 text-[#FDBA74]'
+                                          : 'bg-amber-500/20 text-amber-200'
+                                      }`}
+                                    >
+                                      {r.derivedStateCode || 'UNSUPPORTED'}
+                                    </span>
+                                    <span className="text-stone-300 truncate max-w-[160px]">
+                                      {r.derivedReportLabel || 'Generic Service Report'}
+                                    </span>
+                                  </div>
+                                </td>
+                              )}
                               <td className="py-2 px-3 text-[10px] max-w-[200px] truncate">
                                 {r.errors.length > 0 ? (
                                   <span className="text-[#FCA5A5] font-semibold">

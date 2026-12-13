@@ -97,6 +97,7 @@ export interface AdminUserRow {
     licenseNumber?: string | null;
     clientPortalEnabled?: boolean;
     publicVerificationEnabled?: boolean;
+    jurisdictionV2Enabled?: boolean;
     counts?: {
       clients?: number;
       buildings?: number;

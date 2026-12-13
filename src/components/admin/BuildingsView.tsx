@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { EmailOverdueModal } from './EmailOverdueModal';
 import { AdminDictionary } from '@/lib/i18n/admin';
+import { SUPPORTED_STATES } from '@/lib/jurisdiction/rules';
 
 interface BuildingsViewProps {
   buildings: any[];
@@ -74,6 +75,20 @@ export function BuildingsView({
     clientName?: string | null;
   } | null>(null);
   const [openMoreMenuId, setOpenMoreMenuId] = React.useState<string | null>(null);
+  const [stateFilter, setStateFilter] = React.useState<string>('ALL');
+
+  const filteredBuildings = React.useMemo(() => {
+    if (stateFilter === 'ALL') return buildings;
+    if (stateFilter === 'NEEDS_REVIEW') {
+      return buildings.filter((b: any) => Boolean(b.jurisdictionNeedsReview));
+    }
+    return buildings.filter(
+      (b: any) =>
+        String(b.stateCode || '').toUpperCase() === stateFilter ||
+        String(b.state || '').toLowerCase() ===
+          (SUPPORTED_STATES.find((s) => s.code === stateFilter)?.name.toLowerCase() ?? '')
+    );
+  }, [buildings, stateFilter]);
 
   return (
     <div className="space-y-6">
@@ -167,6 +182,21 @@ export function BuildingsView({
           </div>
 
           <div className="flex items-center gap-2.5 flex-wrap">
+            <select
+              aria-label="Filter buildings by state"
+              value={stateFilter}
+              onChange={(e) => setStateFilter(e.target.value)}
+              className="px-3 py-2 rounded-xl bg-white border border-stone-200 text-xs font-semibold text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#EA580C]"
+            >
+              <option value="ALL">All States ({buildings.length})</option>
+              {SUPPORTED_STATES.map((s) => (
+                <option key={s.code} value={s.code}>
+                  {s.name} ({s.code})
+                </option>
+              ))}
+              <option value="NEEDS_REVIEW">Needs Review</option>
+            </select>
+
             {onOpenImport && (
               <button
                 onClick={onOpenImport}
@@ -198,7 +228,7 @@ export function BuildingsView({
         </div>
 
         {/* Building List Rows */}
-        {buildings.length === 0 ? (
+        {filteredBuildings.length === 0 ? (
           <div className="p-12 text-center text-slate-500 space-y-3">
             <Building2 className="w-12 h-12 text-slate-300 mx-auto" />
             <p className="text-sm font-bold text-slate-900">No buildings registered yet</p>
@@ -214,7 +244,7 @@ export function BuildingsView({
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
-            {buildings.map((b: any) => {
+            {filteredBuildings.map((b: any) => {
               const isExpanded = expandedBuildingId === b.id;
 
               return (
@@ -260,6 +290,21 @@ export function BuildingsView({
                               ? 'Overdue'
                               : 'Not inspected'}
                           </span>
+
+                          {/* Jurisdiction State Chip */}
+                          {(b.stateCode || b.state) && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FFF8F2] text-[#C2410C] border border-[#FED7AA]">
+                              {b.stateCode ? `${b.stateCode}` : b.state}
+                              {b.city ? ` · ${b.city}` : ''}
+                            </span>
+                          )}
+
+                          {/* Needs Review Badge */}
+                          {b.jurisdictionNeedsReview && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                              Needs review
+                            </span>
+                          )}
                         </div>
 
                         <p className="text-xs text-slate-600">

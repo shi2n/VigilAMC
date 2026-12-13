@@ -33,6 +33,7 @@ export async function PATCH(
             name: true,
             clientPortalEnabled: true,
             publicVerificationEnabled: true,
+            jurisdictionV2Enabled: true,
           },
         },
       },
@@ -58,6 +59,9 @@ export async function PATCH(
     }
     if (parsed.publicVerificationEnabled !== undefined) {
       updateData.publicVerificationEnabled = parsed.publicVerificationEnabled;
+    }
+    if (parsed.jurisdictionV2Enabled !== undefined) {
+      updateData.jurisdictionV2Enabled = parsed.jurisdictionV2Enabled;
     }
 
     const updatedOrg = await (db as any).organization.update({
@@ -85,6 +89,7 @@ export async function PATCH(
         previous: {
           clientPortalEnabled: targetUser.organization.clientPortalEnabled,
           publicVerificationEnabled: targetUser.organization.publicVerificationEnabled,
+          jurisdictionV2Enabled: targetUser.organization.jurisdictionV2Enabled,
         },
         updated: updateData,
       },

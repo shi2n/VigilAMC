@@ -50,7 +50,7 @@ interface UserDetailDrawerProps {
   onSelectUserId?: (id: string, tab?: DrawerTab) => void;
   onToggleOrgFeature?: (
     user: AdminUserRow,
-    field: 'clientPortalEnabled' | 'publicVerificationEnabled',
+    field: 'clientPortalEnabled' | 'publicVerificationEnabled' | 'jurisdictionV2Enabled',
     nextVal: boolean
   ) => Promise<void>;
   featureBusyKey?: string | null;
@@ -1014,6 +1014,37 @@ export function UserDetailDrawer({
                               : prev
                           );
                           await onToggleOrgFeature(userDetail, 'publicVerificationEnabled', nextVal);
+                          await loadDetail();
+                        }}
+                      />
+                    </div>
+
+                    <div className="rounded-xl bg-[#FFF8F2] border border-[#FED7AA]/70 p-3.5 flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-bold text-[#1C1917]">7-State Jurisdiction V2</p>
+                        <p className="text-[11px] text-[#52525B]">
+                          {userDetail.organization.jurisdictionV2Enabled ? 'V2 Engine active' : 'Legacy mode'}
+                        </p>
+                      </div>
+                      <StitchSwitch
+                        checked={Boolean(userDetail.organization.jurisdictionV2Enabled)}
+                        disabled={featureBusyKey === `${userDetail.id}:jurisdictionV2Enabled`}
+                        ariaLabel={`Toggle 7-State Jurisdiction V2 for ${userDetail.organization.name}`}
+                        onToggle={async () => {
+                          if (!onToggleOrgFeature || !userDetail.organization) return;
+                          const nextVal = !userDetail.organization.jurisdictionV2Enabled;
+                          setUserDetail((prev) =>
+                            prev && prev.organization
+                              ? {
+                                  ...prev,
+                                  organization: {
+                                    ...prev.organization,
+                                    jurisdictionV2Enabled: nextVal,
+                                  },
+                                }
+                              : prev
+                          );
+                          await onToggleOrgFeature(userDetail, 'jurisdictionV2Enabled', nextVal);
                           await loadDetail();
                         }}
                       />

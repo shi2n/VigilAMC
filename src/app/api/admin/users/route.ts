@@ -92,6 +92,7 @@ export async function GET(request: Request) {
             licenseNumber: true,
             clientPortalEnabled: true,
             publicVerificationEnabled: true,
+            jurisdictionV2Enabled: true,
             plan: true,
             subscriptionStatus: true,
             subscriptionExpiresAt: true,
@@ -184,6 +185,7 @@ export async function GET(request: Request) {
               licenseNumber: u.organization.licenseNumber || null,
               clientPortalEnabled: Boolean(u.organization.clientPortalEnabled),
               publicVerificationEnabled: Boolean(u.organization.publicVerificationEnabled),
+              jurisdictionV2Enabled: Boolean(u.organization.jurisdictionV2Enabled),
               counts: {
                 ...u.organization._count,
                 technicians: techCountByOrg.get(u.organization.id) ?? 0,

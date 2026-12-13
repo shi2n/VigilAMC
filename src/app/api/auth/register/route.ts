@@ -2,6 +2,11 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { extractSupabaseTokenFromCookies } from '@/lib/techSession';
+import { isJurisdictionV2EnvEnabled } from '@/lib/jurisdiction/feature-flag';
+import {
+  validateServiceAreas,
+  type ValidatedServiceAreasResult,
+} from '@/lib/jurisdiction/service-areas';
 
 export const dynamic = 'force-dynamic';
 
@@ -66,10 +71,25 @@ export async function POST(request: Request) {
       phone,
       city,
       state,
+      serviceAreas,
       licenseNumber,
       completeProfile,
     } = body;
     const isProfileCompletion = Boolean(completeProfile);
+
+    let validatedAreas: ValidatedServiceAreasResult | null = null;
+    if (serviceAreas !== undefined) {
+      const check = validateServiceAreas(serviceAreas);
+      if (!check.ok) {
+        return NextResponse.json({ error: check.error }, { status: 400 });
+      }
+      validatedAreas = check.data;
+    } else if (isProfileCompletion && isJurisdictionV2EnvEnabled()) {
+      return NextResponse.json(
+        { error: 'Please select at least 1 supported state and 1 city.' },
+        { status: 400 }
+      );
+    }
 
     const normalizedEmail = (authUser.email || '').trim().toLowerCase();
     if (!normalizedEmail) {
@@ -151,22 +171,43 @@ export async function POST(request: Request) {
         updateData.phone = cleanPhone;
       }
 
-      const cleanCity = typeof city === 'string' ? city.trim() : '';
-      const cleanState = typeof state === 'string' ? state.trim() : '';
+      const cleanCity = validatedAreas
+        ? validatedAreas.hq.cityName
+        : typeof city === 'string'
+          ? city.trim()
+          : '';
+      const cleanState = validatedAreas
+        ? validatedAreas.hqStateName
+        : typeof state === 'string'
+          ? state.trim()
+          : '';
       const cleanLicense = typeof licenseNumber === 'string' ? licenseNumber.trim() : '';
 
       let organization = profile.organization;
       // SECURITY: Only ORG_ADMIN / SUPER_ADMIN may create or mutate Organization details
       if (isAdminRole && !profile.organizationId && cleanOrgName) {
-        organization = await (db as any).organization.create({
-          data: {
-            name: cleanOrgName,
-            phone: cleanPhone,
-            email: normalizedEmail,
-            city: cleanCity,
-            state: cleanState,
-            licenseNumber: cleanLicense,
-          },
+        organization = await (db as any).$transaction(async (tx: any) => {
+          const createdOrg = await tx.organization.create({
+            data: {
+              name: cleanOrgName,
+              phone: cleanPhone || null,
+              email: normalizedEmail,
+              city: cleanCity || null,
+              state: cleanState || null,
+              licenseNumber: cleanLicense || null,
+            },
+          });
+          if (validatedAreas) {
+            await tx.agencyServiceArea.createMany({
+              data: validatedAreas.areas.map((a) => ({
+                organizationId: createdOrg.id,
+                stateCode: a.stateCode,
+                cityName: a.cityName,
+                isHq: a.isHq,
+              })),
+            });
+          }
+          return createdOrg;
         });
         updateData.organizationId = organization.id;
       } else if (isAdminRole && profile.organizationId && isProfileCompletion) {
@@ -177,10 +218,30 @@ export async function POST(request: Request) {
         if (cleanState) orgUpdate.state = cleanState;
         if (cleanLicense) orgUpdate.licenseNumber = cleanLicense;
 
-        if (Object.keys(orgUpdate).length > 0) {
-          organization = await (db as any).organization.update({
-            where: { id: profile.organizationId },
-            data: orgUpdate,
+        if (Object.keys(orgUpdate).length > 0 || validatedAreas) {
+          organization = await (db as any).$transaction(async (tx: any) => {
+            const updatedOrg =
+              Object.keys(orgUpdate).length > 0
+                ? await tx.organization.update({
+                    where: { id: profile.organizationId },
+                    data: orgUpdate,
+                  })
+                : profile.organization;
+
+            if (validatedAreas) {
+              await tx.agencyServiceArea.deleteMany({
+                where: { organizationId: profile.organizationId },
+              });
+              await tx.agencyServiceArea.createMany({
+                data: validatedAreas.areas.map((a) => ({
+                  organizationId: profile.organizationId,
+                  stateCode: a.stateCode,
+                  cityName: a.cityName,
+                  isHq: a.isHq,
+                })),
+              });
+            }
+            return updatedOrg;
           });
         }
       }
@@ -208,20 +269,37 @@ export async function POST(request: Request) {
       });
     }
 
-    // 1. Create a dedicated Organization for this verified user / agency
+    // 1. Create a dedicated Organization (+ AgencyServiceArea rows if provided) in one transaction
     const orgName = cleanOrgName || `${cleanFullName || 'My'}'s Fire Safety AMC`;
-    const org = await (db as any).organization.create({
-      data: {
-        name: orgName,
-        phone: cleanPhone,
-        email: normalizedEmail,
-        city: (city || '').trim() || null,
-        state: (state || '').trim() || null,
-        licenseNumber: (licenseNumber || '').trim() || null,
-        plan: 'FREE',
-        monthlyPrice: 0,
-        subscriptionStatus: 'TRIAL',
-      },
+    const org = await (db as any).$transaction(async (tx: any) => {
+      const createdOrg = await tx.organization.create({
+        data: {
+          name: orgName,
+          phone: cleanPhone || null,
+          email: normalizedEmail,
+          city: validatedAreas
+            ? validatedAreas.hq.cityName
+            : (city || '').trim() || null,
+          state: validatedAreas
+            ? validatedAreas.hqStateName
+            : (state || '').trim() || null,
+          licenseNumber: (licenseNumber || '').trim() || null,
+          plan: 'FREE',
+          monthlyPrice: 0,
+          subscriptionStatus: 'TRIAL',
+        },
+      });
+      if (validatedAreas) {
+        await tx.agencyServiceArea.createMany({
+          data: validatedAreas.areas.map((a) => ({
+            organizationId: createdOrg.id,
+            stateCode: a.stateCode,
+            cityName: a.cityName,
+            isHq: a.isHq,
+          })),
+        });
+      }
+      return createdOrg;
     });
 
     // 1b. Provision initial FREE subscription record so Super Admin can manage/override immediately

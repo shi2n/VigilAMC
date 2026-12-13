@@ -17,7 +17,7 @@ interface ApprovalsSplitViewProps {
   currentAdmin: SuperAdminIdentity;
   onToggleFeature: (
     user: AdminUserRow,
-    field: 'clientPortalEnabled' | 'publicVerificationEnabled',
+    field: 'clientPortalEnabled' | 'publicVerificationEnabled' | 'jurisdictionV2Enabled',
     nextVal: boolean
   ) => Promise<void>;
   featureBusyKey: string | null;
@@ -438,6 +438,29 @@ export function ApprovalsSplitView({
                               selected,
                               'publicVerificationEnabled',
                               !selected.organization?.publicVerificationEnabled
+                            )
+                          }
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between pt-3 border-t border-black/5">
+                        <div>
+                          <p className="text-sm font-semibold text-[#18181B]">
+                            7-State Jurisdiction Engine (V2)
+                          </p>
+                          <p className="text-xs text-[#52525B]">
+                            Server-resolved state templates (MH, DL, UP, HR, RJ, GJ, CH)
+                          </p>
+                        </div>
+                        <StitchSwitch
+                          checked={Boolean(selected.organization.jurisdictionV2Enabled)}
+                          disabled={featureBusyKey === `${selected.id}:jurisdictionV2Enabled`}
+                          ariaLabel={`Toggle 7-State Jurisdiction V2 for ${selected.organization.name}`}
+                          onToggle={() =>
+                            onToggleFeature(
+                              selected,
+                              'jurisdictionV2Enabled',
+                              !selected.organization?.jurisdictionV2Enabled
                             )
                           }
                         />
