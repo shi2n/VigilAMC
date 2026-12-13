@@ -92,6 +92,7 @@ export async function GET(
                   take: 4,
                 },
                 issues: true,
+                partsUsed: true,
                 technician: {
                   select: {
                     id: true,
@@ -106,6 +107,17 @@ export async function GET(
             serviceLogs: {
               orderBy: { servicedAt: 'desc' },
               take: 1,
+            },
+            workOrders: {
+              where: { status: 'COMPLETED' },
+              orderBy: { completedAt: 'desc' },
+              take: 1,
+              include: {
+                photos: {
+                  orderBy: { createdAt: 'desc' },
+                  take: 2,
+                },
+              },
             },
           },
         },
@@ -428,7 +440,11 @@ export async function GET(
         ...eq,
         photoUrl: resolvedPhotoUrl,
         inspectionNotes,
-        workDoneSummary: formatEquipmentWorkDone({ ...rawEq, serviceLogs: eq.serviceLogs }),
+        workDoneSummary: formatEquipmentWorkDone({
+          ...rawEq,
+          serviceLogs: eq.serviceLogs,
+          workOrders: rawEq?.workOrders,
+        }),
         currentStatus: displayStatus,
         evaluationStatus:
           calcItem.inspectionStatus === 'OPERATIONAL'
