@@ -11,6 +11,10 @@ import {
   todayCalendarDateString,
 } from '@/lib/dates';
 import { validateImageBytes } from '@/lib/imageIntegrity';
+import {
+  formatEquipmentTypeAndSpec,
+  formatEquipmentWorkDone,
+} from '@/lib/reportFormatting';
 
 async function fetchValidatedPdfPhoto(
   url: string
@@ -486,65 +490,78 @@ export async function generateFormBReportPdf(data: FormBReportData): Promise<Buf
     25
   );
 
-  // Build clean rows using dueChip
+  // Build clean rows using dueChip + shared Type/Spec & Work Done formatters
   const assetRows = (data.equipments && data.equipments.length > 0)
     ? data.equipments.map((eq, idx) => {
         const chip = dueChip(eq.nextDueDate);
         const lastServ = eq.lastServiceDate ? formatDisplay(eq.lastServiceDate) : '—';
         const nextDue = eq.nextDueDate ? formatDisplay(eq.nextDueDate) : '—';
         const cycle = `${Number(eq.serviceIntervalMonths) || 12}M`;
-        const typeSpec = eq.capacity ? `${eq.type || 'Extinguisher'} (${eq.capacity})` : (eq.type || 'Fire Extinguisher');
+        const typeSpec = formatEquipmentTypeAndSpec(eq).combined;
+        const workDone = formatEquipmentWorkDone(eq);
 
         return [
-          String(idx + 1),
+          `${idx + 1}`,
           eq.qrCode || `EQ-${idx + 1}`,
           typeSpec,
           eq.location || 'Premises',
           cycle,
+          workDone,
           lastServ,
           nextDue,
           chip.label, // Unified label + number from dueChip
         ];
       })
     : [
-        ['1', 'EQ-01', 'ABC Dry Powder (6kg)', 'Ground Floor Lobby', '12M', '12 Nov 2025', '12 Nov 2026', 'Due today'],
-        ['2', 'EQ-02', 'CO2 Extinguisher (4.5kg)', 'Electrical Panel Room', '12M', '10 Nov 2025', '10 Nov 2026', '2d overdue'],
-        ['3', 'EQ-03', 'Water CO2 (9L)', 'First Floor Corridor', '12M', '14 Nov 2025', '14 Nov 2026', '2d left'],
+        ['1', 'EQ-01', 'ABC Dry Powder (6kg)', 'Ground Floor Lobby', '12M', 'Routine Inspection — Verified OK', '12 Nov 2025', '12 Nov 2026', 'Due today'],
+        ['2', 'EQ-02', 'CO2 Extinguisher (4.5kg)', 'Electrical Panel Room', '12M', 'Refilled — Pressure Gauge Checked', '10 Nov 2025', '10 Nov 2026', '2d overdue'],
+        ['3', 'EQ-03', 'Water CO2 (9L)', 'First Floor Corridor', '12M', 'Serviced — Seal & Pin Checked', '14 Nov 2025', '14 Nov 2026', '2d left'],
       ];
 
   autoTable(doc, {
     startY: 30,
-    head: [['#', 'Asset Tag', 'Type & Spec', 'Location', 'Cycle', 'Last Service', 'Next Due', 'Status']],
+    head: [['#', 'Asset Tag', 'Type & Spec', 'Location', 'Cycle', 'Work Done / Action', 'Last Service', 'Next Due', 'Status']],
     body: assetRows,
     theme: 'grid',
     headStyles: {
       fillColor: [28, 25, 23], // #1C1917
       textColor: [255, 255, 255],
-      fontSize: 7.5,
+      fontSize: 6.8,
       fontStyle: 'bold',
       halign: 'left',
+      cellPadding: { top: 2, right: 1.5, bottom: 2, left: 1.5 },
     },
     bodyStyles: {
-      fontSize: 7,
+      fontSize: 6.5,
       textColor: [28, 25, 23],
-      cellPadding: 2.2,
+      cellPadding: { top: 2, right: 1.5, bottom: 2, left: 1.5 },
+      valign: 'middle',
+      overflow: 'linebreak',
     },
     alternateRowStyles: {
       fillColor: [255, 248, 242], // #FFF8F2
     },
+    // Exact A4 printable width: 210mm - 14mm left - 14mm right = 182mm
     columnStyles: {
-      0: { halign: 'center', cellWidth: 8 },
-      1: { fontStyle: 'bold', cellWidth: 26 },
-      2: { cellWidth: 42 },
-      3: { cellWidth: 36 },
-      4: { halign: 'center', cellWidth: 12 },
-      5: { cellWidth: 22 },
-      6: { cellWidth: 22 },
-      7: { halign: 'center', fontStyle: 'bold', cellWidth: 24 },
+      0: { halign: 'center', fontStyle: 'bold', cellWidth: 8 },
+      1: { fontStyle: 'bold', cellWidth: 21 },
+      2: { cellWidth: 26 },
+      3: { cellWidth: 22 },
+      4: { halign: 'center', cellWidth: 10 },
+      5: { cellWidth: 41 },
+      6: { cellWidth: 18 },
+      7: { cellWidth: 18 },
+      8: { halign: 'center', fontStyle: 'bold', cellWidth: 18 },
     },
     didParseCell: (hookData) => {
-      // Color status column based on dueChip values
-      if (hookData.section === 'body' && hookData.column.index === 7) {
+      if (hookData.section === 'head' && (hookData.column.index === 0 || hookData.column.index === 4 || hookData.column.index === 8)) {
+        hookData.cell.styles.halign = 'center';
+      }
+      if (hookData.section === 'body' && hookData.column.index === 0) {
+        hookData.cell.styles.textColor = [68, 64, 60];
+      }
+      // Color status column (index 8) based on dueChip values
+      if (hookData.section === 'body' && hookData.column.index === 8) {
         const text = String(hookData.cell.raw || '');
         if (text.includes('overdue')) {
           hookData.cell.styles.textColor = [220, 38, 38]; // Red
@@ -561,6 +578,7 @@ export async function generateFormBReportPdf(data: FormBReportData): Promise<Buf
       }
     },
     margin: { left: 14, right: 14 },
+    tableWidth: 182,
   });
 
   const tableEnd = (doc as any).lastAutoTable?.finalY || 180;

@@ -31,6 +31,7 @@ import {
   extractShareTokenFromRequest,
   signReportShareToken,
 } from '@/lib/reportShareToken';
+import { formatEquipmentWorkDone } from '@/lib/reportFormatting';
 
 export const dynamic = 'force-dynamic';
 
@@ -427,6 +428,7 @@ export async function GET(
         ...eq,
         photoUrl: resolvedPhotoUrl,
         inspectionNotes,
+        workDoneSummary: formatEquipmentWorkDone({ ...rawEq, serviceLogs: eq.serviceLogs }),
         currentStatus: displayStatus,
         evaluationStatus:
           calcItem.inspectionStatus === 'OPERATIONAL'
