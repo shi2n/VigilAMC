@@ -187,7 +187,7 @@ model ReportSequence {
 - [x] Phase 0 — Recon & plan (`docs/jurisdiction-7-states-plan.md`)
 - [x] Phase 1 — Rules data + PIN helpers + unit tests
 - [x] Phase 2 — Schema (additive) + server resolver + unit tests
-- [ ] Phase 3 — Signup: `ServiceAreaPicker` + `/api/auth/register`
+- [x] Phase 3 — Signup: `ServiceAreaPicker` + `/api/auth/register`
 - [ ] Phase 4 — Settings: Service areas management + per-state licences
 - [ ] Phase 5 — Single building: address, city, state, PIN → jurisdiction
 - [ ] Phase 6 — Bulk upload (Excel)
@@ -204,3 +204,9 @@ model ReportSequence {
 - **Files changed:** `prisma/schema.prisma`, `docs/jurisdiction-7-states-schema-diff.sql`, `src/lib/jurisdiction/feature-flag.ts`, `src/lib/jurisdiction/state-fields.ts`, `src/lib/jurisdiction/resolve.ts`, `scripts/verify-jurisdiction-tests.ts`.
 - **Schema diff:** Strictly additive (`ADD COLUMN` / `CREATE TABLE` / `CREATE INDEX` / `ADD CONSTRAINT` only) for `Organization.jurisdictionV2Enabled`, `AgencyServiceArea`, `ReportSequence`, `Building` (`stateCode`, `pincode`, `district`, `fscDate`, `stateFields`, `jurisdictionSource`, `jurisdictionNeedsReview`), `AgencyCredential.stateCode`, `InspectionReport` (`stateCode`, `rulesVersion`, `templateKey`, `periodFrom`, `periodTo`, `resolvedSnapshotJson`). Exact SQL saved in `docs/jurisdiction-7-states-schema-diff.sql`. No `prisma db push` executed (hard stop respected).
 - **Tests:** `npm run test:jurisdiction` — 23/23 passed (all 7 states x 3 dates, MH licence blocking/grace, CH gating, Karnataka unsupported fallback, legacy map, zero address inference).
+
+
+### Phase 3 Summary (Signup Service Area Picker)
+- **Files changed:** `src/lib/jurisdiction/service-areas.ts`, `src/components/jurisdiction/ServiceAreaPicker.tsx`, `src/app/login/LoginClient.tsx`, `src/app/api/auth/register/route.ts`, `scripts/verify-jurisdiction-tests.ts`.
+- **Behaviour:** Behind `NEXT_PUBLIC_JURISDICTION_V2=true`, profile completion renders `ServiceAreaPicker` (7 supported states only, priority cities first, free-text city validation, HQ selection) and populates `Organization.city/state` from HQ + creates `AgencyServiceArea` rows atomically in `$transaction`. Flag OFF preserves existing free-text City/State inputs unchanged.
+- **Tests:** `npm run test:jurisdiction` — 25/25 passed (including MH+UP 3-row HQ test and Karnataka/empty/bad-city rejection).

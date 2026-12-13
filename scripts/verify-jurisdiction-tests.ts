@@ -21,6 +21,7 @@ import {
   type ResolveBuildingInput,
   type ResolveOrgInput,
 } from '../src/lib/jurisdiction/resolve';
+import { validateServiceAreas } from '../src/lib/jurisdiction/service-areas';
 
 interface TestResult {
   name: string;
@@ -475,6 +476,44 @@ runTest('Phase 2: Unsupported state (Karnataka) -> GENERIC_SERVICE_REPORT_V1 + w
   assert.equal(legacyDl.stateCode, 'DL');
   assert.equal(legacyDl.templateKey, 'DL_ANNUAL_MAINTENANCE_V1');
   return 'KA=GENERIC_SERVICE_REPORT_V1, legacy DELHI->DL';
+});
+
+// ============================================================
+// PHASE 3 — Signup Service Area Validation Tests
+// ============================================================
+
+runTest('Phase 3: validateServiceAreas accepts MH (Mumbai, Pune) + UP (Noida) with HQ', () => {
+  const res = validateServiceAreas([
+    { stateCode: 'MH', cityName: 'Mumbai', isHq: true },
+    { stateCode: 'MH', cityName: 'Pune', isHq: false },
+    { stateCode: 'UP', cityName: 'Noida', isHq: false },
+  ]);
+  assert.equal(res.ok, true);
+  if (!res.ok) throw new Error('expected ok');
+  assert.equal(res.data.areas.length, 3);
+  assert.equal(res.data.hq.stateCode, 'MH');
+  assert.equal(res.data.hq.cityName, 'Mumbai');
+  assert.equal(res.data.hqStateName, 'Maharashtra');
+  assert.equal(res.data.areas.filter((a) => a.isHq).length, 1);
+  return '3 rows, HQ=Mumbai/Maharashtra';
+});
+
+runTest('Phase 3: validateServiceAreas rejects Karnataka (unsupported) and empty arrays', () => {
+  const ka = validateServiceAreas([
+    { stateCode: 'KA', cityName: 'Bengaluru', isHq: true },
+  ]);
+  assert.equal(ka.ok, false);
+  if (ka.ok) throw new Error('expected failure');
+  assert.ok(ka.error.includes('not supported'));
+
+  const empty = validateServiceAreas([]);
+  assert.equal(empty.ok, false);
+
+  const badCity = validateServiceAreas([
+    { stateCode: 'MH', cityName: '12345!!!', isHq: true },
+  ]);
+  assert.equal(badCity.ok, false);
+  return 'KA rejected, empty rejected, invalid free-text city rejected';
 });
 
 const failed = results.filter((r) => !r.passed);
