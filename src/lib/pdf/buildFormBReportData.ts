@@ -66,12 +66,17 @@ export async function buildFormBReportPayload(params: {
           },
           serviceLogs: {
             orderBy: { servicedAt: 'desc' },
-            take: 1,
+            take: 3,
+          },
+          jobAssets: {
+            where: { status: 'INSPECTED' },
+            orderBy: { inspectedAt: 'desc' },
+            take: 2,
           },
           workOrders: {
             where: { status: 'COMPLETED' },
             orderBy: { completedAt: 'desc' },
-            take: 1,
+            take: 3,
             include: {
               photos: {
                 orderBy: { createdAt: 'desc' },
@@ -208,10 +213,12 @@ export async function buildFormBReportPayload(params: {
           ? { buildingId: building.id, organizationId: orgId }
           : { buildingId: building.id },
         orderBy: { date: 'desc' },
-        take: 10,
+        take: 35,
         include: {
-          equipment: { select: { qrCode: true, location: true } },
+          equipment: { select: { id: true, qrCode: true, location: true } },
           inspectionPhotos: { orderBy: { createdAt: 'desc' }, take: 2 },
+          issues: true,
+          partsUsed: true,
         },
       })
       .catch(() => []),
@@ -221,9 +228,9 @@ export async function buildFormBReportPayload(params: {
           ? { buildingId: building.id, organizationId: orgId, status: 'COMPLETED' }
           : { buildingId: building.id, status: 'COMPLETED' },
         orderBy: { completedAt: 'desc' },
-        take: 8,
+        take: 25,
         include: {
-          equipment: { select: { qrCode: true, location: true } },
+          equipment: { select: { id: true, qrCode: true, location: true } },
           photos: { orderBy: { createdAt: 'desc' }, take: 2 },
         },
       })
@@ -330,7 +337,10 @@ export async function buildFormBReportPayload(params: {
     },
     equipments: (building.equipments || []).map((eq: any) => ({
       ...eq,
-      workDoneSummary: formatEquipmentWorkDone(eq),
+      workDoneSummary: formatEquipmentWorkDone(eq, {
+        buildingInspections: recentInspections,
+        buildingWorkOrders: completedWorkOrders,
+      }),
     })),
     defects: building.defects,
     latestGpsInspection: latestGps,
