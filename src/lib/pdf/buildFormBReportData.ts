@@ -53,6 +53,8 @@ export async function buildFormBReportPayload(params: {
                 orderBy: { createdAt: 'desc' },
                 take: 2,
               },
+              issues: true,
+              partsUsed: true,
               technician: {
                 select: {
                   id: true,
@@ -65,6 +67,17 @@ export async function buildFormBReportPayload(params: {
           serviceLogs: {
             orderBy: { servicedAt: 'desc' },
             take: 1,
+          },
+          workOrders: {
+            where: { status: 'COMPLETED' },
+            orderBy: { completedAt: 'desc' },
+            take: 1,
+            include: {
+              photos: {
+                orderBy: { createdAt: 'desc' },
+                take: 2,
+              },
+            },
           },
         },
       },
