@@ -62,6 +62,7 @@ import {
   formatEquipmentTypeAndSpec,
   formatEquipmentWorkDone,
 } from '@/lib/reportFormatting';
+import { JurisdictionEngineBar } from '@/components/jurisdiction/JurisdictionEngineBar';
 
 function formatSafeDate(dateVal: any): string {
   if (!dateVal) return '—';
@@ -79,13 +80,15 @@ function formatSafeDateTime(dateVal: any): string {
   const parsed = new Date(dateVal);
   if (isNaN(parsed.getTime())) return '—';
   return `${parsed.toLocaleDateString('en-IN', {
+    timeZone: 'Asia/Kolkata',
     day: 'numeric',
     month: 'short',
     year: 'numeric',
   })}, ${parsed.toLocaleTimeString('en-IN', {
+    timeZone: 'Asia/Kolkata',
     hour: '2-digit',
     minute: '2-digit',
-  })}`;
+  })} IST`;
 }
 
 function normalizeWhatsAppPhone(rawPhone: string): string {
@@ -304,7 +307,10 @@ export default function ComplianceReportPage() {
       });
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.error || `Failed to download PDF (HTTP ${res.status})`);
+        const missing = Array.isArray(errJson.missing)
+          ? errJson.missing.map((item: { message?: string }) => item.message).filter(Boolean).join('; ')
+          : '';
+        throw new Error(missing || errJson.error || `Failed to download PDF (HTTP ${res.status})`);
       }
 
       const blob = await res.blob();
@@ -664,7 +670,18 @@ export default function ComplianceReportPage() {
               <span>Dashboard</span>
             </button>
 
-            {/* Jurisdiction Selector */}
+            {data?.jurisdictionEngine?.enabled ? (
+              <JurisdictionEngineBar
+                engine={data.jurisdictionEngine}
+                isAdmin={isAgencyOwner}
+                siteId={buildingId}
+                clientId={data?.building?.client?.id || data?.building?.clientId}
+                onChanged={() => fetchReport()}
+                onNotify={showToast}
+              />
+            ) : (
+            <>
+            {/* Jurisdiction Selector — legacy path, used until jurisdiction_engine_v2 is on */}
             <div className="flex items-center gap-1.5">
               <label htmlFor="jurisdiction-select" className="text-[10px] font-bold uppercase text-slate-500">
                 Jurisdiction:
@@ -710,6 +727,8 @@ export default function ComplianceReportPage() {
                 ))}
               </select>
             </div>
+            </>
+            )}
           </div>
 
           {/* Right: Actions */}
@@ -779,7 +798,7 @@ export default function ComplianceReportPage() {
             <button
               type="button"
               data-testid="report-download-pdf-btn"
-              disabled={downloadingPdf}
+              disabled={downloadingPdf || Boolean(data?.jurisdictionEngine?.blocked)}
               onClick={handleDownloadPdf}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white hover:bg-[#FFF0E6] text-[#1C1917] border border-[#FED7AA] font-extrabold text-xs shadow-xs transition-all cursor-pointer disabled:opacity-70"
               title="Download Form-B PDF directly"
@@ -795,7 +814,8 @@ export default function ComplianceReportPage() {
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-gradient-to-r from-[#1C1917] to-[#C2410C] hover:from-[#1C1917] hover:to-[#1C1917] text-white font-extrabold text-xs shadow-md transition-all cursor-pointer"
+              disabled={Boolean(data?.jurisdictionEngine?.blocked)}
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-gradient-to-r from-[#1C1917] to-[#C2410C] hover:from-[#1C1917] hover:to-[#1C1917] text-white font-extrabold text-xs shadow-md transition-all cursor-pointer disabled:opacity-50"
             >
               <Printer className="w-3.5 h-3.5 stroke-[2.2]" />
               <span>Print / Save PDF (Form-B)</span>
@@ -1000,9 +1020,11 @@ export default function ComplianceReportPage() {
           {/* Document Title Banner */}
           <div className="text-center py-4 px-4 bg-[#FFF8F2] border border-[#FED7AA] rounded-2xl mb-6">
             <div className="flex items-center justify-center gap-2 flex-wrap mb-1.5">
+              {!data?.jurisdictionEngine?.enabled && (
               <span className="inline-block text-[10px] font-black tracking-wider uppercase bg-[#1C1917] text-white px-3 py-0.5 rounded-full">
                 FORM-B
               </span>
+              )}
               <span className="inline-block text-[10px] font-bold tracking-wide uppercase bg-white text-[#C2410C] border border-[#FED7AA] px-2.5 py-0.5 rounded-full">
                 {jurisdictionConfig.label}
               </span>
@@ -1011,7 +1033,7 @@ export default function ComplianceReportPage() {
               data-testid="report-main-title"
               className="text-xl sm:text-2xl font-black uppercase tracking-tight text-[#1C1917]"
             >
-              {activeReportType.title}
+              {data?.jurisdictionEngine?.enabled ? data.jurisdictionEngine.printedTitle : activeReportType.title}
             </h1>
             <p
               data-testid="report-main-subtitle"
@@ -1034,7 +1056,9 @@ export default function ComplianceReportPage() {
                 <span>
                   {building?.address || '—'}
                   {building?.city ? `, ${building.city}` : ''}
+                  {building?.district ? `, ${building.district}` : ''}
                   {building?.state ? `, ${building.state}` : ''}
+                  {building?.pin ? ` ${building.pin}` : ''}
                 </span>
               </div>
               {occupancyType && (
@@ -1048,7 +1072,9 @@ export default function ComplianceReportPage() {
             <div className="bg-[#FFF8F2] border border-[#FED7AA] rounded-2xl p-4 space-y-1.5 text-xs">
               <div className="flex items-center gap-1.5 text-[10px] font-black text-[#C2410C] uppercase tracking-wider">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Client &amp; Statutory References</span>
+                <span>
+                  {data?.jurisdictionEngine?.group === 'C' ? 'Client references' : 'Client and approval references'}
+                </span>
               </div>
               <div className="text-sm font-extrabold text-[#1C1917]">
                 {building?.client?.name || 'Facility Management Group'}
@@ -1058,11 +1084,27 @@ export default function ComplianceReportPage() {
                 {building?.client?.phone ? ` • ${building.client.phone}` : ''}
               </div>
               <div className="text-[11px] text-slate-500 pt-0.5 flex flex-wrap gap-2">
-                {fscNumber && <span>FSC Ref: <strong>{fscNumber}</strong></span>}
-                {fireNocNumber && <span>Fire NOC: <strong>{fireNocNumber}</strong></span>}
+                {data?.jurisdictionEngine?.group !== 'C' && fscNumber && <span>Approval ref: <strong>{fscNumber}</strong></span>}
+                {data?.jurisdictionEngine?.group !== 'C' && fireNocNumber && <span>Approval no.: <strong>{fireNocNumber}</strong></span>}
               </div>
             </div>
           </div>
+
+          {data?.jurisdictionEngine?.enabled && (
+            <div className="mb-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="border border-[#FED7AA] rounded-2xl p-4 text-xs">
+                <div className="font-black text-[#C2410C] uppercase text-[10px]">Agency seal</div>
+                <div className="mt-6 h-16 border border-dashed border-[#FED7AA] rounded-lg" />
+              </div>
+              <div className="border border-[#FED7AA] rounded-2xl p-4 text-xs">
+                <div className="font-black text-[#C2410C] uppercase text-[10px]">Owner or occupier acknowledgement</div>
+                <div className="mt-2 text-[#1C1917]">Name: {building?.ownerName || building?.client?.contactPerson || '—'}</div>
+                <div>Designation:</div>
+                <div>Signature:</div>
+                <div>Date:</div>
+              </div>
+            </div>
+          )}
 
           {/* STATUS-AT-A-GLANCE (Big Compliance Summary with colored chips) */}
           <div className="mb-6 p-5 rounded-2xl border-2 border-[#FED7AA] bg-gradient-to-br from-[#FFF8F2] to-white space-y-4">

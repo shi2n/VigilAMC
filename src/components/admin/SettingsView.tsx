@@ -28,6 +28,7 @@ import { getMessagingSoundDictionary } from '@/lib/i18n/messaging';
 import { isMessageSoundEnabled, setMessageSoundEnabled } from '@/lib/messagingSound';
 import { compressImageToDataUrl, uploadCompressedPhoto } from '@/lib/compressImage';
 import { formatBuildingPickerLabel } from '@/lib/buildingUtils';
+import { JurisdictionSettingsPanel } from '@/components/jurisdiction/JurisdictionSettingsPanel';
 
 export type SettingsSubTab =
   | 'PROFILE'
@@ -338,6 +339,7 @@ export function SettingsView({
       ========================================================================= */}
       {activeSubTab === 'PROFILE' && (
         <div className="space-y-4 max-w-2xl">
+          <JurisdictionSettingsPanel showToast={showToast} />
           <div>
             <h3 className="text-base font-bold text-[#1C1917]">Agency Organization Profile</h3>
             <p className="text-xs text-[#44403C]">

@@ -4,6 +4,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { ensureR2PhotoUrl, deleteFromR2 } from '@/lib/r2';
 import { EVIDENCE_NO_STORE_HEADERS, signEquipmentRecords } from '@/lib/evidencePhotos';
 import { getCalendarDayDiff, parseCalendarDateToUtc } from '@/lib/dateUtils';
+import { equipmentWriteGuard } from '@/lib/jurisdiction/equipmentGuard';
 
 export const dynamic = 'force-dynamic';
 
@@ -112,6 +113,16 @@ export async function PUT(
         ? parseCalendarDateToUtc(rawHydro)
         : null;
     const derivedStatus = deriveEquipmentDbStatus(finalNextDueDate);
+    const guard = await equipmentWriteGuard(auth.organization.id, {
+      type: type !== undefined ? type : existing.type,
+      capacity: capacity !== undefined ? capacity : existing.capacity,
+      location: location !== undefined ? location : existing.location,
+      qrCode: qrCode || existing.qrCode,
+      lastServiceDate: lastServiceDate || existing.lastServiceDate,
+      nextDueDate: nextDueDate || existing.nextDueDate,
+      serviceIntervalMonths: serviceIntervalMonths !== undefined ? Number(serviceIntervalMonths) : existing.serviceIntervalMonths,
+      nextDueOverrideReason: body.nextDueOverrideReason ?? existing.nextDueOverrideReason,
+    });
 
     // SECURITY: Verify target buildingId belongs to caller's organization
     let resolvedBuildingId = existing.buildingId;
@@ -138,6 +149,10 @@ export async function PUT(
         hydroDueDate: finalHydroDueDate,
         serviceIntervalMonths:
           serviceIntervalMonths !== undefined ? Number(serviceIntervalMonths) : existing.serviceIntervalMonths,
+        nextDueOverrideReason:
+          body.nextDueOverrideReason !== undefined
+            ? (body.nextDueOverrideReason ? String(body.nextDueOverrideReason).trim() : null)
+            : existing.nextDueOverrideReason,
         status: nextDueDate ? derivedStatus : status !== undefined ? status : derivedStatus,
         buildingId: resolvedBuildingId,
         photoUrl:
@@ -153,12 +168,18 @@ export async function PUT(
 
     const [signedUpdated] = await signEquipmentRecords([updated], auth.organization.id);
     return NextResponse.json(
-      { success: true, equipment: signedUpdated },
+      { success: true, equipment: signedUpdated, tagWarning: guard.tagWarning },
       { headers: EVIDENCE_NO_STORE_HEADERS }
     );
   } catch (error: any) {
     console.error('Error updating equipment:', error);
-    const status = error.message?.startsWith('FORBIDDEN') ? 403 : error.message?.startsWith('UNAUTHORIZED') ? 401 : 500;
+    const status = error?.status === 400
+      ? 400
+      : error.message?.startsWith('FORBIDDEN')
+        ? 403
+        : error.message?.startsWith('UNAUTHORIZED')
+          ? 401
+          : 500;
     return NextResponse.json({ error: error.message }, { status });
   }
 }

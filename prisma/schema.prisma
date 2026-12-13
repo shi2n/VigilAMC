@@ -103,6 +103,12 @@ model Organization {
   city                      String?
   state                     String?
   gstin                     String?
+  hqStateCode               String?                  @map("hq_state_code")
+  hqCity                    String?                  @map("hq_city")
+  hqDistrict                String?                  @map("hq_district")
+  hqPin                     String?                  @map("hq_pin")
+  jurisdictionEngineV2      Boolean                  @default(false) @map("jurisdiction_engine_v2")
+  jurisdictionOnboardingDismissedAt DateTime?        @map("jurisdiction_onboarding_dismissed_at")
   licenseNumber             String?
   autoSchedulingEnabled     Boolean                  @default(true)
   brandLogoUrl              String?
@@ -140,6 +146,10 @@ model Organization {
   legalReferences        LegalReference[]
   inspectionReports      InspectionReport[]
   emailLogs              EmailLog[]
+  operatingStates        AgencyOperatingState[]
+  stateLicences          AgencyStateLicence[]
+  signatories            AgencySignatory[]
+  jurisdictionAudits     JurisdictionAuditLog[]
   createdAt              DateTime           @default(now())
   updatedAt              DateTime           @updatedAt
 
@@ -206,6 +216,36 @@ model Building {
   fireNocNumber         String?
   fireNocIssueDate      DateTime?
   fireNocExpiryDate     DateTime?
+  addressLine2          String?   @map("address_line2")
+  locality              String?
+  district              String?
+  pin                   String?
+  stateCode             String?   @map("state_code")
+  occupancyGroup        String?   @map("occupancy_group")
+  occupancySubdivision  String?   @map("occupancy_subdivision")
+  heightM               Float?    @map("height_m")
+  floors                Int?
+  basements             Int?
+  builtUpAreaSqm        Float?    @map("built_up_area_sqm")
+  riskCategory          String?   @map("risk_category")
+  nocAuthority          String?   @map("noc_authority")
+  provisionalApprovalNo String?   @map("provisional_approval_no")
+  provisionalApprovalDate DateTime? @map("provisional_approval_date")
+  finalApprovalNo       String?   @map("final_approval_no")
+  finalApprovalDate     DateTime? @map("final_approval_date")
+  ownerName             String?   @map("owner_name")
+  ownerPhone            String?   @map("owner_phone")
+  ownerEmail            String?   @map("owner_email")
+  fsoName               String?   @map("fso_name")
+  electricalAuditRef    String?   @map("electrical_audit_ref")
+  liftAuditRef          String?   @map("lift_audit_ref")
+  mockDrillDate         DateTime? @map("mock_drill_date")
+  amcOrderRef           String?   @map("amc_order_ref")
+  amcFrom               DateTime? @map("amc_from")
+  amcTo                 DateTime? @map("amc_to")
+  amcSystems            String[]  @default([]) @map("amc_systems")
+  jurisdictionOverride  Json?     @map("jurisdiction_override")
+  needsCompletion       Boolean   @default(false) @map("needs_completion")
   equipments            Equipment[]
   jobs                  Job[]
   inspections           Inspection[]
@@ -224,6 +264,7 @@ model Building {
   @@index([organizationId])
   @@index([clientId])
   @@index([organizationId, createdAt])
+  @@index([stateCode])
 }
 
 model Equipment {
@@ -248,6 +289,7 @@ model Equipment {
   refillDueDate         DateTime?
   hydroDueDate          DateTime?
   serviceIntervalMonths Int               @default(12)
+  nextDueOverrideReason String?           @map("next_due_override_reason")
   status                String            @default("COMPLIANT") // COMPLIANT, DUE_SOON, OVERDUE, DEFECTIVE
   photoUrl              String?
   serviceLogs           ServiceLog[]
@@ -957,6 +999,12 @@ model InspectionReport {
   openDefectsCount       Int                     @default(0)
   resolvedDefectsCount   Int                     @default(0)
   integrityHash          String
+  stateCode              String?                 @map("state_code")
+  ruleVersion            Int?                    @map("rule_version")
+  reportKind             String?                 @map("report_kind")
+  periodFrom             DateTime?               @map("period_from")
+  periodTo               DateTime?               @map("period_to")
+  resolvedSnapshot       Json?                   @map("resolved_snapshot")
   generatedAt            DateTime                @default(now())
   versions               ReportVersion[]
   assets                 ReportAsset[]
@@ -1180,6 +1228,95 @@ model SuperAdminOtpChallenge {
   @@index([credentialId])
   @@index([expiresAt])
   @@map("super_admin_otp_challenges")
+}
+
+model JurisdictionRule {
+  id                 String    @id @default(cuid())
+  stateCode          String    @map("state_code")
+  version            Int
+  effectiveFrom      DateTime  @map("effective_from")
+  effectiveTo        DateTime? @map("effective_to")
+  groupCode          String    @map("group_code")
+  reportKind         String    @map("report_kind")
+  reportLabel        String    @map("report_label")
+  formNumber         String?   @map("form_number")
+  rules              Json
+  verificationStatus String    @map("verification_status")
+  lastReviewed       DateTime? @map("last_reviewed")
+  reviewedBy         String?   @map("reviewed_by")
+  createdAt          DateTime  @default(now()) @map("created_at")
+
+  @@unique([stateCode, version])
+  @@index([stateCode])
+  @@map("jurisdiction_rules")
+}
+
+model AgencyOperatingState {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  stateCode      String       @map("state_code")
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  @@unique([organizationId, stateCode])
+  @@index([organizationId])
+  @@map("agency_operating_states")
+}
+
+model AgencyStateLicence {
+  id                String       @id @default(cuid())
+  organizationId    String
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  stateCode         String       @map("state_code")
+  licenceNo         String       @map("licence_no")
+  licenceClass      String?      @map("licence_class")
+  issuingAuthority  String?      @map("issuing_authority")
+  validFrom         DateTime?    @map("valid_from")
+  validTo           DateTime?    @map("valid_to")
+  documentUrl       String?      @map("document_url")
+  dscSerial         String?      @map("dsc_serial")
+  status            String       @default("ACTIVE")
+  createdAt         DateTime     @default(now()) @map("created_at")
+  updatedAt         DateTime     @updatedAt @map("updated_at")
+
+  @@index([organizationId, stateCode])
+  @@map("agency_state_licences")
+}
+
+model AgencySignatory {
+  id               String       @id @default(cuid())
+  organizationId   String
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name             String
+  designation      String?
+  qualification    String?
+  experienceYears  Int?         @map("experience_years")
+  dscSerial        String?      @map("dsc_serial")
+  fsoCategory      String?      @map("fso_category")
+  fsoRegNo         String?      @map("fso_reg_no")
+  createdAt        DateTime     @default(now()) @map("created_at")
+  updatedAt        DateTime     @updatedAt @map("updated_at")
+
+  @@index([organizationId])
+  @@map("agency_signatories")
+}
+
+model JurisdictionAuditLog {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actorId        String?      @map("actor_id")
+  entity         String
+  entityId       String?      @map("entity_id")
+  action         String
+  before         Json?
+  after          Json?
+  reason         String?
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  @@index([organizationId, createdAt])
+  @@index([entity, entityId])
+  @@map("jurisdiction_audit_log")
 }
 
 

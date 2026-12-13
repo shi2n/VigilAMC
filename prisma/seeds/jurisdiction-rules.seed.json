@@ -1,0 +1,2839 @@
+{
+  "schema_version": 1,
+  "generated": "2026-12-13",
+  "disclaimer": "Research aid, not legal advice. Every row must be legally reviewed before a state is switched on. TODO_VERIFY marks unconfirmed facts. Never invent statutory text.",
+  "global": {
+    "standards_reference": "Cite IS codes with edition (e.g. IS 2190:2024). NBC 2016 withdrawn by BIS 30 Apr 2026, replaced by SP 7:2026; cite 'NBC 2016 Part 4 (as referenced in state law) / SP 7:2026' until state laws update.",
+    "source_standards": [
+      {
+        "id": "S28",
+        "url": "https://teamleaseregtech.com/updates/article/55867/bis-issued-the-date-of-establishment-and-withdrawal-for-national-build/"
+      },
+      {
+        "id": "S2",
+        "url": "https://mahafireservice.gov.in/circular/Guidelines%20to%20issue%20Form%20B.pdf"
+      }
+    ],
+    "timezone": "Asia/Kolkata",
+    "photo_timestamp_tz": "IST"
+  },
+  "templates": {
+    "GENERIC_MAINTENANCE_V1": "Agency inspection & maintenance report; supports the owner's statutory filing; not a government certificate.",
+    "GROUP_B_MAINTENANCE_V1": "Inspection & maintenance report for attachment to fire NOC renewal/audit; lists state Act citation; agency licence no. if issued by state.",
+    "GROUP_C_SERVICE_V1": "Plain service report with disclaimer: 'This is a private service record. [State] has not notified a periodic agency certificate format as of {last_reviewed}.'",
+    "MH_FORM_B_2009": "Locked statutory text, loaded verbatim from gazette by legal reviewer.",
+    "TS_ANNEX_III_2023": "Locked statutory text from G.O.Ms.No.44 Annexure-III.",
+    "UP_FORM_A8_2024": "TODO_VERIFY: load from UP Rules 2024 Form A-8.",
+    "TR_FORM_B_2026": "TODO_VERIFY: load from Tripura Rules 2026.",
+    "AS_FORM_A_2026": "TODO_VERIFY",
+    "LA_FORM_IIIC_2025": "TODO_VERIFY"
+  },
+  "jurisdictions": [
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": true,
+      "declaration_template_ref": "MH_FORM_B_2009",
+      "annexures": [
+        "Owner/occupier covering letter (Director MFES or CFO format, guideline cl.7)",
+        "Appendix per system (firefighting, detection & alarm, passive)",
+        "AMC/CAMC order copy WITHOUT amount",
+        "Service (test) reports signed by agency + owner on test day",
+        "Last site inspection report digitally signed by both",
+        "Valid licence copy",
+        "Dated test photographs (guideline list)"
+      ],
+      "forbidden_elements": [
+        "Maharashtra Fire Service logo",
+        "any addition/deletion of words in Form B text",
+        "AMC price/amount",
+        "signature differing from DSC registered on licence"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0",
+        "agency.license_no(MH)",
+        "agency.license_valid_to",
+        "signatory.qualification",
+        "signatory.dsc_serial",
+        "site.final_fire_approval_no",
+        "site.final_fire_approval_date",
+        "site.provisional_fire_approval_no",
+        "amc.order_ref",
+        "amc.period",
+        "amc.systems_covered",
+        "photos.dated>=required_set"
+      ],
+      "ref_format": "VAMC/MH/FORMB/{YYYY}/{H1|H2}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "Confirm Form B text against official gazette copy (current text taken from rules reproduction site S1)"
+      ],
+      "code": "MH",
+      "gst_code": "27",
+      "name": "Maharashtra",
+      "type": "state",
+      "group": "A",
+      "report_kind": "STATUTORY_CERTIFICATE",
+      "report_label": "Form B: Six-monthly certificate (Licensed Agency)",
+      "form_number": "Form B (Form B-1 for ACMS)",
+      "statutory_basis": [
+        "Maharashtra Fire Prevention and Life Safety Measures Act, 2006 s.3(3)",
+        "Maharashtra FPLSM Rules, 2009 r.4(2) (amended 12 Jun 2025: Form B-1, r.4(4) signatory per r.12)",
+        "MFS Guidelines for Licensed Agencies issuing Form B (Annexure A)"
+      ],
+      "frequency": "HALF_YEARLY",
+      "filing_windows": [
+        {
+          "month": 1,
+          "covers": "01-Jul to 31-Dec of previous year"
+        },
+        {
+          "month": 7,
+          "covers": "01-Jan to 30-Jun of current year"
+        }
+      ],
+      "period_rule": "FIXED_HALF_YEAR",
+      "signatory_roles": [
+        "LICENSED_AGENCY (MFS licence no.)",
+        "Signatory holding r.12 qualification"
+      ],
+      "countersign_roles": [
+        "OWNER_OR_OCCUPIER (covering letter)"
+      ],
+      "filing_channel": "In person / registered post / courier / online to Director MFES or local CFO",
+      "extra_checks": [
+        "One agency per system group (water-based; detection/alarm/suppression; passive)",
+        "Licence expired >3 months = block",
+        "Separate certificate per building"
+      ],
+      "verification_status": "PRIMARY",
+      "sources": [
+        {
+          "id": "S1",
+          "url": "https://maharashtrahousingandbuildinglaws.com/the-maharashtra-fire-prevention-and-life-safety-measures-rules-2009/"
+        },
+        {
+          "id": "S2",
+          "url": "https://mahafireservice.gov.in/circular/Guidelines%20to%20issue%20Form%20B.pdf"
+        },
+        {
+          "id": "S3",
+          "url": "https://mahafireservice.gov.in/directorate/fire-act/2025/Rules%20(Amended)%20English.pdf"
+        },
+        {
+          "id": "S4",
+          "url": "https://www.mitsde.com/media/Mandatory%20Disclosure/mitsde-facility/Fire-and-Safety-Certificate.pdf"
+        }
+      ]
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": true,
+      "declaration_template_ref": "TS_ANNEX_III_2023",
+      "annexures": [
+        "Inspection report appended to certificate"
+      ],
+      "forbidden_elements": [
+        "State fire service logo"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0",
+        "agency.license_no(TS)",
+        "agency.license_valid_to"
+      ],
+      "ref_format": "VAMC/TS/A3/{YYYY}/{H1|H2}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "Submission channel (portal vs physical)",
+        "Exact half-year period wording"
+      ],
+      "code": "TS",
+      "gst_code": "36",
+      "name": "Telangana",
+      "type": "state",
+      "group": "A",
+      "report_kind": "STATUTORY_CERTIFICATE",
+      "report_label": "Six-monthly certificate (G.O.Ms.No.44, Annexure-III)",
+      "form_number": "Annexure-III to G.O.Ms.No.44 (Home), 24-06-2023",
+      "statutory_basis": [
+        "Telangana Fire Service Act, 1999",
+        "G.O.Ms.No.44 Home (Fire) Dept, 24-06-2023"
+      ],
+      "frequency": "HALF_YEARLY",
+      "filing_windows": [
+        {
+          "month": 1
+        },
+        {
+          "month": 7
+        }
+      ],
+      "period_rule": "FIXED_HALF_YEAR",
+      "signatory_roles": [
+        "LICENSED_AGENCY (Telangana licence no.)"
+      ],
+      "countersign_roles": [],
+      "filing_channel": "TODO_VERIFY",
+      "extra_checks": [
+        "Licence valid 1 year: block if expired"
+      ],
+      "verification_status": "PRIMARY",
+      "sources": [
+        {
+          "id": "S15",
+          "url": "https://fire.telangana.gov.in/WebSite/Downloads/go/Thirdpartyaudit.pdf"
+        }
+      ]
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": true,
+      "declaration_template_ref": "UP_FORM_A8_2024",
+      "annexures": [
+        "Agency inspection & maintenance report",
+        "Draft Form A-8 for owner to file on UP fire portal"
+      ],
+      "forbidden_elements": [],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0",
+        "agency.license_no(UP)",
+        "site.fsc_no",
+        "site.fsc_date",
+        "site.fsc_valid_to",
+        "site.fire_safety_officer_name",
+        "site.electrical_audit_ref",
+        "site.lift_audit_ref"
+      ],
+      "ref_format": "VAMC/UP/A8/{YYYY}/{H1|H2}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "Exact Form A-8 field list and text",
+        "Whether agency countersignature on A-8 is required (rule text says owner/occupier furnishes)"
+      ],
+      "code": "UP",
+      "gst_code": "09",
+      "name": "Uttar Pradesh",
+      "type": "state",
+      "group": "A",
+      "report_kind": "OWNER_FILING_WITH_AGENCY_REPORT",
+      "report_label": "Maintenance report for owner's Form A-8 (Jan/July) + draft Form A-8",
+      "form_number": "Form A-8 (owner/occupier); Form A-4 (Qualified Agency certificate)",
+      "statutory_basis": [
+        "UP Fire and Emergency Services Act, 2022 s.26",
+        "UP Fire and Emergency Services Rules, 2024 r.45(4) (Form A-8), r.54 (Form A-4)"
+      ],
+      "frequency": "HALF_YEARLY",
+      "filing_windows": [
+        {
+          "month": 1
+        },
+        {
+          "month": 7
+        }
+      ],
+      "period_rule": "FIXED_HALF_YEAR",
+      "signatory_roles": [
+        "QUALIFIED_AGENCY (UP licence no.) for maintenance report / Form A-4"
+      ],
+      "countersign_roles": [
+        "OWNER_OR_OCCUPIER files Form A-8"
+      ],
+      "filing_channel": "UP Fire & Emergency Services online portal (owner)",
+      "verification_status": "PRIMARY",
+      "sources": [
+        {
+          "id": "S10",
+          "url": "https://www.legitquest.com/act/uttar-pradesh-fire-and-emergency-services-rules-2024/FB29"
+        },
+        {
+          "id": "S11",
+          "url": "https://www.htsyndication.com/ht-lucknow/article/validity-of-fire-safety-cert-now-five-years/94842702"
+        }
+      ]
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GENERIC_MAINTENANCE_V1",
+      "annexures": [
+        "Equipment register",
+        "Service records",
+        "Dated photos"
+      ],
+      "forbidden_elements": [
+        "words:Form B (Delhi Form B = Application for Stand-by Duty)",
+        "words:Form H / Fire Safety Certificate",
+        "certifying a building the agency maintains as Fire Safety Auditor (once amendment in force)"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0",
+        "site.fsc_no",
+        "site.fsc_valid_to",
+        "site.occupancy_subdivision"
+      ],
+      "ref_format": "VAMC/DL/AMR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "Whether amendment already in force (DFS official says yes; deferral notice says 20 May 2027)",
+        "Current Form K text"
+      ],
+      "code": "DL",
+      "gst_code": "07",
+      "name": "Delhi",
+      "type": "ut",
+      "group": "A",
+      "report_kind": "SUPPORTING_MAINTENANCE_REPORT",
+      "report_label": "Annual Fire Safety Maintenance Report (supports owner's Form K / FSC renewal)",
+      "form_number": "None for AMC agency. Owner: Form K (yearly). 2025 amendment: Forms H/I/J/K by empanelled Fire Safety Auditor",
+      "statutory_basis": [
+        "Delhi Fire Service Act, 2007",
+        "Delhi Fire Service Rules, 2010",
+        "DFS (Amendment) Rules, 2025 (Gazette 26 May 2026; rr.34-38 deferred to 20 May 2027)"
+      ],
+      "frequency": "YEARLY",
+      "filing_windows": [
+        {
+          "anchor": "FSC_ANNIVERSARY",
+          "before_days": 30
+        }
+      ],
+      "period_rule": "ROLLING_12M_FROM_FSC_ANNIVERSARY",
+      "signatory_roles": [
+        "AMC_AGENCY (maintenance record only)"
+      ],
+      "countersign_roles": [
+        "OWNER_OR_OCCUPIER"
+      ],
+      "filing_channel": "Owner to DFS",
+      "extra_checks": [
+        "Conflict-of-interest flag: if agency is also empanelled auditor for same site, block auditor forms"
+      ],
+      "verification_status": "PRIMARY_DISPUTED_COMMENCEMENT",
+      "sources": [
+        {
+          "id": "S5",
+          "url": "https://delhi.gov.in/sites/default/files/centralized-cos/52026032001759_firesafetycertificate.pdf"
+        },
+        {
+          "id": "S6",
+          "url": "https://dfs.delhi.gov.in/sites/default/files/Dfs/dfs_amendment_rules_2025.pdf"
+        },
+        {
+          "id": "S7",
+          "url": "https://www.taxheal.com/delhi-fire-service-amendment-rules-2025.html"
+        },
+        {
+          "id": "S8",
+          "url": "https://www.tribuneindia.com/news/delhi/capitals-fire-safety-rules-on-hold-deferred-by-270-days/"
+        },
+        {
+          "id": "S50",
+          "url": "https://dfs.delhi.gov.in/dfs/forms"
+        }
+      ]
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GENERIC_MAINTENANCE_V1",
+      "annexures": [
+        "Draft owner self-declaration (no addition/alteration, systems working)"
+      ],
+      "forbidden_elements": [
+        "words:Form B",
+        "words:Fire Safety Certificate"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0",
+        "site.fsc_no",
+        "site.fsc_valid_to"
+      ],
+      "ref_format": "VAMC/HR/AMR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "Self-declaration form number/text",
+        "Empanelled-agency report format"
+      ],
+      "code": "HR",
+      "gst_code": "06",
+      "name": "Haryana",
+      "type": "state",
+      "group": "A",
+      "report_kind": "SUPPORTING_MAINTENANCE_REPORT",
+      "report_label": "Annual Maintenance Report (supports owner's annual self-declaration)",
+      "form_number": "TODO_VERIFY (owner self-declaration under s.20)",
+      "statutory_basis": [
+        "Haryana Fire and Emergency Services Act, 2022 s.20",
+        "FSC online policy notified 9 Dec 2025"
+      ],
+      "frequency": "YEARLY",
+      "filing_windows": [
+        {
+          "anchor": "FSC_ANNIVERSARY",
+          "before_days": 30
+        }
+      ],
+      "period_rule": "ROLLING_12M_FROM_FSC_ANNIVERSARY",
+      "signatory_roles": [
+        "AMC_AGENCY (maintenance record)",
+        "EMPANELLED_AGENCY only for FSC audit route"
+      ],
+      "countersign_roles": [
+        "OWNER_OR_OCCUPIER (self-declaration)"
+      ],
+      "filing_channel": "Haryana fire online portal (owner)",
+      "verification_status": "PRIMARY_ACT_FORM_UNVERIFIED",
+      "sources": [
+        {
+          "id": "S12",
+          "url": "https://www.apnilaw.com/acts/haryana-fire-and-emergency-services-act-2022-haryana-act-no-14-of-2022-05f7198442/section-20/"
+        },
+        {
+          "id": "S13",
+          "url": "https://www.hindustantimes.com/cities/chandigarh-news/haryana-online-approval-introduced-in-fire-safety-certification-101765828168244.html"
+        },
+        {
+          "id": "S14",
+          "url": "https://newsd.in/haryana-comes-up-with-new-guidelines-for-issuance-of-fire-safety-certificates/"
+        }
+      ]
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GENERIC_MAINTENANCE_V1",
+      "annexures": [
+        "Mock drill record"
+      ],
+      "forbidden_elements": [
+        "words:Form B"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0",
+        "signatory.fso_category",
+        "signatory.fso_reg_no",
+        "site.mock_drill_date"
+      ],
+      "ref_format": "VAMC/GJ/INS/{YYYY}/{H1|H2}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "Form names, FSO category mapping, penalties"
+      ],
+      "code": "GJ",
+      "gst_code": "24",
+      "name": "Gujarat",
+      "type": "state",
+      "group": "A",
+      "report_kind": "SUPPORTING_MAINTENANCE_REPORT",
+      "report_label": "Six-monthly Inspection Support Report (for FSO / FSCoP portal)",
+      "form_number": "TODO_VERIFY (FSCoP portal forms)",
+      "statutory_basis": [
+        "Gujarat Fire Prevention and Life Safety Measures Act, 2013",
+        "Gujarat Fire Prevention and Life Safety Measures Regulations, 2022"
+      ],
+      "frequency": "HALF_YEARLY",
+      "filing_windows": [
+        {
+          "anchor": "LAST_INSPECTION",
+          "every_months": 6
+        }
+      ],
+      "period_rule": "ROLLING_6M",
+      "signatory_roles": [
+        "FIRE_SAFETY_OFFICER (FSO-G/A/S registration no.) if signer is FSO; else AMC_AGENCY maintenance record"
+      ],
+      "countersign_roles": [
+        "OWNER_OR_OCCUPIER"
+      ],
+      "filing_channel": "gujfiresafetycop.in (FSCoP)",
+      "extra_checks": [
+        "FSO category must match building class"
+      ],
+      "verification_status": "PORTAL_FAQ_ONLY",
+      "sources": [
+        {
+          "id": "S16",
+          "url": "https://fscop.gujfiresafetycop.in/Front/FAQ.aspx"
+        }
+      ]
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GENERIC_MAINTENANCE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/CH/ACC/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "Rule text, form, effective date"
+      ],
+      "code": "CH",
+      "gst_code": "04",
+      "name": "Chandigarh",
+      "type": "ut",
+      "group": "A",
+      "report_kind": "STATUTORY_CERTIFICATE",
+      "report_label": "Annual Compliance Certificate (July) by Licensed Agency",
+      "form_number": "TODO_VERIFY",
+      "statutory_basis": [
+        "New Chandigarh fire safety rules (news report)"
+      ],
+      "frequency": "YEARLY",
+      "filing_windows": [
+        {
+          "month": 7
+        }
+      ],
+      "period_rule": "FIXED_YEAR_JUL",
+      "signatory_roles": [
+        "LICENSED_AGENCY"
+      ],
+      "countersign_roles": [
+        "OWNER_OR_OCCUPIER"
+      ],
+      "filing_channel": "TODO_VERIFY",
+      "verification_status": "NEWS_ONLY",
+      "sources": [
+        {
+          "id": "S40",
+          "url": "https://www.jagran.com/punjab/chandigarh-chandigarh-new-fire-safety-rules-5year-noc-annual-check-40439200.html"
+        }
+      ],
+      "launch_blocked_until_verified": true
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": true,
+      "declaration_template_ref": "TR_FORM_B_2026",
+      "annexures": [],
+      "forbidden_elements": [
+        "State fire service logo"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/TR/FORMB/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "Load exact Form B text from rules PDF"
+      ],
+      "code": "TR",
+      "gst_code": "16",
+      "name": "Tripura",
+      "type": "state",
+      "group": "A",
+      "report_kind": "STATUTORY_CERTIFICATE",
+      "report_label": "Form B: Yearly certificate by empanelled agency (NOC extension)",
+      "form_number": "Form B (Tripura Fire Safety Rules 2026, r.9(2))",
+      "statutory_basis": [
+        "Tripura Fire Safety Rules, 2026 rr.8-9"
+      ],
+      "frequency": "YEARLY",
+      "filing_windows": [
+        {
+          "anchor": "NOC_EXPIRY",
+          "before_days": 30
+        }
+      ],
+      "period_rule": "ROLLING_12M_FROM_NOC",
+      "signatory_roles": [
+        "EMPANELLED_AGENCY"
+      ],
+      "countersign_roles": [],
+      "filing_channel": "TODO_VERIFY",
+      "notes": "Agency route optional; owner may self-certify in Form N",
+      "verification_status": "PRIMARY",
+      "sources": [
+        {
+          "id": "S29",
+          "url": "https://avantiscdnprodstorage.blob.core.windows.net/legalupdatedocs/56470/Tripura-Fire-Safety-Rules-2026-JUNE012026.pdf"
+        }
+      ]
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": true,
+      "declaration_template_ref": "AS_FORM_A_2026",
+      "annexures": [],
+      "forbidden_elements": [
+        "State fire service logo"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0",
+        "site.risk_category"
+      ],
+      "ref_format": "VAMC/AS/FORMA/{YYYY}/{H1|H2}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "Form A text",
+        "Empanelment status of agency"
+      ],
+      "code": "AS",
+      "gst_code": "18",
+      "name": "Assam",
+      "type": "state",
+      "group": "A",
+      "report_kind": "STATUTORY_CERTIFICATE",
+      "report_label": "Form A: Maintenance report by third-party fire safety auditor",
+      "form_number": "Form A (auditor); Form B (owner self-declaration)",
+      "statutory_basis": [
+        "Assam Executive Order on third-party fire safety auditors (Nov 2026)"
+      ],
+      "frequency": "HALF_YEARLY_OR_YEARLY_BY_RISK",
+      "filing_windows": [
+        {
+          "risk": "HIGH",
+          "months": [
+            1,
+            7
+          ]
+        },
+        {
+          "risk": "LOW_MODERATE",
+          "months": [
+            1
+          ]
+        }
+      ],
+      "period_rule": "BY_RISK_CATEGORY",
+      "signatory_roles": [
+        "EMPANELLED_THIRD_PARTY_AUDITOR"
+      ],
+      "countersign_roles": [
+        "OWNER uploads Form B self-declaration"
+      ],
+      "filing_channel": "TODO_VERIFY",
+      "notes": "Empanelment just starting; agency must be empanelled",
+      "verification_status": "PRIMARY",
+      "sources": [
+        {
+          "id": "S31",
+          "url": "https://fireandemergencyservices.assam.gov.in/sites/default/files/public_utility/document%20-%202026-09-15T134353.686.pdf"
+        }
+      ]
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": true,
+      "declaration_template_ref": "LA_FORM_IIIC_2025",
+      "annexures": [],
+      "forbidden_elements": [
+        "State fire service logo"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/LA/F3C/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "Load Form-III(C) text"
+      ],
+      "code": "LA",
+      "gst_code": "38",
+      "name": "Ladakh",
+      "type": "ut",
+      "group": "A",
+      "report_kind": "STATUTORY_CERTIFICATE",
+      "report_label": "Form-III(C): Licensed Agency maintenance certificate (with renewal)",
+      "form_number": "Form-III(C)",
+      "statutory_basis": [
+        "Ladakh Fire Prevention and Fire Safety Rules, 2025"
+      ],
+      "frequency": "AT_RENEWAL",
+      "filing_windows": [
+        {
+          "anchor": "NOC_EXPIRY",
+          "before_days": 30
+        }
+      ],
+      "period_rule": "SINCE_LAST_RENEWAL",
+      "signatory_roles": [
+        "LICENSED_AGENCY"
+      ],
+      "countersign_roles": [],
+      "filing_channel": "TODO_VERIFY",
+      "verification_status": "PRIMARY",
+      "sources": [
+        {
+          "id": "S32",
+          "url": "https://uncomplycate.com/wp-content/uploads/2025/12/Ladakh-Fire-Prevention-and-Fire-Safety-Rules-2025-DEC022025.pdf"
+        }
+      ]
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_B_MAINTENANCE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/RJ/IMR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "State licence/empanelment requirement for agency"
+      ],
+      "code": "RJ",
+      "gst_code": "08",
+      "name": "Rajasthan",
+      "type": "state",
+      "group": "B",
+      "report_kind": "SUPPORTING_MAINTENANCE_REPORT",
+      "report_label": "Fire Safety Inspection & Maintenance Report (supporting document for Fire NOC renewal / audit)",
+      "form_number": null,
+      "statutory_basis": [
+        "Rajasthan Municipalities Act, 2009; LSG/DLB orders"
+      ],
+      "frequency": "AT_RENEWAL (NOC 2 yrs, renew 15 days early)",
+      "filing_windows": [
+        {
+          "anchor": "NOC_EXPIRY",
+          "before_days": 60
+        }
+      ],
+      "period_rule": "SINCE_LAST_REPORT",
+      "signatory_roles": [
+        "AMC_AGENCY (state licence/empanelment no. if any)"
+      ],
+      "countersign_roles": [
+        "OWNER_OR_OCCUPIER acknowledgement"
+      ],
+      "filing_channel": "Owner attaches to state fire NOC renewal",
+      "verification_status": "LOCAL_NOTICE_AND_NEWS",
+      "sources": [
+        {
+          "id": "S22",
+          "url": "https://avantiscdnprodstorage.blob.core.windows.net/legalupdatedocs/57412/Rajasthan-Govt.-issued-notification-regarding-the-Mandatory-Fire-Safety-Compliance-and-Fire-NOC-Regulations-for-High-Risk-Buildings-in-Rajasthan-July02026.pdf"
+        },
+        {
+          "id": "S23",
+          "url": "https://aapkarajasthan.com/chittorgarh/big-change-in-the-process-of-fire-noc-in-rajasthan!-now-a/cid17125736.htm"
+        },
+        {
+          "id": "S24",
+          "url": "https://timesofindia.indiatimes.com/city/jaipur/govt-draws-flak-for-extending-fire-noc-validity-to-two-years-minus-interim-checks/articleshow/124396928.cms"
+        }
+      ],
+      "notes": "Licensed third-party agency inspection before fire NOC; Rs 5,000 late penalty"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_B_MAINTENANCE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/OD/IMR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "State licence/empanelment requirement for agency"
+      ],
+      "code": "OD",
+      "gst_code": "21",
+      "name": "Odisha",
+      "type": "state",
+      "group": "B",
+      "report_kind": "SUPPORTING_MAINTENANCE_REPORT",
+      "report_label": "Fire Safety Inspection & Maintenance Report (supporting document for Fire NOC renewal / audit)",
+      "form_number": null,
+      "statutory_basis": [
+        "Odisha Fire Prevention and Fire Safety Rules, 2017 r.14 (Form-VI renewal)"
+      ],
+      "frequency": "AT_RENEWAL (apply 3 months early)",
+      "filing_windows": [
+        {
+          "anchor": "NOC_EXPIRY",
+          "before_days": 60
+        }
+      ],
+      "period_rule": "SINCE_LAST_REPORT",
+      "signatory_roles": [
+        "AMC_AGENCY (state licence/empanelment no. if any)"
+      ],
+      "countersign_roles": [
+        "OWNER_OR_OCCUPIER acknowledgement"
+      ],
+      "filing_channel": "Owner attaches to state fire NOC renewal",
+      "verification_status": "PARTIAL_PRIMARY",
+      "sources": [
+        {
+          "id": "S46",
+          "url": "https://www.legitquest.com/act/odisha-fire-prevention-and-fire-safety-rules-2017/D7C2"
+        }
+      ],
+      "notes": "Periodic agency certificate not confirmed"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_B_MAINTENANCE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/CG/IMR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "State licence/empanelment requirement for agency"
+      ],
+      "code": "CG",
+      "gst_code": "22",
+      "name": "Chhattisgarh",
+      "type": "state",
+      "group": "B",
+      "report_kind": "SUPPORTING_MAINTENANCE_REPORT",
+      "report_label": "Fire Safety Inspection & Maintenance Report (supporting document for Fire NOC renewal / audit)",
+      "form_number": null,
+      "statutory_basis": [
+        "Chhattisgarh fire rules 2021 (amended); Act 13 of 2026"
+      ],
+      "frequency": "TODO_VERIFY",
+      "filing_windows": [
+        {
+          "anchor": "NOC_EXPIRY",
+          "before_days": 60
+        }
+      ],
+      "period_rule": "SINCE_LAST_REPORT",
+      "signatory_roles": [
+        "AMC_AGENCY (state licence/empanelment no. if any)"
+      ],
+      "countersign_roles": [
+        "OWNER_OR_OCCUPIER acknowledgement"
+      ],
+      "filing_channel": "Owner attaches to state fire NOC renewal",
+      "verification_status": "SECONDARY",
+      "sources": [
+        {
+          "id": "S45",
+          "url": "https://teamleaseregtech.com/updates/article/60347/chhattisgarh-fire-services-registration-of-third-party-auditors-for-fi/"
+        }
+      ],
+      "notes": "Registered third-party auditors"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_B_MAINTENANCE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/PY/IMR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "State licence/empanelment requirement for agency",
+        "Certificate format text"
+      ],
+      "code": "PY",
+      "gst_code": "34",
+      "name": "Puducherry",
+      "type": "ut",
+      "group": "B",
+      "report_kind": "SUPPORTING_MAINTENANCE_REPORT",
+      "report_label": "Fire Safety Inspection & Maintenance Report (supporting document for Fire NOC renewal / audit)",
+      "form_number": null,
+      "statutory_basis": [
+        "G.O.Ms.No.61 of 2025 (Fire Safety Audit Certificate)"
+      ],
+      "frequency": "BY_CATEGORY (A: bi-annual, two agencies; B: annual; C: self-affidavit)",
+      "filing_windows": [
+        {
+          "anchor": "NOC_EXPIRY",
+          "before_days": 60
+        }
+      ],
+      "period_rule": "SINCE_LAST_REPORT",
+      "signatory_roles": [
+        "AMC_AGENCY (state licence/empanelment no. if any)"
+      ],
+      "countersign_roles": [
+        "OWNER_OR_OCCUPIER acknowledgement"
+      ],
+      "filing_channel": "Owner attaches to state fire NOC renewal",
+      "verification_status": "PRIMARY",
+      "sources": [
+        {
+          "id": "S30",
+          "url": "https://avantiscdnprodstorage.blob.core.windows.net/legalupdatedocs/48261/Puducherry-Govt.-issued-the-guidelines-and-procedures-to-be-followed-for-Fire-Safety-Audit-Certificate-and-Fire-NOC-October162025.pdf"
+        }
+      ],
+      "notes": "Empanelled licensed agencies issue Fire Safety Audit Certificate; consider promoting to A after form text loaded"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_B_MAINTENANCE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/LD/IMR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "State licence/empanelment requirement for agency"
+      ],
+      "code": "LD",
+      "gst_code": "31",
+      "name": "Lakshadweep",
+      "type": "ut",
+      "group": "B",
+      "report_kind": "SUPPORTING_MAINTENANCE_REPORT",
+      "report_label": "Fire Safety Inspection & Maintenance Report (supporting document for Fire NOC renewal / audit)",
+      "form_number": null,
+      "statutory_basis": [
+        "Lakshadweep Fire and Emergency Service Regulation, 2026"
+      ],
+      "frequency": "YEARLY (July, owner)",
+      "filing_windows": [
+        {
+          "anchor": "NOC_EXPIRY",
+          "before_days": 60
+        }
+      ],
+      "period_rule": "SINCE_LAST_REPORT",
+      "signatory_roles": [
+        "AMC_AGENCY (state licence/empanelment no. if any)"
+      ],
+      "countersign_roles": [
+        "OWNER_OR_OCCUPIER acknowledgement"
+      ],
+      "filing_channel": "Owner attaches to state fire NOC renewal",
+      "verification_status": "PRIMARY_REGULATION",
+      "sources": [
+        {
+          "id": "S49",
+          "url": "https://www.mha.gov.in/files/notice_document/TheLakshadweepFireandEmergencyServiceRegulation2026.pdf"
+        }
+      ],
+      "notes": "Qualified agency certificate at FSC; July certificate by owner"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_B_MAINTENANCE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/SK/IMR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "State licence/empanelment requirement for agency"
+      ],
+      "code": "SK",
+      "gst_code": "11",
+      "name": "Sikkim",
+      "type": "state",
+      "group": "B",
+      "report_kind": "SUPPORTING_MAINTENANCE_REPORT",
+      "report_label": "Fire Safety Inspection & Maintenance Report (supporting document for Fire NOC renewal / audit)",
+      "form_number": null,
+      "statutory_basis": [
+        "Sikkim fire rules (portal guidance)"
+      ],
+      "frequency": "TODO_VERIFY",
+      "filing_windows": [
+        {
+          "anchor": "NOC_EXPIRY",
+          "before_days": 60
+        }
+      ],
+      "period_rule": "SINCE_LAST_REPORT",
+      "signatory_roles": [
+        "AMC_AGENCY (state licence/empanelment no. if any)"
+      ],
+      "countersign_roles": [
+        "OWNER_OR_OCCUPIER acknowledgement"
+      ],
+      "filing_channel": "Owner attaches to state fire NOC renewal",
+      "verification_status": "PORTAL_GUIDANCE",
+      "sources": [
+        {
+          "id": "S48",
+          "url": "https://firenoc.sikkim.gov.in/Home/DownloadForms?path=/Uploads/UserGuidance/Fire_Guidance.pdf"
+        }
+      ],
+      "notes": "Qualified Third Party Agency certificate with application"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_B_MAINTENANCE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/ML/IMR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "State licence/empanelment requirement for agency"
+      ],
+      "code": "ML",
+      "gst_code": "17",
+      "name": "Meghalaya",
+      "type": "state",
+      "group": "B",
+      "report_kind": "SUPPORTING_MAINTENANCE_REPORT",
+      "report_label": "Fire Safety Inspection & Maintenance Report (supporting document for Fire NOC renewal / audit)",
+      "form_number": null,
+      "statutory_basis": [
+        "Meghalaya Gazette 28 Aug 2025 (Third-Party Inspection agencies)"
+      ],
+      "frequency": "TODO_VERIFY",
+      "filing_windows": [
+        {
+          "anchor": "NOC_EXPIRY",
+          "before_days": 60
+        }
+      ],
+      "period_rule": "SINCE_LAST_REPORT",
+      "signatory_roles": [
+        "AMC_AGENCY (state licence/empanelment no. if any)"
+      ],
+      "countersign_roles": [
+        "OWNER_OR_OCCUPIER acknowledgement"
+      ],
+      "filing_channel": "Owner attaches to state fire NOC renewal",
+      "verification_status": "PRIMARY_GAZETTE",
+      "sources": [
+        {
+          "id": "S37",
+          "url": "https://megpns.gov.in/gazette/2025/08/28-08-25-IIA.pdf"
+        }
+      ],
+      "notes": "Only licensed agencies may issue fire audit certificates"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_B_MAINTENANCE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/MN/IMR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "State licence/empanelment requirement for agency"
+      ],
+      "code": "MN",
+      "gst_code": "14",
+      "name": "Manipur",
+      "type": "state",
+      "group": "B",
+      "report_kind": "SUPPORTING_MAINTENANCE_REPORT",
+      "report_label": "Fire Safety Inspection & Maintenance Report (supporting document for Fire NOC renewal / audit)",
+      "form_number": null,
+      "statutory_basis": [
+        "Manipur Fire and Emergency Service Act, 2026 s.24(5)"
+      ],
+      "frequency": "HALF_YEARLY (Jan/July, signer not stated)",
+      "filing_windows": [
+        {
+          "anchor": "NOC_EXPIRY",
+          "before_days": 60
+        }
+      ],
+      "period_rule": "SINCE_LAST_REPORT",
+      "signatory_roles": [
+        "AMC_AGENCY (state licence/empanelment no. if any)"
+      ],
+      "countersign_roles": [
+        "OWNER_OR_OCCUPIER acknowledgement"
+      ],
+      "filing_channel": "Owner attaches to state fire NOC renewal",
+      "verification_status": "PRIMARY_ACT",
+      "sources": [
+        {
+          "id": "S33",
+          "url": "https://prsindia.org/files/bills_acts/acts_states/manipur/2026/Act9of2026MN.pdf"
+        }
+      ],
+      "notes": "Rules and forms pending"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_B_MAINTENANCE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/MP/IMR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "State licence/empanelment requirement for agency"
+      ],
+      "code": "MP",
+      "gst_code": "23",
+      "name": "Madhya Pradesh",
+      "type": "state",
+      "group": "B",
+      "report_kind": "SUPPORTING_MAINTENANCE_REPORT",
+      "report_label": "Fire Safety Inspection & Maintenance Report (supporting document for Fire NOC renewal / audit)",
+      "form_number": null,
+      "statutory_basis": [
+        "MP Act 16 of 2026; MP Fire Safety Rules 2026 (news)"
+      ],
+      "frequency": "YEARLY audit (news)",
+      "filing_windows": [
+        {
+          "anchor": "NOC_EXPIRY",
+          "before_days": 60
+        }
+      ],
+      "period_rule": "SINCE_LAST_REPORT",
+      "signatory_roles": [
+        "AMC_AGENCY (state licence/empanelment no. if any)"
+      ],
+      "countersign_roles": [
+        "OWNER_OR_OCCUPIER acknowledgement"
+      ],
+      "filing_channel": "Owner attaches to state fire NOC renewal",
+      "verification_status": "SECONDARY",
+      "sources": [
+        {
+          "id": "S21",
+          "url": "https://aliftechsecure.in/fire-noc-documents-required-mp/"
+        },
+        {
+          "id": "S39",
+          "url": "https://thesootr.com/state/madhya-pradesh/mp-fire-safety-rules-2026-annual-audit-fire-tax-noc/articleshow/134921292.html"
+        }
+      ],
+      "notes": "Licensed qualified agency certificates and audit reports"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_B_MAINTENANCE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/TN/IMR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "State licence/empanelment requirement for agency"
+      ],
+      "code": "TN",
+      "gst_code": "33",
+      "name": "Tamil Nadu",
+      "type": "state",
+      "group": "B",
+      "report_kind": "SUPPORTING_MAINTENANCE_REPORT",
+      "report_label": "Fire Safety Inspection & Maintenance Report (supporting document for Fire NOC renewal / audit)",
+      "form_number": null,
+      "statutory_basis": [
+        "Tamil Nadu Fire and Rescue Services Act, 2025 (Act 37 of 2025)"
+      ],
+      "frequency": "FSC 3 yrs (Cat B)",
+      "filing_windows": [
+        {
+          "anchor": "NOC_EXPIRY",
+          "before_days": 60
+        }
+      ],
+      "period_rule": "SINCE_LAST_REPORT",
+      "signatory_roles": [
+        "AMC_AGENCY (state licence/empanelment no. if any)"
+      ],
+      "countersign_roles": [
+        "OWNER_OR_OCCUPIER acknowledgement"
+      ],
+      "filing_channel": "Owner attaches to state fire NOC renewal",
+      "verification_status": "PRIMARY_ACT",
+      "sources": [
+        {
+          "id": "S17",
+          "url": "https://prsindia.org/files/bills_acts/acts_states/tamil-nadu/2025/Act37of2025TN.pdf"
+        }
+      ],
+      "notes": "Fire safety audit agency issues FSC for Cat B; commencement/rules unverified"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_B_MAINTENANCE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/AP/IMR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "State licence/empanelment requirement for agency"
+      ],
+      "code": "AP",
+      "gst_code": "37",
+      "name": "Andhra Pradesh",
+      "type": "state",
+      "group": "B",
+      "report_kind": "SUPPORTING_MAINTENANCE_REPORT",
+      "report_label": "Fire Safety Inspection & Maintenance Report (supporting document for Fire NOC renewal / audit)",
+      "form_number": null,
+      "statutory_basis": [
+        "AP Fire Service Act, 1999 as amended by Ordinance 9 of 2025"
+      ],
+      "frequency": "AS_NOTIFIED",
+      "filing_windows": [
+        {
+          "anchor": "NOC_EXPIRY",
+          "before_days": 60
+        }
+      ],
+      "period_rule": "SINCE_LAST_REPORT",
+      "signatory_roles": [
+        "AMC_AGENCY (state licence/empanelment no. if any)"
+      ],
+      "countersign_roles": [
+        "OWNER_OR_OCCUPIER acknowledgement"
+      ],
+      "filing_channel": "Owner attaches to state fire NOC renewal",
+      "verification_status": "PRIMARY_ORDINANCE",
+      "sources": [
+        {
+          "id": "S18",
+          "url": "https://prsindia.org/files/bills_acts/bills_states/andhra-pradesh/2025/Ord9of2025AP.pdf"
+        },
+        {
+          "id": "S19",
+          "url": "https://fireservices.ap.gov.in/"
+        }
+      ],
+      "notes": "Qualified agency certificate; third-party audit agency empanelment"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_B_MAINTENANCE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/PB/IMR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "State licence/empanelment requirement for agency"
+      ],
+      "code": "PB",
+      "gst_code": "03",
+      "name": "Punjab",
+      "type": "state",
+      "group": "B",
+      "report_kind": "SUPPORTING_MAINTENANCE_REPORT",
+      "report_label": "Fire Safety Inspection & Maintenance Report (supporting document for Fire NOC renewal / audit)",
+      "form_number": null,
+      "statutory_basis": [
+        "Punjab Fire and Emergency Service Act, 2024 (Act 12 of 2024)"
+      ],
+      "frequency": "PER_VALIDITY_RULES_2025",
+      "filing_windows": [
+        {
+          "anchor": "NOC_EXPIRY",
+          "before_days": 60
+        }
+      ],
+      "period_rule": "SINCE_LAST_REPORT",
+      "signatory_roles": [
+        "AMC_AGENCY (state licence/empanelment no. if any)"
+      ],
+      "countersign_roles": [
+        "OWNER_OR_OCCUPIER acknowledgement"
+      ],
+      "filing_channel": "Owner attaches to state fire NOC renewal",
+      "verification_status": "PRIMARY_ACT_PARTIAL",
+      "sources": [
+        {
+          "id": "S20",
+          "url": "https://www.apnilaw.com/acts/punjab-fire-and-emergency-service-act-2024-a2d3f6fc78/section-23/"
+        },
+        {
+          "id": "S42",
+          "url": "https://prsindia.org/files/bills_acts/acts_states/punjab/2024/Act12of2024PB.pdf"
+        }
+      ],
+      "notes": "Qualified Agencies licensed; periodic returns by owner (form not prescribed)"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_B_MAINTENANCE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/UK/IMR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "State licence/empanelment requirement for agency"
+      ],
+      "code": "UK",
+      "gst_code": "05",
+      "name": "Uttarakhand",
+      "type": "state",
+      "group": "B",
+      "report_kind": "SUPPORTING_MAINTENANCE_REPORT",
+      "report_label": "Fire Safety Inspection & Maintenance Report (supporting document for Fire NOC renewal / audit)",
+      "form_number": null,
+      "statutory_basis": [
+        "Uttarakhand Fire & Emergency Services FAQ"
+      ],
+      "frequency": "YEARLY renewal",
+      "filing_windows": [
+        {
+          "anchor": "NOC_EXPIRY",
+          "before_days": 60
+        }
+      ],
+      "period_rule": "SINCE_LAST_REPORT",
+      "signatory_roles": [
+        "AMC_AGENCY (state licence/empanelment no. if any)"
+      ],
+      "countersign_roles": [
+        "OWNER_OR_OCCUPIER acknowledgement"
+      ],
+      "filing_channel": "Owner attaches to state fire NOC renewal",
+      "verification_status": "DEPARTMENT_FAQ",
+      "sources": [
+        {
+          "id": "S41",
+          "url": "https://ukfireservices.com/uttarakhand_fire/faqs/"
+        }
+      ],
+      "notes": "Yearly renewal needs hydraulic pressure test certificate"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_C_SERVICE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified",
+        "words:Certificate",
+        "words:Statutory"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/AN/SR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "Monitor for rules/forms"
+      ],
+      "code": "AN",
+      "gst_code": "35",
+      "name": "Andaman and Nicobar Islands",
+      "type": "ut",
+      "group": "C",
+      "report_kind": "GENERIC_SERVICE_REPORT",
+      "report_label": "Fire Safety Equipment Service Report (non-statutory)",
+      "form_number": null,
+      "statutory_basis": [],
+      "frequency": "PER_AMC_CONTRACT",
+      "filing_windows": [],
+      "period_rule": "PER_AMC_VISIT",
+      "signatory_roles": [
+        "AMC_AGENCY"
+      ],
+      "countersign_roles": [
+        "CLIENT acknowledgement (optional)"
+      ],
+      "filing_channel": "None (internal / client record)",
+      "disclaimer_required": true,
+      "verification_status": "PRIMARY_REGULATION",
+      "sources": [
+        {
+          "id": "S34",
+          "url": "https://www.mha.gov.in/files/notice_document/TheAndamanandNicobarIslandsfireandEmergencyServiceRegulation2026.pdf"
+        }
+      ],
+      "notes": "Regulation 2026 promulgated; rules in draft"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_C_SERVICE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified",
+        "words:Certificate",
+        "words:Statutory"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/DH/SR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "Monitor for rules/forms"
+      ],
+      "code": "DH",
+      "gst_code": "26",
+      "name": "Dadra and Nagar Haveli and Daman and Diu",
+      "type": "ut",
+      "group": "C",
+      "report_kind": "GENERIC_SERVICE_REPORT",
+      "report_label": "Fire Safety Equipment Service Report (non-statutory)",
+      "form_number": null,
+      "statutory_basis": [],
+      "frequency": "PER_AMC_CONTRACT",
+      "filing_windows": [],
+      "period_rule": "PER_AMC_VISIT",
+      "signatory_roles": [
+        "AMC_AGENCY"
+      ],
+      "countersign_roles": [
+        "CLIENT acknowledgement (optional)"
+      ],
+      "filing_channel": "None (internal / client record)",
+      "disclaimer_required": true,
+      "verification_status": "COMMENCEMENT_NOTICE",
+      "sources": [
+        {
+          "id": "S35",
+          "url": "https://cdnbbsr.s3waas.gov.in/s371e09b16e21f7b6919bbfc43f6a5b2f0/uploads/2026/07/202607291593810651.pdf"
+        }
+      ],
+      "notes": "Regulation in force 7 Jul 2026; rules/forms not found"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_C_SERVICE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified",
+        "words:Certificate",
+        "words:Statutory"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/AR/SR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "Monitor for rules/forms"
+      ],
+      "code": "AR",
+      "gst_code": "12",
+      "name": "Arunachal Pradesh",
+      "type": "state",
+      "group": "C",
+      "report_kind": "GENERIC_SERVICE_REPORT",
+      "report_label": "Fire Safety Equipment Service Report (non-statutory)",
+      "form_number": null,
+      "statutory_basis": [],
+      "frequency": "PER_AMC_CONTRACT",
+      "filing_windows": [],
+      "period_rule": "PER_AMC_VISIT",
+      "signatory_roles": [
+        "AMC_AGENCY"
+      ],
+      "countersign_roles": [
+        "CLIENT acknowledgement (optional)"
+      ],
+      "filing_channel": "None (internal / client record)",
+      "disclaimer_required": true,
+      "verification_status": "PRIMARY_ACT",
+      "sources": [
+        {
+          "id": "S36",
+          "url": "https://prsindia.org/files/bills_acts/acts_states/arunachal-pradesh/2026/Act12of2026AR.pdf"
+        }
+      ],
+      "notes": "Act 12 of 2026; third parties only for low-risk; rules pending"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_C_SERVICE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified",
+        "words:Certificate",
+        "words:Statutory"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/BR/SR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "Monitor for rules/forms"
+      ],
+      "code": "BR",
+      "gst_code": "10",
+      "name": "Bihar",
+      "type": "state",
+      "group": "C",
+      "report_kind": "GENERIC_SERVICE_REPORT",
+      "report_label": "Fire Safety Equipment Service Report (non-statutory)",
+      "form_number": null,
+      "statutory_basis": [],
+      "frequency": "PER_AMC_CONTRACT",
+      "filing_windows": [],
+      "period_rule": "PER_AMC_VISIT",
+      "signatory_roles": [
+        "AMC_AGENCY"
+      ],
+      "countersign_roles": [
+        "CLIENT acknowledgement (optional)"
+      ],
+      "filing_channel": "None (internal / client record)",
+      "disclaimer_required": true,
+      "verification_status": "UNVERIFIED",
+      "sources": [
+        {
+          "id": "S47",
+          "url": "https://firenoc.bihar.gov.in/noc/act.php"
+        }
+      ],
+      "notes": "Fire audit by designated authority; no agency role seen"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_C_SERVICE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified",
+        "words:Certificate",
+        "words:Statutory"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/GA/SR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "Monitor for rules/forms"
+      ],
+      "code": "GA",
+      "gst_code": "30",
+      "name": "Goa",
+      "type": "state",
+      "group": "C",
+      "report_kind": "GENERIC_SERVICE_REPORT",
+      "report_label": "Fire Safety Equipment Service Report (non-statutory)",
+      "form_number": null,
+      "statutory_basis": [],
+      "frequency": "PER_AMC_CONTRACT",
+      "filing_windows": [],
+      "period_rule": "PER_AMC_VISIT",
+      "signatory_roles": [
+        "AMC_AGENCY"
+      ],
+      "countersign_roles": [
+        "CLIENT acknowledgement (optional)"
+      ],
+      "filing_channel": "None (internal / client record)",
+      "disclaimer_required": true,
+      "verification_status": "UNVERIFIED",
+      "sources": [],
+      "notes": "Owner annual self-declaration (news); no agency role"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_C_SERVICE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified",
+        "words:Certificate",
+        "words:Statutory"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/HP/SR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "Monitor for rules/forms"
+      ],
+      "code": "HP",
+      "gst_code": "02",
+      "name": "Himachal Pradesh",
+      "type": "state",
+      "group": "C",
+      "report_kind": "GENERIC_SERVICE_REPORT",
+      "report_label": "Fire Safety Equipment Service Report (non-statutory)",
+      "form_number": null,
+      "statutory_basis": [],
+      "frequency": "PER_AMC_CONTRACT",
+      "filing_windows": [],
+      "period_rule": "PER_AMC_VISIT",
+      "signatory_roles": [
+        "AMC_AGENCY"
+      ],
+      "countersign_roles": [
+        "CLIENT acknowledgement (optional)"
+      ],
+      "filing_channel": "None (internal / client record)",
+      "disclaimer_required": true,
+      "verification_status": "UNVERIFIED",
+      "sources": [],
+      "notes": "Checklist NOC; no agency report found"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_C_SERVICE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified",
+        "words:Certificate",
+        "words:Statutory"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/JK/SR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "Monitor for rules/forms"
+      ],
+      "code": "JK",
+      "gst_code": "01",
+      "name": "Jammu and Kashmir",
+      "type": "ut",
+      "group": "C",
+      "report_kind": "GENERIC_SERVICE_REPORT",
+      "report_label": "Fire Safety Equipment Service Report (non-statutory)",
+      "form_number": null,
+      "statutory_basis": [],
+      "frequency": "PER_AMC_CONTRACT",
+      "filing_windows": [],
+      "period_rule": "PER_AMC_VISIT",
+      "signatory_roles": [
+        "AMC_AGENCY"
+      ],
+      "countersign_roles": [
+        "CLIENT acknowledgement (optional)"
+      ],
+      "filing_channel": "None (internal / client record)",
+      "disclaimer_required": true,
+      "verification_status": "UNVERIFIED",
+      "sources": [],
+      "notes": "Fire Force Act 1967; no agency form found"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_C_SERVICE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified",
+        "words:Certificate",
+        "words:Statutory"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/JH/SR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "Monitor for rules/forms"
+      ],
+      "code": "JH",
+      "gst_code": "20",
+      "name": "Jharkhand",
+      "type": "state",
+      "group": "C",
+      "report_kind": "GENERIC_SERVICE_REPORT",
+      "report_label": "Fire Safety Equipment Service Report (non-statutory)",
+      "form_number": null,
+      "statutory_basis": [],
+      "frequency": "PER_AMC_CONTRACT",
+      "filing_windows": [],
+      "period_rule": "PER_AMC_VISIT",
+      "signatory_roles": [
+        "AMC_AGENCY"
+      ],
+      "countersign_roles": [
+        "CLIENT acknowledgement (optional)"
+      ],
+      "filing_channel": "None (internal / client record)",
+      "disclaimer_required": true,
+      "verification_status": "NEWS_ONLY",
+      "sources": [
+        {
+          "id": "S38",
+          "url": "https://thephotonnews.com/jharkhand-fire-noc-validity-extended-to-three-years/"
+        }
+      ],
+      "notes": "Act 2024 without rules; owner self-declaration by 30 June"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_C_SERVICE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified",
+        "words:Certificate",
+        "words:Statutory"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/KA/SR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "Monitor for rules/forms"
+      ],
+      "code": "KA",
+      "gst_code": "29",
+      "name": "Karnataka",
+      "type": "state",
+      "group": "C",
+      "report_kind": "GENERIC_SERVICE_REPORT",
+      "report_label": "Fire Safety Equipment Service Report (non-statutory)",
+      "form_number": null,
+      "statutory_basis": [],
+      "frequency": "PER_AMC_CONTRACT",
+      "filing_windows": [],
+      "period_rule": "PER_AMC_VISIT",
+      "signatory_roles": [
+        "AMC_AGENCY"
+      ],
+      "countersign_roles": [
+        "CLIENT acknowledgement (optional)"
+      ],
+      "filing_channel": "None (internal / client record)",
+      "disclaimer_required": true,
+      "verification_status": "SECONDARY",
+      "sources": [
+        {
+          "id": "S26",
+          "url": "https://flamekite.com/fire-noc/karnataka"
+        }
+      ],
+      "notes": "High-rise NOC/Clearance only; no periodic agency form"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_C_SERVICE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified",
+        "words:Certificate",
+        "words:Statutory"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/KL/SR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "Monitor for rules/forms"
+      ],
+      "code": "KL",
+      "gst_code": "32",
+      "name": "Kerala",
+      "type": "state",
+      "group": "C",
+      "report_kind": "GENERIC_SERVICE_REPORT",
+      "report_label": "Fire Safety Equipment Service Report (non-statutory)",
+      "form_number": null,
+      "statutory_basis": [],
+      "frequency": "PER_AMC_CONTRACT",
+      "filing_windows": [],
+      "period_rule": "PER_AMC_VISIT",
+      "signatory_roles": [
+        "AMC_AGENCY"
+      ],
+      "countersign_roles": [
+        "CLIENT acknowledgement (optional)"
+      ],
+      "filing_channel": "None (internal / client record)",
+      "disclaimer_required": true,
+      "verification_status": "SECONDARY",
+      "sources": [
+        {
+          "id": "S25",
+          "url": "https://flamekite.com/fire-noc/kerala"
+        }
+      ],
+      "notes": "KMBR renewal; no agency certificate found"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_C_SERVICE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified",
+        "words:Certificate",
+        "words:Statutory"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/MZ/SR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "Monitor for rules/forms"
+      ],
+      "code": "MZ",
+      "gst_code": "15",
+      "name": "Mizoram",
+      "type": "state",
+      "group": "C",
+      "report_kind": "GENERIC_SERVICE_REPORT",
+      "report_label": "Fire Safety Equipment Service Report (non-statutory)",
+      "form_number": null,
+      "statutory_basis": [],
+      "frequency": "PER_AMC_CONTRACT",
+      "filing_windows": [],
+      "period_rule": "PER_AMC_VISIT",
+      "signatory_roles": [
+        "AMC_AGENCY"
+      ],
+      "countersign_roles": [
+        "CLIENT acknowledgement (optional)"
+      ],
+      "filing_channel": "None (internal / client record)",
+      "disclaimer_required": true,
+      "verification_status": "UNVERIFIED",
+      "sources": [],
+      "notes": "Act 2013 / Rules 2019 not read in full"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_C_SERVICE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified",
+        "words:Certificate",
+        "words:Statutory"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/NL/SR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "Monitor for rules/forms"
+      ],
+      "code": "NL",
+      "gst_code": "13",
+      "name": "Nagaland",
+      "type": "state",
+      "group": "C",
+      "report_kind": "GENERIC_SERVICE_REPORT",
+      "report_label": "Fire Safety Equipment Service Report (non-statutory)",
+      "form_number": null,
+      "statutory_basis": [],
+      "frequency": "PER_AMC_CONTRACT",
+      "filing_windows": [],
+      "period_rule": "PER_AMC_VISIT",
+      "signatory_roles": [
+        "AMC_AGENCY"
+      ],
+      "countersign_roles": [
+        "CLIENT acknowledgement (optional)"
+      ],
+      "filing_channel": "None (internal / client record)",
+      "disclaimer_required": true,
+      "verification_status": "NEWS_ONLY",
+      "sources": [
+        {
+          "id": "S43",
+          "url": "https://nagalandpost.com/advisory-on-fnoc-process-issued/"
+        }
+      ],
+      "notes": "Renewal advisory only"
+    },
+    {
+      "rules_version": 1,
+      "last_reviewed": "2026-12-13",
+      "reviewed_by": "TODO_LEGAL_REVIEW",
+      "statutory_text_locked": false,
+      "declaration_template_ref": "GROUP_C_SERVICE_V1",
+      "annexures": [],
+      "forbidden_elements": [
+        "state_fire_service_logo",
+        "words:Form B",
+        "words:Fire Safety Certificate",
+        "words:NOC",
+        "words:Certified by Government",
+        "words:Integrity Hash Verified",
+        "words:Certificate",
+        "words:Statutory"
+      ],
+      "required_fields": [
+        "site.address_line1",
+        "site.city",
+        "site.district",
+        "site.pin",
+        "site.state_code",
+        "site.occupancy_group",
+        "site.height_m",
+        "site.floors",
+        "client.legal_name",
+        "client.owner_or_occupier_name",
+        "agency.legal_name",
+        "agency.address",
+        "agency.phone",
+        "signatory.name",
+        "signatory.designation",
+        "inspection.date",
+        "equipment.count>0"
+      ],
+      "ref_format": "VAMC/WB/SR/{YYYY}/{SEQ:5}",
+      "reminders_days_before": [
+        30,
+        7
+      ],
+      "todo_verify": [
+        "Monitor for rules/forms"
+      ],
+      "code": "WB",
+      "gst_code": "19",
+      "name": "West Bengal",
+      "type": "state",
+      "group": "C",
+      "report_kind": "GENERIC_SERVICE_REPORT",
+      "report_label": "Fire Safety Equipment Service Report (non-statutory)",
+      "form_number": null,
+      "statutory_basis": [],
+      "frequency": "PER_AMC_CONTRACT",
+      "filing_windows": [],
+      "period_rule": "PER_AMC_VISIT",
+      "signatory_roles": [
+        "AMC_AGENCY"
+      ],
+      "countersign_roles": [
+        "CLIENT acknowledgement (optional)"
+      ],
+      "filing_channel": "None (internal / client record)",
+      "disclaimer_required": true,
+      "verification_status": "SECONDARY",
+      "sources": [
+        {
+          "id": "S27",
+          "url": "https://wbxpress.com/west-bengal-fire-services-fire-prevention-fire-safety-rules-2003/"
+        },
+        {
+          "id": "S44",
+          "url": "https://www.apnilaw.com/resources/west-bengal-fire-licence-fire-safety-certificate/"
+        }
+      ],
+      "notes": "Self-certification categories; 2003 Rules (Form E/G) current status unverified"
+    }
+  ]
+}
