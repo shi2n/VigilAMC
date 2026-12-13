@@ -254,19 +254,23 @@ export default function ComplianceReportPage() {
     router.push('/dashboard');
   };
 
+  const getSafePdfFilename = () => {
+    const rawRef = data?.report?.reportNumber || data?.reportMetadata?.reportReferenceId || 'VAMC-RPT';
+    const safeRef = String(rawRef)
+      .replace(/[^a-zA-Z0-9_-]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    return `Form-B-Report-${safeRef || 'VAMC-RPT'}.pdf`;
+  };
+
   const handlePrint = () => {
-    if (typeof document !== 'undefined' && data?.building?.name) {
-      const refNum = data?.report?.reportNumber || 'VAMC-RPT';
-      const titleName = data?.reportMetadata?.reportTypeName || 'Form-B Fire Equipment Report';
-      document.title = `${data.building.name} - ${titleName} (${refNum})`;
+    if (typeof document !== 'undefined') {
+      document.title = getSafePdfFilename().replace(/\.pdf$/i, '');
     }
     window.print();
   };
 
   const activeShareToken = data?.shareToken || urlToken || '';
-  const isSharedView =
-    data?.accessMode === 'shared' ||
-    (Boolean(urlToken) && data?.accessMode !== 'agency');
+  const isAgencyOwner = data?.accessMode === 'agency';
 
   const getReportUrl = () => {
     const origin = typeof window !== 'undefined' ? window.location.origin : SITE_CONFIG.SITE_URL;
@@ -301,8 +305,7 @@ export default function ComplianceReportPage() {
       const blob = await res.blob();
       const disposition = res.headers.get('content-disposition') || '';
       const filenameMatch = disposition.match(/filename="?([^"]+)"?/i);
-      const fallbackSlug = (data?.building?.name || 'Building').replace(/[^a-zA-Z0-9_-]/g, '_');
-      const filename = filenameMatch?.[1] || `Form-B-Report-${fallbackSlug}.pdf`;
+      const filename = filenameMatch?.[1] || getSafePdfFilename();
 
       const objectUrl = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -641,52 +644,33 @@ export default function ComplianceReportPage() {
         </div>
       )}
 
-      {/* Sticky Top Action & Template Selector Bar (Screen Only) */}
+      {/* Role-Based Action Controls (Screen Only — Hidden on Print) */}
+      {!isAgencyOwner ? (
+        <div
+          data-testid="public-report-download-bar"
+          className="no-print print:hidden max-w-[210mm] mx-auto mb-4 flex justify-end sticky top-3 z-40 pointer-events-none"
+        >
+          <button
+            type="button"
+            data-testid="report-download-pdf-btn"
+            disabled={downloadingPdf}
+            onClick={handleDownloadPdf}
+            className="pointer-events-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#EA580C] to-[#C2410C] hover:from-[#C2410C] hover:to-[#9A3412] text-white font-extrabold text-xs shadow-lg border border-white/30 transition-all cursor-pointer disabled:opacity-70"
+            title="Download Form-B PDF Report"
+          >
+            {downloadingPdf ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Download className="w-4 h-4 stroke-[2.3]" />
+            )}
+            <span>{downloadingPdf ? 'Preparing PDF...' : 'Download PDF'}</span>
+          </button>
+        </div>
+      ) : (
       <div
         data-testid="report-glass-action-bar"
         className="no-print print:hidden max-w-[210mm] mx-auto mb-6 sticky top-3 z-40 glass-panel-dense rounded-xl p-3 sm:px-4 space-y-3"
       >
-        {isSharedView ? (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-[#FFF0E6] border border-[#FED7AA] flex items-center justify-center text-[#EA580C] shrink-0">
-                <FileText className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs font-extrabold text-[#1C1917] truncate">
-                  {building?.name || 'Form-B Inspection Report'}
-                </div>
-                <div className="text-[11px] text-[#44403C] truncate">
-                  {company?.name || 'Fire Safety Service Agency'} &bull; Ref: {report?.reportNumber || 'VAMC-RPT'}
-                </div>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                data-testid="report-download-pdf-btn"
-                disabled={downloadingPdf}
-                onClick={handleDownloadPdf}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gradient-to-r from-[#EA580C] to-[#C2410C] hover:from-[#C2410C] hover:to-[#9A3412] text-white font-extrabold text-xs shadow-md transition-all cursor-pointer disabled:opacity-70"
-              >
-                {downloadingPdf ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Download className="w-3.5 h-3.5 stroke-[2.2]" />
-                )}
-                <span>{downloadingPdf ? 'Preparing PDF...' : 'Download PDF'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handlePrint}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1C1917] hover:bg-slate-800 text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
-              >
-                <Printer className="w-3.5 h-3.5 stroke-[2.2]" />
-                <span>Print Report</span>
-              </button>
-            </div>
-          </div>
-        ) : (
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Left: Back + Selectors */}
           <div className="flex items-center gap-2 flex-wrap">
@@ -834,7 +818,6 @@ export default function ComplianceReportPage() {
             </button>
           </div>
         </div>
-        )}
 
         {/* Inline Jurisdiction & FSC / Fire NOC Reference Editor */}
         {showJurisdictionEditor && (
@@ -971,6 +954,7 @@ export default function ComplianceReportPage() {
           </div>
         )}
       </div>
+      )}
 
       {/* ========================================================================= */}
       {/* PAGE 1: HEADER + STATUS-AT-A-GLANCE (Clean, Simplified, FIRE Brand)        */}
@@ -1072,7 +1056,7 @@ export default function ComplianceReportPage() {
               {occupancyType && (
                 <div className="text-[11px] text-slate-500 pt-0.5">
                   Occupancy: <strong>{occupancyType}</strong>
-                  {buildingHeight ? ` &bull; Height: ${buildingHeight}` : ''}
+                  {buildingHeight ? ` • Height: ${buildingHeight}` : ''}
                 </div>
               )}
             </div>
@@ -1087,7 +1071,7 @@ export default function ComplianceReportPage() {
               </div>
               <div className="text-slate-600">
                 SPOC: {building?.client?.contactPerson || 'Facility Manager'}
-                {building?.client?.phone ? ` &bull; ${building.client.phone}` : ''}
+                {building?.client?.phone ? ` • ${building.client.phone}` : ''}
               </div>
               <div className="text-[11px] text-slate-500 pt-0.5 flex flex-wrap gap-2">
                 {fscNumber && <span>FSC Ref: <strong>{fscNumber}</strong></span>}

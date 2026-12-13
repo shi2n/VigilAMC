@@ -9,7 +9,6 @@ import {
   computeReportIntegrityHash,
   sanitizeAgencyCredentials,
 } from '@/lib/compliance-engine';
-import { toCalendarDateInput } from '@/lib/dateUtils';
 import { parsePhotosField, resolveSignedEvidenceUrlMap } from '@/lib/evidencePhotos';
 
 export interface BuiltFormBPayload {
@@ -317,9 +316,10 @@ export async function buildFormBReportPayload(params: {
     photos: resolvedReportPhotos,
   };
 
-  const safeDateStr = toCalendarDateInput(now);
-  const safeBuildingSlug = (building.name || 'Building').replace(/[^a-zA-Z0-9_-]/g, '_');
-  const pdfFilename = `Form-B-Report-${safeBuildingSlug}-${safeDateStr}.pdf`;
+  const safeRef = (refNum || 'VAMC-RPT')
+    .replace(/[^a-zA-Z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  const pdfFilename = `Form-B-Report-${safeRef}.pdf`;
 
   return {
     building,
