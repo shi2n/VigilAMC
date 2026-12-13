@@ -21,7 +21,10 @@ import {
   type ResolveBuildingInput,
   type ResolveOrgInput,
 } from '../src/lib/jurisdiction/resolve';
-import { validateServiceAreas } from '../src/lib/jurisdiction/service-areas';
+import {
+  checkServiceAreaRemovalImpact,
+  validateServiceAreas,
+} from '../src/lib/jurisdiction/service-areas';
 
 interface TestResult {
   name: string;
@@ -514,6 +517,48 @@ runTest('Phase 3: validateServiceAreas rejects Karnataka (unsupported) and empty
   ]);
   assert.equal(badCity.ok, false);
   return 'KA rejected, empty rejected, invalid free-text city rejected';
+});
+
+// ============================================================
+// PHASE 4 — Service Area Removal Protection & HQ Invariant Tests
+// ============================================================
+
+runTest('Phase 4: removing HR/Gurugram blocked while Gurugram buildings exist, allowed once moved', () => {
+  const current = [
+    { stateCode: 'DL', cityName: 'New Delhi' },
+    { stateCode: 'HR', cityName: 'Gurugram' },
+    { stateCode: 'RJ', cityName: 'Jaipur' },
+  ];
+  const nextWithoutHr = [
+    { stateCode: 'DL', cityName: 'New Delhi' },
+    { stateCode: 'RJ', cityName: 'Jaipur' },
+  ];
+
+  const conflictsWithBuildings = checkServiceAreaRemovalImpact(
+    current,
+    nextWithoutHr,
+    [
+      { stateCode: 'HR', city: 'Gurugram' },
+      { stateCode: 'HR', city: 'Gurugram' },
+      { stateCode: 'HR', city: 'Gurugram' },
+    ]
+  );
+  assert.equal(conflictsWithBuildings.length, 1);
+  assert.equal(conflictsWithBuildings[0].buildingCount, 3);
+  assert.ok(
+    conflictsWithBuildings[0].message.includes(
+      '3 buildings in Gurugram still use this area'
+    )
+  );
+
+  // Once buildings are moved to Delhi, removal has 0 conflicts
+  const conflictsAfterMove = checkServiceAreaRemovalImpact(
+    current,
+    nextWithoutHr,
+    [{ stateCode: 'DL', city: 'New Delhi' }]
+  );
+  assert.equal(conflictsAfterMove.length, 0);
+  return '3 Gurugram buildings blocked removal; 0 conflicts after move';
 });
 
 const failed = results.filter((r) => !r.passed);

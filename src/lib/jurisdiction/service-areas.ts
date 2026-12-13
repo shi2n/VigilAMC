@@ -143,3 +143,63 @@ export function getShortReportLabel(stateCode: SupportedStateCode): string {
   if (stateCode === 'GJ') return 'Six-monthly maintenance report';
   return rule.report.title;
 }
+
+export const STATES_REQUIRING_LICENCE: readonly SupportedStateCode[] = [
+  'MH',
+  'CH',
+  'UP',
+] as const;
+
+export interface AreaRemovalConflict {
+  stateCode: string;
+  cityName: string;
+  buildingCount: number;
+  message: string;
+}
+
+/**
+ * Checks whether removing any (stateCode, cityName) area from `currentAreas`
+ * would orphan existing buildings. Never deletes buildings — returns conflicts
+ * so the API/UI can block removal until buildings are moved or confirmed.
+ */
+export function checkServiceAreaRemovalImpact(
+  currentAreas: Array<{ stateCode: string; cityName: string }>,
+  nextAreas: Array<{ stateCode: string; cityName: string }>,
+  buildings: Array<{ stateCode?: string | null; city?: string | null }>
+): AreaRemovalConflict[] {
+  const nextKeys = new Set(
+    nextAreas.map(
+      (a) => `${a.stateCode.trim().toUpperCase()}::${a.cityName.trim().toLowerCase()}`
+    )
+  );
+
+  const removed = currentAreas.filter(
+    (a) =>
+      !nextKeys.has(
+        `${a.stateCode.trim().toUpperCase()}::${a.cityName.trim().toLowerCase()}`
+      )
+  );
+
+  const conflicts: AreaRemovalConflict[] = [];
+  for (const area of removed) {
+    const code = area.stateCode.trim().toUpperCase();
+    const cityLower = area.cityName.trim().toLowerCase();
+    const count = buildings.filter(
+      (b) =>
+        (b.stateCode ?? '').trim().toUpperCase() === code &&
+        (b.city ?? '').trim().toLowerCase() === cityLower
+    ).length;
+
+    if (count > 0) {
+      conflicts.push({
+        stateCode: code,
+        cityName: area.cityName,
+        buildingCount: count,
+        message: `${count} ${count === 1 ? 'building' : 'buildings'} in ${area.cityName} still use this area — keep area or move buildings first`,
+      });
+    }
+  }
+
+  return conflicts;
+}
+

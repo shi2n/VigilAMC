@@ -188,7 +188,7 @@ model ReportSequence {
 - [x] Phase 1 — Rules data + PIN helpers + unit tests
 - [x] Phase 2 — Schema (additive) + server resolver + unit tests
 - [x] Phase 3 — Signup: `ServiceAreaPicker` + `/api/auth/register`
-- [ ] Phase 4 — Settings: Service areas management + per-state licences
+- [x] Phase 4 — Settings: Service areas management + per-state licences
 - [ ] Phase 5 — Single building: address, city, state, PIN → jurisdiction
 - [ ] Phase 6 — Bulk upload (Excel)
 - [ ] Phase 7 — Server-resolved reports + remove dropdowns + sequential refs
@@ -210,3 +210,9 @@ model ReportSequence {
 - **Files changed:** `src/lib/jurisdiction/service-areas.ts`, `src/components/jurisdiction/ServiceAreaPicker.tsx`, `src/app/login/LoginClient.tsx`, `src/app/api/auth/register/route.ts`, `scripts/verify-jurisdiction-tests.ts`.
 - **Behaviour:** Behind `NEXT_PUBLIC_JURISDICTION_V2=true`, profile completion renders `ServiceAreaPicker` (7 supported states only, priority cities first, free-text city validation, HQ selection) and populates `Organization.city/state` from HQ + creates `AgencyServiceArea` rows atomically in `$transaction`. Flag OFF preserves existing free-text City/State inputs unchanged.
 - **Tests:** `npm run test:jurisdiction` — 25/25 passed (including MH+UP 3-row HQ test and Karnataka/empty/bad-city rejection).
+
+
+### Phase 4 Summary (Settings: Service Areas & Per-State Licences)
+- **Files changed:** `src/lib/jurisdiction/service-areas.ts`, `src/app/api/admin/service-areas/route.ts`, `src/components/jurisdiction/ServiceAreasSettingsSection.tsx`, `src/components/admin/SettingsView.tsx`, `scripts/verify-jurisdiction-tests.ts`.
+- **Behaviour:** Exported `GET` and `PUT` on `/api/admin/service-areas` (ORG_ADMIN/SUPER_ADMIN only, org-scoped). Removing an area with active buildings returns HTTP 409 with exact building count message and never deletes buildings; HQ updates `Organization.city/state`; per-state licence capture (MH, CH, UP) saves to `AgencyCredential.stateCode`. Gated behind `isJurisdictionV2Enabled(company)`.
+- **Tests:** `npm run test:jurisdiction` — 26/26 passed.
