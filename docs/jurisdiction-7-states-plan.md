@@ -1,0 +1,198 @@
+# VigilAMC 7-State Jurisdiction Engine — Recon & Implementation Plan
+
+Prepared: 13 Dec 2026 (IST)  
+Base commit: `a1a6001` (`feat/jurisdiction-7-states` branched from `a1a6001`)  
+Scope: Exactly 7 jurisdictions (`MH`, `DL`, `UP`, `HR`, `RJ`, `GJ`, `CH`). No PR #13 artifacts present (`src/lib/jurisdiction/` does not exist; no `prisma/migrations/` folder exists).
+
+---
+
+## 1. File Verification at Commit `a1a6001`
+
+All 26 files referenced in the specification exist at commit `a1a6001`:
+
+| File | Lines | Status / Notes |
+|---|---|---|
+| `prisma/schema.prisma` | 1185 | Confirmed. Uses `postgresql` (`DATABASE_URL` + `DIRECT_URL`), no `prisma/migrations/` folder (`prisma db push` workflow). |
+| `src/lib/compliance-engine.ts` | 1117 | Confirmed. `JurisdictionCode = 'DELHI' \| 'UP_NOIDA' \| 'HR_GURUGRAM' \| 'GENERAL'`, `JURISDICTIONS` (L118), `detectJurisdictionFromBuilding()` (L303). |
+| `src/app/report/[buildingId]/page.tsx` | 1580 | Confirmed. `selectedReportType` / `selectedJurisdiction` (L106–110), selects (L675, L698), buttons `FSC / NOC Ref` (L724), `Email to Client` (L776), `Download PDF` (L647, L792). |
+| `src/app/api/report/[buildingId]/route.ts` | 885 | Confirmed. Reads `?reportType=` (L70) and `?jurisdiction=` (L71); `VAMC-RPT/.../building.id.slice(-5)` (L568, L831); `cyclePeriod` (L574). |
+| `src/app/api/report/[buildingId]/pdf/route.ts` | 76 | Confirmed. |
+| `src/lib/pdf/buildFormBReportData.ts` | 362 | Confirmed. Calls `detectJurisdictionFromBuilding` (L171). |
+| `src/lib/pdf/generateFormBReport.ts` | 788 | Confirmed. Contains `FORM-B` headers (L216, L278), `FIRE SAFETY MAINTENANCE CERTIFICATE` (L283), `Private AMC Contractor` (L433, L697), `Integrity Hash Verified` (L436), `Trained under IS 2190 & NBC 2016` (L675), `UTC timestamps` (L740). |
+| `src/app/login/LoginClient.tsx` | 2661 | Confirmed. `city` / `stateName` state (L70–71) and profile-completion inputs. |
+| `src/app/api/auth/register/route.ts` | 284 | Confirmed. |
+| `src/components/admin/SettingsView.tsx` | 1187 | Confirmed. |
+| `src/app/api/admin/company/route.ts` | 103 | Confirmed. |
+| `src/app/api/admin/users/[id]/features/route.ts` | 104 | Confirmed. Pattern for super-admin feature toggle. |
+| `src/app/dashboard/page.tsx` | 4451 | Confirmed. `buildingForm` (L565) with default `state: 'Delhi'` (L572, L1015); imports `INDIAN_STATES_AND_UTS` (L42). |
+| `src/lib/constants/india.ts` | 54 | Confirmed. |
+| `src/app/api/buildings/route.ts` | 184 | Confirmed. |
+| `src/app/api/admin/buildings/route.ts` | 270 | Confirmed. |
+| `src/app/api/admin/buildings/[id]/route.ts` | 171 | Confirmed. |
+| `src/components/admin/BuildingsView.tsx` | 625 | Confirmed. |
+| `src/lib/excelImport.ts` | 1076 | Confirmed. |
+| `src/components/admin/ImportModal.tsx` | 1794 | Confirmed. |
+| `src/app/api/admin/import/template/route.ts` | 60 | Confirmed. |
+| `src/app/api/admin/import/validate/route.ts` | 232 | Confirmed. |
+| `src/app/api/admin/import/batch/route.ts` | 538 | Confirmed. Hardcoded `'Delhi NCR'` defaults at L128, L129, L212, L213, L398; `'Delhi NCR Statutory Form-B (Half-Yearly)'` at L130; `'ABC Dry Powder 6kg'` at L333, L430. |
+| `src/app/api/admin/import/history/route.ts` | 50 | Confirmed. |
+| `scripts/verify-compliance-tests.ts` | 409 | Confirmed. |
+| `src/lib/dates.ts` | 530 | Confirmed. |
+
+### Differences / Findings to Note
+1. **No TypeScript script runner installed:** `package.json` has `prisma`, `typescript`, `zod` (`^4.6.7`), `next` (`14.2.35`), etc., but `tsx` is not installed yet. In Phase 1 we will add `tsx` as a `devDependency` and add an npm script (e.g. `"test:jurisdiction": "tsx scripts/verify-jurisdiction-tests.ts"`).
+2. **`package.json` has `prebuild: "node scripts/check-dates.js"`:** Every `npm run build` automatically runs `scripts/check-dates.js`, `prisma generate`, and `next build`.
+3. **Additional `'Delhi NCR'` fallbacks in `import/batch/route.ts`:** Besides `city` (L129, L213), `address` (L128, L212), `complianceCycle` (L130), and `assignedRegion` (L398) also default to Delhi NCR strings; Phase 6 should clean up the building address/city/cycle fallbacks carefully.
+4. **Additional `jurisdictionCode` / `detectJurisdictionFromBuilding` callers** not listed in the prompt summary:
+   - `src/components/admin/ReportsView.tsx` (L34, L207, L455, L583, L661)
+   - `src/components/admin/ComplianceReportManagementView.tsx` (L23, L31, L40, L314, L343, L504–505, L1089)
+   - `src/app/api/admin/compliance-management/route.ts` (L6, L196, L240)
+   - `src/app/api/verify/[assetTag]/route.ts` (L185)
+5. **Additional `building.create` callers:**
+   - `src/app/api/admin/data-manage/route.ts` (L97 — demo/sample data seeding)
+   - `prisma/seed.js` (L41, L130)
+
+---
+
+## 2. Grep Inventory
+
+### A. Every reference to `jurisdictionCode`, `JURISDICTIONS`, or `detectJurisdictionFromBuilding`
+
+- **`prisma/schema.prisma`**
+  - L203: `Building.jurisdictionCode String?`
+  - L855, L876: `LegalReference.jurisdictionCode String @default("GENERAL")` + index
+  - L945: `InspectionReport.jurisdictionCode String @default("GENERAL")`
+- **`src/lib/compliance-engine.ts`**
+  - L118: `export const JURISDICTIONS: Record<JurisdictionCode, JurisdictionConfig>`
+  - L303–310: `export function detectJurisdictionFromBuilding(...)`
+  - L1013, L1030, L1047, L1064, L1081: default legal reference seeds (`DELHI`, `UP_NOIDA`, `HR_GURUGRAM`, `GENERAL`)
+- **`src/app/api/buildings/route.ts`**
+  - L4, L79: GET computes `jurisdictionCode: detectJurisdictionFromBuilding(b)`
+  - L119, L146–147, L164: POST accepts `jurisdictionCode` or calls `detectJurisdictionFromBuilding(...)`
+- **`src/app/api/report/[buildingId]/route.ts`**
+  - L9, L11, L375–380: resolves `activeJurisdictionCode` from query `?jurisdiction=` or `detectJurisdictionFromBuilding(building)`
+  - L391, L404: filters legal references by `jurisdictionCode`
+  - L639, L659, L701, L728: writes/returns `jurisdictionCode` on `InspectionReport` and response metadata
+  - L814, L831, L851: PATCH updates `building.jurisdictionCode` and `InspectionReport.jurisdictionCode`
+- **`src/app/report/[buildingId]/page.tsx`**
+  - L56, L177–178, L223, L391–392: reads/writes `jurisdictionCode` and `JURISDICTIONS`
+- **`src/lib/pdf/buildFormBReportData.ts`**
+  - L7, L171: `params.jurisdiction || detectJurisdictionFromBuilding(building)`
+- **`src/app/api/verify/[assetTag]/route.ts`**
+  - L185: `jurisdictionCode: inspReport?.jurisdictionCode || 'GENERAL'`
+- **`src/app/api/admin/compliance-management/route.ts`**
+  - L6, L196, L240: returns `Object.values(JURISDICTIONS)` and saves `LegalReference.jurisdictionCode`
+- **`src/components/admin/ComplianceReportManagementView.tsx`**
+  - L23, L31, L40, L314, L343, L504–505, L1089: manages jurisdictions/templates/legal references UI
+- **`src/components/admin/ReportsView.tsx`**
+  - L34, L207, L455, L583, L661: calls `detectJurisdictionFromBuilding` when listing/previewing reports
+- **`scripts/verify-compliance-tests.ts`**
+  - L26–27, L236–252: unit tests for legacy `detectJurisdictionFromBuilding` and `JURISDICTIONS`
+
+### B. Every `building.create` / `building.upsert` site
+
+1. `src/app/api/buildings/route.ts:153` — single building creation from dashboard
+2. `src/app/api/admin/buildings/route.ts:236` — admin building creation
+3. `src/app/api/admin/import/batch/route.ts:123` — bulk import (`BUILDINGS` sheet)
+4. `src/app/api/admin/import/batch/route.ts:207` — bulk import (auto-creating missing building from `EQUIPMENT` sheet)
+5. `src/app/api/admin/data-manage/route.ts:97` — sample data generator
+6. `prisma/seed.js:41` and `prisma/seed.js:130` — seed script
+
+---
+
+## 3. Proposed Additive Schema Diff (`prisma/schema.prisma`)
+
+All changes are strictly additive (new tables and nullable or defaulted columns only; no drops or renames).
+
+### A. `Organization` (add feature flag + relations)
+```prisma
+  jurisdictionV2Enabled     Boolean                  @default(false)
+  serviceAreas              AgencyServiceArea[]
+  reportSequences           ReportSequence[]
+```
+
+### B. New model: `AgencyServiceArea`
+```prisma
+model AgencyServiceArea {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  stateCode      String       // MH, DL, UP, HR, RJ, GJ, CH
+  cityName       String
+  isHq           Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, stateCode, cityName])
+  @@index([organizationId])
+  @@map("agency_service_areas")
+}
+```
+
+### C. `Building` (add nullable jurisdiction v2 columns + index; keep `jurisdictionCode` untouched)
+```prisma
+  stateCode               String?
+  pincode                 String?
+  district                String?
+  jurisdictionSource      String?  // PIN_SUGGESTED | USER_SELECTED | BACKFILL | ADMIN_OVERRIDE
+  jurisdictionNeedsReview Boolean  @default(false)
+
+  @@index([organizationId, stateCode])
+```
+
+### D. `InspectionReport` (add nullable snapshot/metadata columns; keep `jurisdictionCode` untouched)
+```prisma
+  stateCode            String?
+  rulesVersion         String?
+  templateKey          String?
+  periodFrom           DateTime?
+  periodTo             DateTime?
+  resolvedSnapshotJson String?
+```
+
+### E. `AgencyCredential` (Phase 4 — per-state licence support, additive)
+```prisma
+  stateCode String? // MH, CH, UP, etc.
+
+  @@index([organizationId, stateCode])
+```
+
+### F. New model: `ReportSequence` (Phase 7 — sequential ref numbers, additive)
+```prisma
+model ReportSequence {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  stateCode      String
+  period         String       // e.g. "2026-H2" or "2026"
+  lastSeq        Int          @default(0)
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, stateCode, period])
+  @@index([organizationId])
+  @@map("report_sequences")
+}
+```
+
+> **Open question before Phase 2:** Should we add `AgencyCredential.stateCode` and `ReportSequence` in Phase 2 (so there is only one `prisma db push` review) or add them in Phases 4 and 7 respectively? Also, `seed.json` lists a few state-specific fields (`provisionalApprovalNo`, `fscDate`, `occupancyGroup`, `fireSafetyOfficerName`, `electricalSafetyAuditRef`, `liftSafetyAuditRef`, `dscSerial`) that do not exist as columns on `Building`/`Organization` yet — should we add nullable columns for those in Phase 2 or store them in a nullable JSON field (e.g., `Building.statutoryMetaJson` / `Organization.dscSerial`)?
+
+---
+
+> **Resolved decisions for Phase 2:**
+> 1. Bundle `AgencyCredential.stateCode` and `ReportSequence` into Phase 2's additive schema diff (single `prisma db push` review).
+> 2. Add `Building.stateFields Json?` (validated per state with zod) and `Building.fscDate DateTime?` (real nullable DateTime column for due dates and reminders).
+> 3. Also clean up the `'Delhi NCR'` hardcodes in `import/batch/route.ts` (`address`, `complianceCycle`, `assignedRegion`) in Phase 6.
+
+## 4. Phase Checklist (Tracking)
+
+- [x] Phase 0 — Recon & plan (`docs/jurisdiction-7-states-plan.md`)
+- [x] Phase 1 — Rules data + PIN helpers + unit tests
+- [ ] Phase 2 — Schema (additive) + server resolver + unit tests
+- [ ] Phase 3 — Signup: `ServiceAreaPicker` + `/api/auth/register`
+- [ ] Phase 4 — Settings: Service areas management + per-state licences
+- [ ] Phase 5 — Single building: address, city, state, PIN → jurisdiction
+- [ ] Phase 6 — Bulk upload (Excel)
+- [ ] Phase 7 — Server-resolved reports + remove dropdowns + sequential refs
+- [ ] Phase 8 — Templates per state (web + PDF) + post-render lint + 8 sample PDFs
+- [ ] Phase 9 — Fix 12 Delhi sample defects across all templates
+- [ ] Phase 10 — Due dates & reminders from rules
+- [ ] Phase 11 — Backfill script + super-admin toggle + full acceptance tests
