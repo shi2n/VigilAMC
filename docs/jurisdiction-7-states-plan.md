@@ -195,7 +195,7 @@ model ReportSequence {
 - [x] Phase 8 — Templates per state (web + PDF) + post-render lint + 8 sample PDFs
 - [x] Phase 9 — Fix 12 Delhi sample defects across all templates
 - [x] Phase 10 — Due dates & reminders from rules
-- [ ] Phase 11 — Backfill script + super-admin toggle + full acceptance tests
+- [x] Phase 11 — Backfill script + super-admin toggle + full acceptance tests
 
 
 ---
@@ -252,3 +252,21 @@ model ReportSequence {
 - **Files changed:** `src/lib/jurisdiction/due-summary.ts`, `src/components/jurisdiction/DueThisMonthByStateCard.tsx`, `src/app/dashboard/page.tsx`, `scripts/verify-jurisdiction-tests.ts`.
 - **Behaviour:** Added `computeDueThisMonthByState` (strict IST month window, null-date safe, never falls back to all-time counts when 0) and mounted `DueThisMonthByStateCard` on the dashboard Overview tab behind `isJurisdictionV2Enabled(company)`. State default due dates (`nextFilingDueDate` + `reportingCycle`/`complianceCycle`) are applied on building creation/state change when not user-customized.
 - **Tests:** `npm run test:jurisdiction` — 32/32 passed (all 7 states' due dates + Due This Month counts).
+
+
+### Phase 11 Summary (Backfill, Super-Admin Toggle & Final Acceptance Suite)
+- **Files changed:** `src/lib/jurisdiction/backfill-logic.ts`, `scripts/backfill-building-jurisdiction.ts`, `src/lib/superAdminValidation.ts`, `src/app/api/admin/users/[id]/features/route.ts`, `src/app/api/admin/users/route.ts`, `src/app/api/admin/users/[id]/route.ts`, `src/components/super-admin/types.ts`, `src/components/super-admin/SuperAdminDashboardClient.tsx`, `src/components/super-admin/ApprovalsSplitView.tsx`, `src/components/super-admin/UserDetailDrawer.tsx`, `scripts/verify-jurisdiction-tests.ts`.
+- **Behaviour:** Added idempotent `--dry-run` (default) / `--apply` backfill script (`scripts/backfill-building-jurisdiction.ts`) without running it against any DB. Added `jurisdictionV2Enabled` super-admin toggle alongside `clientPortalEnabled` and `publicVerificationEnabled` in both `ApprovalsSplitView` and `UserDetailDrawer`, backed by `PATCH /api/admin/users/[id]/features` with audit logging.
+- **Tests:** `npm run test:jurisdiction` — 34/34 passed (including all 10 per-state & edge-case acceptance scenarios).
+
+---
+
+## 5. Manual Rollout Checklist (For Human Operator)
+
+1. **Review SQL diff** in `docs/jurisdiction-7-states-schema-diff.sql` (strictly additive: `ADD COLUMN` / `CREATE TABLE` / `CREATE INDEX` / `ADD CONSTRAINT` only).
+2. **Apply schema to DEV DB first:** `npx prisma db push` (verify against dev `DATABASE_URL`).
+3. **Run backfill dry-run on DEV DB:** `npx tsx scripts/backfill-building-jurisdiction.ts --dry-run` and review per-state counts + unmapped buildings list.
+4. **Apply backfill on DEV DB (after approval):** `npx tsx scripts/backfill-building-jurisdiction.ts --apply`.
+5. **Enable feature flag for test agency:** Super Admin → Approvals / Agency Drawer → toggle **7-State Jurisdiction Engine (V2)** ON (or set `NEXT_PUBLIC_JURISDICTION_V2=true` in local dev `.env.local`).
+6. **Verify rollout order:** Test agency → Delhi/Noida/Gurugram agencies → Maharashtra/Rajasthan/Gujarat/Chandigarh agencies.
+7. **Apply schema & backfill to PROD DB** only after dev verification and PR approval.

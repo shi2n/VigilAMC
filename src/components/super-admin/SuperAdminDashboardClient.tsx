@@ -478,7 +478,7 @@ export function SuperAdminDashboardClient({
 
   const handleToggleOrgFeature = async (
     user: AdminUserRow,
-    field: 'clientPortalEnabled' | 'publicVerificationEnabled',
+    field: 'clientPortalEnabled' | 'publicVerificationEnabled' | 'jurisdictionV2Enabled',
     nextVal: boolean
   ) => {
     if (!user.organization) {

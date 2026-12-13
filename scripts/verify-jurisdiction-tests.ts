@@ -44,6 +44,10 @@ import {
   validateEquipmentSpec,
 } from '../src/lib/jurisdiction/equipment-validation';
 import { computeDueThisMonthByState } from '../src/lib/jurisdiction/due-summary';
+import {
+  extractSinglePinFromAddress,
+  planBuildingBackfill,
+} from '../src/lib/jurisdiction/backfill-logic';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -1041,6 +1045,140 @@ runTest('Phase 10: due dates for all 7 states + Due This Month grouping', () => 
   assert.equal(summary.find((s) => s.stateCode === 'UP')?.dueThisMonthCount, 1);
   assert.equal(summary.find((s) => s.stateCode === 'CH')?.dueThisMonthCount, 0);
   return 'All 7 state due dates + Due This Month grouping verified';
+});
+
+// ============================================================
+// PHASE 11 — Backfill Logic + Full Per-State Acceptance Table
+// ============================================================
+
+runTest('Phase 11: backfill planner maps legacy/state, extracts single PIN, never overwrites existing stateCode', () => {
+  const existing = planBuildingBackfill({
+    id: '1', name: 'Already Set', organizationId: 'o1', address: 'Plot 1', city: 'Pune', state: 'Maharashtra',
+    stateCode: 'MH', pincode: '411001', jurisdictionCode: 'GENERAL',
+  });
+  assert.equal(existing.skip, true);
+
+  const legacy = planBuildingBackfill({
+    id: '2', name: 'Noida Site', organizationId: 'o1', address: 'Sector 62 Noida 201301', city: 'Noida', state: null,
+    stateCode: null, pincode: null, jurisdictionCode: 'UP_NOIDA',
+  });
+  assert.equal(legacy.skip, false);
+  assert.equal(legacy.stateCode, 'UP');
+  assert.equal(legacy.suggestedPinFromAddress, '201301');
+  assert.equal(legacy.jurisdictionNeedsReview, true); // PIN guessed from address
+
+  const textState = planBuildingBackfill({
+    id: '3', name: 'Delhi Site', organizationId: 'o1', address: 'Okhla Phase 3', city: 'New Delhi', state: 'NCT of Delhi',
+    stateCode: null, pincode: '110020', jurisdictionCode: null,
+  });
+  assert.equal(textState.stateCode, 'DL');
+  assert.equal(textState.jurisdictionNeedsReview, false);
+
+  const unmapped = planBuildingBackfill({
+    id: '4', name: 'Bengaluru Site', organizationId: 'o1', address: 'MG Road', city: 'Bengaluru', state: 'Karnataka',
+    stateCode: null, pincode: '560001', jurisdictionCode: null,
+  });
+  assert.equal(unmapped.stateCode, null);
+  assert.equal(unmapped.jurisdictionNeedsReview, true);
+  assert.equal(extractSinglePinFromAddress('110001 and 201301'), null);
+  return 'Idempotent skip + legacy map + exact state map + PIN extraction + unmapped flagged';
+});
+
+runTest('FINAL ACCEPTANCE TABLE: all 10 per-state & edge-case acceptance scenarios (10 Jan 2027)', () => {
+  const runPdf = (b: ResolveBuildingInput, org: ResolveOrgInput) => {
+    const resolved = resolveJurisdiction(b, org, DATE_JAN_2027);
+    const ref = formatReportRefNumber(resolved.refFormat, resolved.period.periodCode, 1);
+    const { renderedText } = generateJurisdictionReportPdf({
+      resolved,
+      reportNumber: ref,
+      generatedAt: DATE_JAN_2027,
+      company: {
+        name: org.name, address: org.address, phone: org.phone, email: org.email,
+        signatoryName: org.signatoryName, signatoryDesignation: org.signatoryDesignation,
+      },
+      building: {
+        name: b.name, address: b.address, city: b.city, state: b.state, pincode: b.pincode,
+        occupancyType: b.occupancyType, buildingHeight: b.buildingHeight, localAuthority: b.localAuthority,
+        fscNumber: b.fscNumber, fscDate: b.fscDate, fscValidityDate: b.fscValidityDate,
+        fireNocNumber: b.fireNocNumber, fireNocExpiryDate: b.fireNocExpiryDate, clientName: 'Mixed Client Corp',
+      },
+      equipments: [{ assetTag: 'EXT-01', type: 'Fire Extinguisher', capacity: 'ABC 6kg', location: 'Floor 1 Lobby', lastServiceDate: '2026-07-10', nextDueDate: '2027-07-10', status: 'VERIFIED' }],
+    });
+    return { resolved, renderedText };
+  };
+
+  // 1. MH (Pune, PIN 411001, MFS licence set)
+  const mh = runPdf(makeBuilding({ stateCode: 'MH', state: 'Maharashtra', city: 'Pune', pincode: '411001' }), BASE_ORG);
+  assert.equal(mh.resolved.templateKey, 'MH_FORM_B_V1');
+  assert.equal(mh.resolved.period.label, '01 Jul 2026 – 31 Dec 2026');
+  assert.ok(mh.renderedText.includes('MFS/LA/2026/00123'));
+  assert.ok(mh.renderedText.includes('DSC registered on the licence'));
+  assert.ok(mh.renderedText.includes('OWNER / OCCUPIER COVERING LETTER (DRAFT)'));
+  assert.ok(mh.renderedText.includes('Attachment Checklist'));
+  assert.ok(mh.renderedText.includes("FORM 'B'"));
+  assert.ok(!mh.renderedText.includes('Integrity Hash'));
+
+  // 2. MH (missing licence) -> blocked with checklist
+  const mhNoLic = resolveJurisdiction(
+    makeBuilding({ stateCode: 'MH', state: 'Maharashtra', city: 'Pune', pincode: '411001' }),
+    { ...BASE_ORG, licenseNumber: null, agencyCredentials: [] },
+    DATE_JAN_2027
+  );
+  assert.equal(mhNoLic.blocked, true);
+  assert.ok(mhNoLic.blockReasons.includes('Add MFS licence number'));
+
+  // 3. DL (New Delhi, PIN 110001)
+  const dl = runPdf(makeBuilding({ stateCode: 'DL', state: 'Delhi', city: 'New Delhi', pincode: '110001' }), BASE_ORG);
+  assert.equal(dl.resolved.templateKey, 'DL_ANNUAL_MAINTENANCE_V1');
+  assert.ok(dl.renderedText.includes('FSC/2025/001'));
+  assert.ok(dl.renderedText.includes('not a Fire Safety Certificate'));
+  assert.ok(!/\bform[\s-]*b\b/i.test(dl.renderedText));
+
+  // 4. UP (Noida, PIN 201301)
+  const up = runPdf(makeBuilding({ stateCode: 'UP', state: 'Uttar Pradesh', city: 'Noida', pincode: '201301' }), BASE_ORG);
+  assert.equal(up.resolved.templateKey, 'UP_A8_SUPPORT_V1');
+  assert.equal(up.resolved.period.label, '01 Jul 2026 – 31 Dec 2026');
+  assert.ok(up.renderedText.includes('Form A-8 Particulars Sheet'));
+  assert.ok(up.renderedText.toLowerCase().includes('owner files form a-8'));
+
+  // 5. HR (Gurugram, PIN 122002)
+  const hr = runPdf(makeBuilding({ stateCode: 'HR', state: 'Haryana', city: 'Gurugram', pincode: '122002' }), BASE_ORG);
+  assert.equal(hr.resolved.templateKey, 'HR_ANNUAL_SUPPORT_V1');
+  assert.ok(hr.renderedText.includes('Self-Declaration'));
+  assert.ok(!/\bempanelled\b/i.test(hr.renderedText));
+
+  // 6. RJ (Jaipur, PIN 302001)
+  const rj = runPdf(makeBuilding({ stateCode: 'RJ', state: 'Rajasthan', city: 'Jaipur', pincode: '302001' }), BASE_ORG);
+  assert.equal(rj.resolved.templateKey, 'RJ_ANNUAL_INSPECTION_V1');
+  assert.ok(rj.renderedText.includes('15 days before expiry'));
+  assert.ok(rj.renderedText.includes('Mock drill'));
+  assert.ok(!/\bform[\s-]*b\b/i.test(rj.renderedText));
+
+  // 7. GJ (Ahmedabad, PIN 380015)
+  const gj = runPdf(makeBuilding({ stateCode: 'GJ', state: 'Gujarat', city: 'Ahmedabad', pincode: '380015' }), BASE_ORG);
+  assert.equal(gj.resolved.templateKey, 'GJ_SIXMONTHLY_SUPPORT_V1');
+  assert.ok(gj.renderedText.includes('Fire Safety Officer Acknowledgement'));
+  assert.ok(!/\bform[\s-]*b\b(?!-\d)/i.test(gj.renderedText));
+
+  // 8. CH (Chandigarh, PIN 160017, no Form F text / no licence)
+  const ch = runPdf(makeBuilding({ stateCode: 'CH', state: 'Chandigarh', city: 'Chandigarh', pincode: '160017' }), BASE_ORG);
+  assert.equal(ch.resolved.templateKey, 'CH_ANNUAL_SUPPORT_V1');
+  assert.equal(ch.resolved.period.label, '01 Jul 2026 – 30 Jun 2027');
+  assert.equal(ch.resolved.isDraft, true);
+  assert.ok(ch.renderedText.toLowerCase().includes('supports form f; not a certificate'));
+
+  // 9. Unsupported (Bengaluru, PIN 560001, Karnataka)
+  const ka = runPdf(makeBuilding({ stateCode: null, jurisdictionCode: null, state: 'Karnataka', city: 'Bengaluru', pincode: '560001' }), BASE_ORG);
+  assert.equal(ka.resolved.templateKey, 'GENERIC_SERVICE_REPORT_V1');
+  assert.equal(ka.resolved.supported, false);
+  assert.ok(lintRenderedReportText('GENERIC_SERVICE_REPORT_V1', ka.renderedText).ok);
+
+  // 10. Mixed client (one client, Pune + Noida -> 2 different templates)
+  assert.notEqual(mh.resolved.templateKey, up.resolved.templateKey);
+  assert.equal(mh.resolved.stateCode, 'MH');
+  assert.equal(up.resolved.stateCode, 'UP');
+
+  return '10/10 per-state & edge-case acceptance scenarios PASSED';
 });
 
 const failed = results.filter((r) => !r.passed);

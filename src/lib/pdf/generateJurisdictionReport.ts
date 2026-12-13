@@ -369,6 +369,7 @@ export function generateJurisdictionReportPdf(input: JurisdictionPdfInput): {
       head: [['Maharashtra Form B Attachment Checklist']],
       body: resolved.annexures.map((a) => [`[ ] ${a}`]),
     });
+    textChunks.push('Maharashtra Form B Attachment Checklist');
     for (const a of resolved.annexures) textChunks.push(a);
     y = (doc as any).lastAutoTable.finalY + 5;
   }
@@ -476,6 +477,7 @@ export function generateJurisdictionReportPdf(input: JurisdictionPdfInput): {
       head: [['Gujarat Fire Safety Officer Acknowledgement (Optional)', 'Details']],
       body: fsoRows,
     });
+    textChunks.push('Gujarat Fire Safety Officer Acknowledgement (Optional)');
     for (const r of fsoRows) textChunks.push(r.join(' '));
     y = (doc as any).lastAutoTable.finalY + 5;
   }
