@@ -16,6 +16,11 @@ import {
   mapLegacyJurisdictionCode,
 } from '../src/lib/jurisdiction/rules';
 import { isValidPin, suggestFromPin } from '../src/lib/jurisdiction/pin';
+import {
+  resolveJurisdiction,
+  type ResolveBuildingInput,
+  type ResolveOrgInput,
+} from '../src/lib/jurisdiction/resolve';
 
 interface TestResult {
   name: string;
@@ -203,6 +208,273 @@ runTest('396xxx (Dadra/Daman) and 160055 (Mohali) emit overlap warnings', () => 
     `Expected Mohali warning for 160055, got: ${JSON.stringify(resMohali.warnings)}`
   );
   return '396210 + 160055 advisories verified';
+});
+
+// ============================================================
+// PHASE 2 — Resolver Tests (7 states x 3 dates + gating + edge cases)
+// ============================================================
+
+const DATE_DEC_2026 = new Date('2026-12-13T10:00:00+05:30');
+const DATE_JAN_2027 = new Date('2027-01-10T10:00:00+05:30');
+const DATE_JUL_2027 = new Date('2027-07-05T10:00:00+05:30');
+
+const BASE_ORG: ResolveOrgInput = {
+  id: 'org_test',
+  name: 'Vigil Fire Safety Pvt Ltd',
+  address: 'Plot 24, Okhla Industrial Area Phase III, New Delhi 110020',
+  city: 'New Delhi',
+  state: 'Delhi',
+  phone: '+91 98201 54321',
+  email: 'ops@vigilfire.in',
+  signatoryName: 'Rajesh Sharma',
+  signatoryDesignation: 'Director - Fire Safety',
+  agencyCredentials: [
+    {
+      stateCode: 'MH',
+      licenseNumber: 'MFS/LA/2026/00123',
+      expiryDate: new Date('2028-03-31T00:00:00+05:30'),
+      verificationStatus: 'VERIFIED',
+    },
+  ],
+};
+
+function makeBuilding(overrides: Partial<ResolveBuildingInput>): ResolveBuildingInput {
+  return {
+    id: 'bld_test',
+    name: 'Apex Tower',
+    address: 'Plot 12, Sector 62, Industrial Area',
+    city: 'Noida',
+    state: 'Uttar Pradesh',
+    stateCode: 'UP',
+    pincode: '201301',
+    occupancyType: 'Business',
+    buildingHeight: '24m',
+    fscNumber: 'FSC/2025/001',
+    fscDate: new Date('2025-04-15T00:00:00+05:30'),
+    fscValidityDate: new Date('2028-04-15T00:00:00+05:30'),
+    fireNocNumber: 'NOC/2025/009',
+    fireNocExpiryDate: new Date('2027-02-01T00:00:00+05:30'),
+    localAuthority: 'Local Fire Dept',
+    ...overrides,
+  };
+}
+
+runTest('Phase 2: MH resolver across 3 dates + DRAFT wording stamp', () => {
+  const b = makeBuilding({
+    stateCode: 'MH',
+    state: 'Maharashtra',
+    city: 'Pune',
+    pincode: '411001',
+  });
+  const dec = resolveJurisdiction(b, BASE_ORG, DATE_DEC_2026);
+  const jan = resolveJurisdiction(b, BASE_ORG, DATE_JAN_2027);
+  const jul = resolveJurisdiction(b, BASE_ORG, DATE_JUL_2027);
+
+  assert.equal(jan.supported, true);
+  assert.equal(jan.templateKey, 'MH_FORM_B_V1');
+  assert.equal(jan.isStatutory, true);
+  assert.equal(jan.blocked, false);
+  assert.equal(jan.isDraft, true); // NEEDS_GAZETTE_COMPARE
+  assert.equal(dec.period.label, '01 Jan 2026 – 30 Jun 2026');
+  assert.equal(jan.period.label, '01 Jul 2026 – 31 Dec 2026');
+  assert.equal(jul.period.label, '01 Jan 2027 – 30 Jun 2027');
+  return `MH Jan=${jan.period.label}, Jul=${jul.period.label}, isDraft=${jan.isDraft}`;
+});
+
+runTest('Phase 2: MH missing licence blocks; expired <=3m warns; expired >3m blocks', () => {
+  const b = makeBuilding({ stateCode: 'MH', city: 'Pune', pincode: '411001' });
+  const noLic = resolveJurisdiction(
+    b,
+    { ...BASE_ORG, licenseNumber: null, agencyCredentials: [] },
+    DATE_JAN_2027
+  );
+  assert.equal(noLic.blocked, true);
+  assert.ok(noLic.blockReasons.some((r) => r.includes('Add MFS licence number')));
+
+  const graceLic = resolveJurisdiction(
+    b,
+    {
+      ...BASE_ORG,
+      agencyCredentials: [
+        {
+          stateCode: 'MH',
+          licenseNumber: 'MFS/LA/GRACE',
+          expiryDate: new Date('2026-11-20T00:00:00+05:30'),
+        },
+      ],
+    },
+    DATE_JAN_2027
+  );
+  assert.equal(graceLic.blocked, false);
+  assert.ok(graceLic.warnings.some((w) => w.includes('grace window')));
+
+  const staleLic = resolveJurisdiction(
+    b,
+    {
+      ...BASE_ORG,
+      agencyCredentials: [
+        {
+          stateCode: 'MH',
+          licenseNumber: 'MFS/LA/OLD',
+          expiryDate: new Date('2026-08-01T00:00:00+05:30'),
+        },
+      ],
+    },
+    DATE_JAN_2027
+  );
+  assert.equal(staleLic.blocked, true);
+  assert.ok(staleLic.blockReasons.some((r) => r.includes('more than 3 months')));
+  return 'missing=block, <=3m=warn, >3m=block';
+});
+
+runTest('Phase 2: DL resolver across 3 dates (no Form B, rolling 12m to anniversary)', () => {
+  const b = makeBuilding({
+    stateCode: 'DL',
+    state: 'Delhi',
+    city: 'New Delhi',
+    pincode: '110001',
+    fscDate: new Date('2025-04-15T00:00:00+05:30'),
+  });
+  const dec = resolveJurisdiction(b, BASE_ORG, DATE_DEC_2026);
+  const jan = resolveJurisdiction(b, BASE_ORG, DATE_JAN_2027);
+  const jul = resolveJurisdiction(b, BASE_ORG, DATE_JUL_2027);
+
+  assert.equal(jan.templateKey, 'DL_ANNUAL_MAINTENANCE_V1');
+  assert.equal(jan.isStatutory, false);
+  assert.ok(!jan.title.toLowerCase().includes('form b'));
+  assert.equal(dec.period.label, '16 Apr 2026 – 15 Apr 2027');
+  assert.equal(jan.period.label, '16 Apr 2026 – 15 Apr 2027');
+  assert.equal(jul.period.label, '16 Apr 2027 – 15 Apr 2028');
+  return `DL Jan=${jan.period.label}, Jul=${jul.period.label}`;
+});
+
+runTest('Phase 2: UP resolver across 3 dates (Jan/Jul half-year)', () => {
+  const b = makeBuilding({
+    stateCode: 'UP',
+    state: 'Uttar Pradesh',
+    city: 'Noida',
+    pincode: '201301',
+  });
+  const dec = resolveJurisdiction(b, BASE_ORG, DATE_DEC_2026);
+  const jan = resolveJurisdiction(b, BASE_ORG, DATE_JAN_2027);
+  const jul = resolveJurisdiction(b, BASE_ORG, DATE_JUL_2027);
+
+  assert.equal(jan.templateKey, 'UP_A8_SUPPORT_V1');
+  assert.equal(dec.period.label, '01 Jan 2026 – 30 Jun 2026');
+  assert.equal(jan.period.label, '01 Jul 2026 – 31 Dec 2026');
+  assert.equal(jul.period.label, '01 Jan 2027 – 30 Jun 2027');
+  return `UP Jan=${jan.period.label}, Jul=${jul.period.label}`;
+});
+
+runTest('Phase 2: HR resolver across 3 dates', () => {
+  const b = makeBuilding({
+    stateCode: 'HR',
+    state: 'Haryana',
+    city: 'Gurugram',
+    pincode: '122002',
+    fscDate: new Date('2025-06-01T00:00:00+05:30'),
+  });
+  const dec = resolveJurisdiction(b, BASE_ORG, DATE_DEC_2026);
+  const jan = resolveJurisdiction(b, BASE_ORG, DATE_JAN_2027);
+  const jul = resolveJurisdiction(b, BASE_ORG, DATE_JUL_2027);
+
+  assert.equal(jan.templateKey, 'HR_ANNUAL_SUPPORT_V1');
+  assert.equal(dec.period.label, '02 Jun 2026 – 01 Jun 2027');
+  assert.equal(jan.period.label, '02 Jun 2026 – 01 Jun 2027');
+  assert.equal(jul.period.label, '02 Jun 2027 – 01 Jun 2028');
+  return `HR Jan=${jan.period.label}, Jul=${jul.period.label}`;
+});
+
+runTest('Phase 2: RJ resolver across 3 dates + NOC expiry warning', () => {
+  const b = makeBuilding({
+    stateCode: 'RJ',
+    state: 'Rajasthan',
+    city: 'Jaipur',
+    pincode: '302001',
+    fireNocExpiryDate: new Date('2027-02-01T00:00:00+05:30'),
+  });
+  const dec = resolveJurisdiction(b, BASE_ORG, DATE_DEC_2026);
+  const jan = resolveJurisdiction(b, BASE_ORG, DATE_JAN_2027);
+  const jul = resolveJurisdiction(b, BASE_ORG, DATE_JUL_2027);
+
+  assert.equal(jan.templateKey, 'RJ_ANNUAL_INSPECTION_V1');
+  assert.equal(dec.period.label, '14 Dec 2025 – 13 Dec 2026');
+  assert.equal(jan.period.label, '11 Jan 2026 – 10 Jan 2027');
+  assert.equal(jul.period.label, '06 Jul 2026 – 05 Jul 2027');
+  assert.ok(jan.warnings.some((w) => w.includes('15 days before expiry')));
+  return `RJ Jan=${jan.period.label}, warnings=${jan.warnings.length}`;
+});
+
+runTest('Phase 2: GJ resolver across 3 dates (rolling 6m)', () => {
+  const b = makeBuilding({
+    stateCode: 'GJ',
+    state: 'Gujarat',
+    city: 'Ahmedabad',
+    pincode: '380015',
+  });
+  const dec = resolveJurisdiction(b, BASE_ORG, DATE_DEC_2026);
+  const jan = resolveJurisdiction(b, BASE_ORG, DATE_JAN_2027);
+  const jul = resolveJurisdiction(b, BASE_ORG, DATE_JUL_2027);
+
+  assert.equal(jan.templateKey, 'GJ_SIXMONTHLY_SUPPORT_V1');
+  assert.equal(dec.period.label, '14 Jun 2026 – 13 Dec 2026');
+  assert.equal(jan.period.label, '11 Jul 2026 – 10 Jan 2027');
+  assert.equal(jul.period.label, '06 Jan 2027 – 05 Jul 2027');
+  return `GJ Jan=${jan.period.label}, Jul=${jul.period.label}`;
+});
+
+runTest('Phase 2: CH resolver gated to CH_ANNUAL_SUPPORT_V1 + draft before Jul 2027', () => {
+  const b = makeBuilding({
+    stateCode: 'CH',
+    state: 'Chandigarh',
+    city: 'Chandigarh',
+    pincode: '160017',
+  });
+  const dec = resolveJurisdiction(b, BASE_ORG, DATE_DEC_2026);
+  const jan = resolveJurisdiction(b, BASE_ORG, DATE_JAN_2027);
+  const jul = resolveJurisdiction(b, BASE_ORG, DATE_JUL_2027);
+
+  assert.equal(jan.templateKey, 'CH_ANNUAL_SUPPORT_V1');
+  assert.equal(jan.isStatutory, false);
+  assert.ok(!jan.title.includes('Form F'));
+  assert.ok(jan.banner?.includes('Supports Form F; not a certificate'));
+  assert.equal(dec.period.label, '01 Jul 2026 – 30 Jun 2027');
+  assert.equal(dec.isDraft, true);
+  assert.equal(jan.period.label, '01 Jul 2026 – 30 Jun 2027');
+  assert.equal(jan.isDraft, true);
+  assert.equal(jul.period.label, '01 Jul 2026 – 30 Jun 2027');
+  assert.equal(jul.isDraft, false);
+  return `CH Jan=${jan.period.label} (draft=${jan.isDraft}), Jul draft=${jul.isDraft}`;
+});
+
+runTest('Phase 2: Unsupported state (Karnataka) -> GENERIC_SERVICE_REPORT_V1 + warning; address never inferred', () => {
+  const ka = resolveJurisdiction(
+    makeBuilding({
+      stateCode: null,
+      jurisdictionCode: null,
+      state: 'Karnataka',
+      city: 'Bengaluru',
+      address: 'MG Road, Mumbai Road, Bengaluru', // contains "Mumbai" — must NOT infer MH!
+      pincode: '560001',
+    }),
+    BASE_ORG,
+    DATE_JAN_2027
+  );
+  assert.equal(ka.supported, false);
+  assert.equal(ka.stateCode, null);
+  assert.equal(ka.templateKey, 'GENERIC_SERVICE_REPORT_V1');
+  assert.equal(ka.isStatutory, false);
+  assert.ok(ka.warnings.length > 0);
+
+  // Legacy map fallback when stateCode is null
+  const legacyDl = resolveJurisdiction(
+    makeBuilding({ stateCode: null, jurisdictionCode: 'DELHI', city: 'New Delhi' }),
+    BASE_ORG,
+    DATE_JAN_2027
+  );
+  assert.equal(legacyDl.stateCode, 'DL');
+  assert.equal(legacyDl.templateKey, 'DL_ANNUAL_MAINTENANCE_V1');
+  return 'KA=GENERIC_SERVICE_REPORT_V1, legacy DELHI->DL';
 });
 
 const failed = results.filter((r) => !r.passed);

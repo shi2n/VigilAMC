@@ -112,6 +112,7 @@ model Organization {
   reportFooterText          String?
   clientPortalEnabled       Boolean                  @default(true)
   publicVerificationEnabled Boolean                  @default(true)
+  jurisdictionV2Enabled     Boolean                  @default(false)
   plan                      String                   @default("FOUNDING_MONTHLY") // TRIAL, FOUNDING_MONTHLY, FOUNDING_ANNUAL, BIG_AGENCY, CUSTOM
   monthlyPrice              Int                      @default(3999)
   subscriptionStatus        String                   @default("ACTIVE") // TRIAL, ACTIVE, EXPIRED
@@ -140,6 +141,8 @@ model Organization {
   legalReferences        LegalReference[]
   inspectionReports      InspectionReport[]
   emailLogs              EmailLog[]
+  serviceAreas           AgencyServiceArea[]
+  reportSequences        ReportSequence[]
   createdAt              DateTime           @default(now())
   updatedAt              DateTime           @updatedAt
 
@@ -199,9 +202,16 @@ model Building {
   longitude             Float?
   occupancyType         String?
   buildingHeight        String?
-  localAuthority        String?
-  jurisdictionCode      String?
-  fscNumber             String?
+  localAuthority          String?
+  jurisdictionCode        String?
+  stateCode               String?
+  pincode                 String?
+  district                String?
+  fscDate                 DateTime?
+  stateFields             Json?
+  jurisdictionSource      String?  // PIN_SUGGESTED | USER_SELECTED | BACKFILL | ADMIN_OVERRIDE
+  jurisdictionNeedsReview Boolean  @default(false)
+  fscNumber               String?
   fscValidityDate       DateTime?
   fireNocNumber         String?
   fireNocIssueDate      DateTime?
@@ -224,6 +234,7 @@ model Building {
   @@index([organizationId])
   @@index([clientId])
   @@index([organizationId, createdAt])
+  @@index([organizationId, stateCode])
 }
 
 model Equipment {
@@ -888,6 +899,7 @@ model AgencyCredential {
   contactInfo            String?
   gstin                  String?
   licenseNumber          String?
+  stateCode              String?       // MH, DL, UP, HR, RJ, GJ, CH
   issuingAuthority       String?
   issueDate              DateTime?
   expiryDate             DateTime?
@@ -900,6 +912,7 @@ model AgencyCredential {
   updatedAt              DateTime      @updatedAt
 
   @@index([organizationId])
+  @@index([organizationId, stateCode])
   @@index([verificationStatus])
   @@map("agency_credentials")
 }
@@ -943,6 +956,12 @@ model InspectionReport {
   reportTitle            String                  @default("VIGILAMC FIRE SAFETY INSPECTION & MAINTENANCE REPORT")
   reportSubtitle         String                  @default("Equipment Inspection, Maintenance Records and Field Verification Report.")
   jurisdictionCode       String                  @default("GENERAL") // DELHI, UP_NOIDA, HR_GURUGRAM, GENERAL
+  stateCode              String?
+  rulesVersion           String?
+  templateKey            String?
+  periodFrom             DateTime?
+  periodTo               DateTime?
+  resolvedSnapshotJson   String?
   templateVersion        String                  @default("1.0.0")
   reportingPeriod        String
   inspectionStatus       String                  @default("INSUFFICIENT DATA") // NOT INSPECTED, INSPECTION IN PROGRESS, INSPECTION COMPLETED, INSPECTION COMPLETED - ACTION REQUIRED, CORRECTIVE ACTION PENDING, CORRECTIVE ACTION COMPLETED, INSUFFICIENT DATA
@@ -1181,5 +1200,34 @@ model SuperAdminOtpChallenge {
   @@index([expiresAt])
   @@map("super_admin_otp_challenges")
 }
+
+model AgencyServiceArea {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  stateCode      String
+  cityName       String
+  isHq           Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, stateCode, cityName])
+  @@index([organizationId])
+  @@map("agency_service_areas")
+}
+
+model ReportSequence {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  stateCode      String
+  period         String
+  lastSeq        Int          @default(0)
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, stateCode, period])
+  @@index([organizationId])
+  @@map("report_sequences")
+}
+
 
 

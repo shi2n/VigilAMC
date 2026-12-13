@@ -186,7 +186,7 @@ model ReportSequence {
 
 - [x] Phase 0 — Recon & plan (`docs/jurisdiction-7-states-plan.md`)
 - [x] Phase 1 — Rules data + PIN helpers + unit tests
-- [ ] Phase 2 — Schema (additive) + server resolver + unit tests
+- [x] Phase 2 — Schema (additive) + server resolver + unit tests
 - [ ] Phase 3 — Signup: `ServiceAreaPicker` + `/api/auth/register`
 - [ ] Phase 4 — Settings: Service areas management + per-state licences
 - [ ] Phase 5 — Single building: address, city, state, PIN → jurisdiction
@@ -196,3 +196,11 @@ model ReportSequence {
 - [ ] Phase 9 — Fix 12 Delhi sample defects across all templates
 - [ ] Phase 10 — Due dates & reminders from rules
 - [ ] Phase 11 — Backfill script + super-admin toggle + full acceptance tests
+
+
+---
+
+### Phase 2 Summary (Schema + Resolver)
+- **Files changed:** `prisma/schema.prisma`, `docs/jurisdiction-7-states-schema-diff.sql`, `src/lib/jurisdiction/feature-flag.ts`, `src/lib/jurisdiction/state-fields.ts`, `src/lib/jurisdiction/resolve.ts`, `scripts/verify-jurisdiction-tests.ts`.
+- **Schema diff:** Strictly additive (`ADD COLUMN` / `CREATE TABLE` / `CREATE INDEX` / `ADD CONSTRAINT` only) for `Organization.jurisdictionV2Enabled`, `AgencyServiceArea`, `ReportSequence`, `Building` (`stateCode`, `pincode`, `district`, `fscDate`, `stateFields`, `jurisdictionSource`, `jurisdictionNeedsReview`), `AgencyCredential.stateCode`, `InspectionReport` (`stateCode`, `rulesVersion`, `templateKey`, `periodFrom`, `periodTo`, `resolvedSnapshotJson`). Exact SQL saved in `docs/jurisdiction-7-states-schema-diff.sql`. No `prisma db push` executed (hard stop respected).
+- **Tests:** `npm run test:jurisdiction` — 23/23 passed (all 7 states x 3 dates, MH licence blocking/grace, CH gating, Karnataka unsupported fallback, legacy map, zero address inference).
