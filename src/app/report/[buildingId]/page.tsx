@@ -5,6 +5,7 @@ import Link from 'next/link';
 import EmberLine from '@/components/home/EmberLine';
 import { copyToClipboard } from '@/lib/clipboard';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { JurisdictionReportHeader } from '@/components/jurisdiction/JurisdictionReportHeader';
 import {
   calendarDayDiff,
   fromDbDate,
@@ -1077,29 +1078,33 @@ export default function ComplianceReportPage() {
             </div>
           </div>
 
-          {/* Document Title Banner */}
-          <div className="text-center py-4 px-4 bg-[#FFF8F2] border border-[#FED7AA] rounded-2xl mb-6">
-            <div className="flex items-center justify-center gap-2 flex-wrap mb-1.5">
-              <span className="inline-block text-[10px] font-black tracking-wider uppercase bg-[#1C1917] text-white px-3 py-0.5 rounded-full">
-                FORM-B
-              </span>
-              <span className="inline-block text-[10px] font-bold tracking-wide uppercase bg-white text-[#C2410C] border border-[#FED7AA] px-2.5 py-0.5 rounded-full">
-                {jurisdictionConfig.label}
-              </span>
+          {/* Document Title Banner: Jurisdiction V2 Header vs Legacy FORM-B Banner */}
+          {data?.jurisdictionV2Enabled && data?.jurisdiction ? (
+            <JurisdictionReportHeader jurisdiction={data.jurisdiction} />
+          ) : (
+            <div className="text-center py-4 px-4 bg-[#FFF8F2] border border-[#FED7AA] rounded-2xl mb-6">
+              <div className="flex items-center justify-center gap-2 flex-wrap mb-1.5">
+                <span className="inline-block text-[10px] font-black tracking-wider uppercase bg-[#1C1917] text-white px-3 py-0.5 rounded-full">
+                  FORM-B
+                </span>
+                <span className="inline-block text-[10px] font-bold tracking-wide uppercase bg-white text-[#C2410C] border border-[#FED7AA] px-2.5 py-0.5 rounded-full">
+                  {jurisdictionConfig.label}
+                </span>
+              </div>
+              <h1
+                data-testid="report-main-title"
+                className="text-xl sm:text-2xl font-black uppercase tracking-tight text-[#1C1917]"
+              >
+                {activeReportType.title}
+              </h1>
+              <p
+                data-testid="report-main-subtitle"
+                className="text-xs text-[#44403C] font-semibold mt-1"
+              >
+                {activeReportType.subtitle}
+              </p>
             </div>
-            <h1
-              data-testid="report-main-title"
-              className="text-xl sm:text-2xl font-black uppercase tracking-tight text-[#1C1917]"
-            >
-              {activeReportType.title}
-            </h1>
-            <p
-              data-testid="report-main-subtitle"
-              className="text-xs text-[#44403C] font-semibold mt-1"
-            >
-              {activeReportType.subtitle}
-            </p>
-          </div>
+          )}
 
           {/* Inspected Facility & Client Context */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">

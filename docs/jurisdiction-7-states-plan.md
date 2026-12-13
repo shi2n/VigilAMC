@@ -192,7 +192,7 @@ model ReportSequence {
 - [x] Phase 5 — Single building: address, city, state, PIN → jurisdiction
 - [x] Phase 6 — Bulk upload (Excel)
 - [x] Phase 7 — Server-resolved reports + remove dropdowns + sequential refs
-- [ ] Phase 8 — Templates per state (web + PDF) + post-render lint + 8 sample PDFs
+- [x] Phase 8 — Templates per state (web + PDF) + post-render lint + 8 sample PDFs
 - [ ] Phase 9 — Fix 12 Delhi sample defects across all templates
 - [ ] Phase 10 — Due dates & reminders from rules
 - [ ] Phase 11 — Backfill script + super-admin toggle + full acceptance tests
@@ -234,3 +234,9 @@ model ReportSequence {
 - **Files changed:** `src/lib/jurisdiction/ref-number.ts`, `src/app/api/report/[buildingId]/route.ts`, `src/app/api/report/[buildingId]/pdf/route.ts`, `src/app/report/[buildingId]/page.tsx`, `scripts/verify-jurisdiction-tests.ts`.
 - **Behaviour:** When `jurisdictionV2` is ON, `GET /api/report/[buildingId]` and `GET /api/report/[buildingId]/pdf` resolve jurisdiction strictly on the server via `resolveJurisdiction` and ignore `?jurisdiction=` / `?reportType=`. Sequential refs use `ReportSequence` + seed `ref_format` and persist `stateCode/rulesVersion/templateKey/periodFrom/periodTo/resolvedSnapshotJson`. Report page removes both dropdowns, shows a read-only jurisdiction chip + admin "Change state for this building" link, renders a blocked checklist panel (disabling Download/Email/Print), and uses template-appropriate print/PDF labels (never "Form-B" for Delhi). Flag OFF preserves existing behavior verbatim.
 - **Tests:** `npm run test:jurisdiction` — 29/29 passed.
+
+
+### Phase 8 Summary (Per-State Web & PDF Templates + 8 Snapshot PDFs)
+- **Files changed:** `src/lib/pdf/generateJurisdictionReport.ts`, `src/lib/pdf/lintJurisdictionPdf.ts`, `src/components/jurisdiction/JurisdictionReportHeader.tsx`, `src/app/api/report/[buildingId]/pdf/route.ts`, `src/app/report/[buildingId]/page.tsx`, `scripts/verify-jurisdiction-tests.ts`, `docs/jurisdiction-samples/*.pdf` (8 snapshot PDFs).
+- **Behaviour:** Implemented base FIRE-themed PDF + web template system dispatched by `templateKey` (`MH_FORM_B_V1`, `DL_ANNUAL_MAINTENANCE_V1`, `UP_A8_SUPPORT_V1`, `HR_ANNUAL_SUPPORT_V1`, `RJ_ANNUAL_INSPECTION_V1`, `GJ_SIXMONTHLY_SUPPORT_V1`, `CH_ANNUAL_SUPPORT_V1` / `CH_FORM_F_V1`, `GENERIC_SERVICE_REPORT_V1`). All statutory text, banners, citations, and 9-group equipment register sections come from `seed.json`. Flag OFF keeps `generateFormBReportPdf` and legacy web banner untouched.
+- **Tests:** `npm run test:jurisdiction` — 30/30 passed (all 8 snapshot PDFs generated under `docs/jurisdiction-samples/` and passed post-render forbidden-phrase lint).

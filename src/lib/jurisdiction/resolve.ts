@@ -910,11 +910,14 @@ export function resolveJurisdiction(
     ? null
     : seed.templates_shared.SUPPORTING_REPORT_BANNER;
 
+  let refFormat = report.ref_format;
+
   // Chandigarh gate: fallback to CH_ANNUAL_SUPPORT_V1 until statutory_text === 'LOADED' AND Chandigarh licence present
   if (resolvedStateCode === 'CH') {
     const textLoaded = report.statutory_text?.status === 'LOADED';
     if (!textLoaded || !licenseNumber) {
       templateKey = report.fallback_template_key ?? 'CH_ANNUAL_SUPPORT_V1';
+      refFormat = 'VAMC/CH/AMR/{YYYY}/{SEQ:5}';
       isStatutory = false;
       title = 'Annual Fire Safety Inspection & Maintenance Report';
       subtitle =
@@ -1074,7 +1077,7 @@ export function resolveJurisdiction(
     blockReasons,
     warnings,
     legacyCode: mapStateToLegacyJurisdictionCode(resolvedStateCode, building.city),
-    refFormat: report.ref_format,
+    refFormat,
     statutoryText: isStatutory ? report.statutory_text ?? null : null,
     forbiddenElements: [...report.forbidden_elements],
     annexures: [...report.annexures],

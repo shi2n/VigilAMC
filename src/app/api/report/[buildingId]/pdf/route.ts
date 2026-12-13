@@ -4,6 +4,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { isFounderOwner } from '@/lib/founderAuth';
 import { buildFormBReportPayload } from '@/lib/pdf/buildFormBReportData';
 import { generateFormBReportPdf } from '@/lib/pdf/generateFormBReport';
+import { generateJurisdictionReportPdf } from '@/lib/pdf/generateJurisdictionReport';
 import { JurisdictionCode, ReportTypeCode } from '@/lib/compliance-engine';
 import { EVIDENCE_NO_STORE_HEADERS } from '@/lib/evidencePhotos';
 import { isJurisdictionV2Enabled } from '@/lib/jurisdiction/feature-flag';
@@ -94,7 +95,62 @@ export async function GET(
           )
         : built.pdfFilename;
 
-    const pdfBuffer = await generateFormBReportPdf(built.reportData);
+    const rd = built.reportData as any;
+    const pdfBuffer =
+      v2Enabled && resolvedV2
+        ? generateJurisdictionReportPdf({
+            resolved: resolvedV2,
+            reportNumber: rd.reportNumber || rd.report?.reportNumber || `VAMC/${resolvedV2.stateCode || 'GEN'}/00001`,
+            generatedAt: new Date(),
+            company: {
+              name: rd.company?.name,
+              address: rd.company?.address,
+              phone: rd.company?.phone,
+              email: rd.company?.email,
+              gstin: rd.company?.gstin,
+              signatoryName: rd.signatoryName || rd.company?.signatoryName,
+              signatoryDesignation: rd.company?.signatoryDesignation,
+            },
+            building: {
+              name: buildingMeta.name,
+              address: buildingMeta.address,
+              city: buildingMeta.city,
+              district: buildingMeta.district,
+              state: buildingMeta.state,
+              pincode: buildingMeta.pincode,
+              occupancyType: buildingMeta.occupancyType,
+              buildingHeight: buildingMeta.buildingHeight,
+              localAuthority: buildingMeta.localAuthority,
+              fscNumber: buildingMeta.fscNumber,
+              fscDate: buildingMeta.fscDate,
+              fscValidityDate: buildingMeta.fscValidityDate,
+              fireNocNumber: buildingMeta.fireNocNumber,
+              fireNocIssueDate: buildingMeta.fireNocIssueDate,
+              fireNocExpiryDate: buildingMeta.fireNocExpiryDate,
+              clientName: buildingMeta.client?.name,
+            },
+            equipments: (rd.building?.equipments || []).map((eq: any) => ({
+              assetTag: eq.qrCode || eq.assetTag || 'TAG',
+              type: eq.type || 'Fire Equipment',
+              capacity: eq.capacity,
+              location: eq.location,
+              lastServiceDate: eq.lastServiceDate,
+              nextDueDate: eq.nextDueDate,
+              status: eq.status,
+              workDone: eq.workDone,
+            })),
+            findings: (rd.building?.defects || []).map((d: any) => ({
+              title: d.title || d.description || 'Observation',
+              severity: d.severity,
+              status: d.status,
+            })),
+            technicians: (rd.technicianCredentials || []).map((t: any) => ({
+              fullName: t.fullName,
+              qualification: t.qualification,
+              certificateNumber: t.certificateNumber,
+            })),
+          }).buffer
+        : await generateFormBReportPdf(built.reportData);
 
     return new NextResponse(new Uint8Array(pdfBuffer), {
       status: 200,

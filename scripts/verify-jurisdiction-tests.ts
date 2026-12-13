@@ -35,6 +35,10 @@ import {
   formatReportRefNumber,
   getPdfFilenameForTemplate,
 } from '../src/lib/jurisdiction/ref-number';
+import { generateJurisdictionReportPdf } from '../src/lib/pdf/generateJurisdictionReport';
+import { lintRenderedReportText } from '../src/lib/pdf/lintJurisdictionPdf';
+import fs from 'node:fs';
+import path from 'node:path';
 
 interface TestResult {
   name: string;
@@ -683,6 +687,156 @@ runTest('Phase 7: ref_format sequential numbering and non-Form-B filenames for D
   const mhFile = getPdfFilenameForTemplate('MH_FORM_B_V1', 'MH', 'Pune Plaza', '2026-H2');
   assert.equal(mhFile, 'Form-B-MH-Pune-Plaza-2026-H2.pdf');
   return `MH=${mhFile}, DL=${dlFile}`;
+});
+
+// ============================================================
+// PHASE 8 — Generate 8 Snapshot PDFs + Post-Render Lint
+// ============================================================
+
+runTest('Phase 8: generate all 8 jurisdiction snapshot PDFs and pass post-render lint', () => {
+  const samplesDir = path.resolve(process.cwd(), 'docs/jurisdiction-samples');
+  fs.mkdirSync(samplesDir, { recursive: true });
+
+  const fixtures: Array<{
+    file: string;
+    building: ResolveBuildingInput;
+    org: ResolveOrgInput;
+    expectedTemplate: string;
+  }> = [
+    {
+      file: 'MH_FORM_B_V1.pdf',
+      expectedTemplate: 'MH_FORM_B_V1',
+      building: makeBuilding({ stateCode: 'MH', state: 'Maharashtra', city: 'Pune', pincode: '411001' }),
+      org: BASE_ORG,
+    },
+    {
+      file: 'DL_ANNUAL_MAINTENANCE_V1.pdf',
+      expectedTemplate: 'DL_ANNUAL_MAINTENANCE_V1',
+      building: makeBuilding({ stateCode: 'DL', state: 'Delhi', city: 'New Delhi', pincode: '110001' }),
+      org: BASE_ORG,
+    },
+    {
+      file: 'UP_A8_SUPPORT_V1.pdf',
+      expectedTemplate: 'UP_A8_SUPPORT_V1',
+      building: makeBuilding({ stateCode: 'UP', state: 'Uttar Pradesh', city: 'Noida', pincode: '201301' }),
+      org: BASE_ORG,
+    },
+    {
+      file: 'HR_ANNUAL_SUPPORT_V1.pdf',
+      expectedTemplate: 'HR_ANNUAL_SUPPORT_V1',
+      building: makeBuilding({ stateCode: 'HR', state: 'Haryana', city: 'Gurugram', pincode: '122002' }),
+      org: BASE_ORG,
+    },
+    {
+      file: 'RJ_ANNUAL_INSPECTION_V1.pdf',
+      expectedTemplate: 'RJ_ANNUAL_INSPECTION_V1',
+      building: makeBuilding({ stateCode: 'RJ', state: 'Rajasthan', city: 'Jaipur', pincode: '302001' }),
+      org: BASE_ORG,
+    },
+    {
+      file: 'GJ_SIXMONTHLY_SUPPORT_V1.pdf',
+      expectedTemplate: 'GJ_SIXMONTHLY_SUPPORT_V1',
+      building: makeBuilding({ stateCode: 'GJ', state: 'Gujarat', city: 'Ahmedabad', pincode: '380015' }),
+      org: BASE_ORG,
+    },
+    {
+      file: 'CH_ANNUAL_SUPPORT_V1.pdf',
+      expectedTemplate: 'CH_ANNUAL_SUPPORT_V1',
+      building: makeBuilding({ stateCode: 'CH', state: 'Chandigarh', city: 'Chandigarh', pincode: '160017' }),
+      org: BASE_ORG,
+    },
+    {
+      file: 'GENERIC_SERVICE_REPORT_V1.pdf',
+      expectedTemplate: 'GENERIC_SERVICE_REPORT_V1',
+      building: makeBuilding({ stateCode: null, jurisdictionCode: null, state: 'Karnataka', city: 'Bengaluru', pincode: '560001' }),
+      org: BASE_ORG,
+    },
+  ];
+
+  for (const fx of fixtures) {
+    const resolved = resolveJurisdiction(fx.building, fx.org, DATE_JAN_2027);
+    assert.equal(resolved.templateKey, fx.expectedTemplate);
+    const ref = formatReportRefNumber(resolved.refFormat, resolved.period.periodCode, 1);
+    const { buffer, renderedText } = generateJurisdictionReportPdf({
+      resolved,
+      reportNumber: ref,
+      generatedAt: DATE_JAN_2027,
+      company: {
+        name: fx.org.name,
+        address: fx.org.address,
+        phone: fx.org.phone,
+        email: fx.org.email,
+        gstin: '07AABCV1234F1Z5',
+        signatoryName: fx.org.signatoryName,
+        signatoryDesignation: fx.org.signatoryDesignation,
+      },
+      building: {
+        name: fx.building.name,
+        address: fx.building.address,
+        city: fx.building.city,
+        state: fx.building.state,
+        pincode: fx.building.pincode,
+        occupancyType: fx.building.occupancyType,
+        buildingHeight: fx.building.buildingHeight,
+        localAuthority: fx.building.localAuthority,
+        fscNumber: fx.building.fscNumber,
+        fscDate: fx.building.fscDate,
+        fscValidityDate: fx.building.fscValidityDate,
+        fireNocNumber: fx.building.fireNocNumber,
+        fireNocExpiryDate: fx.building.fireNocExpiryDate,
+        clientName: 'Apex Estates Pvt Ltd',
+      },
+      equipments: [
+        {
+          assetTag: 'EXT-001',
+          type: 'Fire Extinguisher',
+          capacity: 'ABC Dry Powder 6kg',
+          location: 'Block A - Floor 1 Lift Lobby',
+          lastServiceDate: new Date('2026-07-10T00:00:00+05:30'),
+          nextDueDate: new Date('2027-07-10T00:00:00+05:30'),
+          status: 'VERIFIED',
+        },
+        {
+          assetTag: 'HYD-001',
+          type: 'Fire Hydrant',
+          capacity: '63mm Single Headed Landing Valve',
+          location: 'Block A - Ground Floor Staircase',
+          lastServiceDate: new Date('2026-07-10T00:00:00+05:30'),
+          nextDueDate: new Date('2027-01-10T00:00:00+05:30'),
+          status: 'VERIFIED',
+        },
+      ],
+      technicians: [
+        {
+          fullName: 'Amit Kumar',
+          qualification: 'Diploma in Fire & Safety Engineering',
+          certificateNumber: 'NIFS-2024-8821',
+        },
+      ],
+      photos: [
+        {
+          assetTag: 'EXT-001',
+          capturedAt: DATE_JAN_2027,
+          latitude: 28.6139,
+          longitude: 77.209,
+          technicianName: 'Amit Kumar',
+        },
+      ],
+    });
+
+    assert.ok(buffer.length > 1000, `${fx.file} PDF buffer too small`);
+    const lint = lintRenderedReportText(resolved.templateKey, renderedText, {
+      hasEmpanelmentNumber: Boolean(resolved.stateFields.empanelmentNumber),
+    });
+    assert.equal(
+      lint.ok,
+      true,
+      `Post-render lint failed for ${fx.file}: ${lint.violations.join('; ')}`
+    );
+    fs.writeFileSync(path.join(samplesDir, fx.file), buffer);
+  }
+
+  return '8 snapshot PDFs generated under docs/jurisdiction-samples/ and passed post-render lint';
 });
 
 const failed = results.filter((r) => !r.passed);
