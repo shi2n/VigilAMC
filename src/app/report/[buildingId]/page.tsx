@@ -58,6 +58,10 @@ import {
   ZERO_ASSET_MESSAGE,
   INCOMPLETE_INSPECTION_MESSAGE,
 } from '@/lib/compliance-engine';
+import {
+  formatEquipmentTypeAndSpec,
+  formatEquipmentWorkDone,
+} from '@/lib/reportFormatting';
 
 function formatSafeDate(dateVal: any): string {
   if (!dateVal) return '—';
@@ -1180,24 +1184,25 @@ export default function ComplianceReportPage() {
           </p>
 
           {/* Clean Findings Table (No QR codes, no hydro-test row, no dense paragraphs) */}
-          <div className="border border-[#FED7AA] rounded-xl overflow-hidden mb-4">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#FFF8F2] text-[#1C1917] uppercase text-[10px] font-bold border-b border-[#FED7AA]">
+          <div className="border border-[#FED7AA] rounded-xl overflow-x-auto mb-4">
+            <table className="w-full text-left text-[11px]">
+              <thead className="bg-[#FFF8F2] text-[#1C1917] uppercase text-[9.5px] font-bold border-b border-[#FED7AA]">
                 <tr>
-                  <th className="py-2.5 px-3 border-r border-[#FED7AA] text-center w-10">#</th>
-                  <th className="py-2.5 px-3 border-r border-[#FED7AA]">Asset Tag</th>
-                  <th className="py-2.5 px-3 border-r border-[#FED7AA]">Type &amp; Spec</th>
-                  <th className="py-2.5 px-3 border-r border-[#FED7AA]">Location / Floor</th>
-                  <th className="py-2.5 px-2.5 border-r border-[#FED7AA] text-center">Cycle</th>
-                  <th className="py-2.5 px-3 border-r border-[#FED7AA] whitespace-nowrap">Last Service</th>
-                  <th className="py-2.5 px-3 border-r border-[#FED7AA] whitespace-nowrap">Next Due</th>
-                  <th className="py-2.5 px-3 text-right">Status Chip</th>
+                  <th className="py-2 px-2 border-r border-[#FED7AA] text-center w-7">#</th>
+                  <th className="py-2 px-2 border-r border-[#FED7AA] whitespace-nowrap">Asset Tag</th>
+                  <th className="py-2 px-2 border-r border-[#FED7AA]">Type &amp; Spec</th>
+                  <th className="py-2 px-2 border-r border-[#FED7AA]">Location</th>
+                  <th className="py-2 px-1.5 border-r border-[#FED7AA] text-center">Cycle</th>
+                  <th className="py-2 px-2 border-r border-[#FED7AA]">Work Done / Action</th>
+                  <th className="py-2 px-2 border-r border-[#FED7AA] whitespace-nowrap">Last Service</th>
+                  <th className="py-2 px-2 border-r border-[#FED7AA] whitespace-nowrap">Next Due</th>
+                  <th className="py-2 px-2 text-right whitespace-nowrap">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {equipments.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-8 px-4 text-center text-slate-500 bg-[#FFF8F2]">
+                    <td colSpan={9} className="py-8 px-4 text-center text-slate-500 bg-[#FFF8F2]">
                       <p className="font-bold text-slate-800 text-xs mb-1">No equipment registered yet</p>
                       <p className="text-[11px] text-slate-500">{ZERO_ASSET_MESSAGE}</p>
                     </td>
@@ -1206,37 +1211,42 @@ export default function ComplianceReportPage() {
                   equipments.map((eq: any, idx: number) => {
                     const chip = dueChip(eq.nextDueDate);
                     const isEven = idx % 2 === 0;
+                    const { typeLabel, specLabel } = formatEquipmentTypeAndSpec(eq);
+                    const workDone = formatEquipmentWorkDone(eq);
 
                     return (
                       <tr
                         key={eq.id || idx}
                         className={isEven ? 'bg-white' : 'bg-[#FFF8F2]/40'}
                       >
-                        <td className="py-2 px-3 text-center text-slate-400 font-mono text-[11px] border-r border-slate-100">
+                        <td className="py-2 px-2 text-center text-slate-500 font-mono text-[10.5px] font-semibold border-r border-slate-100">
                           {idx + 1}
                         </td>
-                        <td className="py-2 px-3 font-mono font-bold text-[#1C1917] border-r border-slate-100 whitespace-nowrap">
+                        <td className="py-2 px-2 font-mono font-bold text-[#1C1917] border-r border-slate-100 whitespace-nowrap">
                           {eq.qrCode || `EQ-${idx + 1}`}
                         </td>
-                        <td className="py-2 px-3 text-[#1C1917] border-r border-slate-100">
-                          <div className="font-semibold">{eq.type || 'Fire Extinguisher'}</div>
-                          {eq.capacity && <div className="text-[10px] text-slate-500">{eq.capacity}</div>}
+                        <td className="py-2 px-2 text-[#1C1917] border-r border-slate-100">
+                          <div className="font-semibold leading-snug">{typeLabel}</div>
+                          {specLabel && <div className="text-[9.5px] text-slate-500 leading-snug">{specLabel}</div>}
                         </td>
-                        <td className="py-2 px-3 text-[#44403C] border-r border-slate-100">
+                        <td className="py-2 px-2 text-[#44403C] border-r border-slate-100 leading-snug">
                           {eq.location || 'Premises'}
                         </td>
-                        <td className="py-2 px-2.5 text-center font-mono font-semibold text-slate-700 border-r border-slate-100">
+                        <td className="py-2 px-1.5 text-center font-mono font-semibold text-slate-700 border-r border-slate-100 whitespace-nowrap">
                           {eq.serviceIntervalMonths || 12}M
                         </td>
-                        <td className="py-2 px-3 text-slate-600 border-r border-slate-100 whitespace-nowrap text-[11px]">
+                        <td className="py-2 px-2 text-[#1C1917] border-r border-slate-100 leading-snug max-w-[165px]">
+                          {workDone}
+                        </td>
+                        <td className="py-2 px-2 text-slate-600 border-r border-slate-100 whitespace-nowrap text-[10.5px]">
                           {formatSafeDate(eq.lastServiceDate)}
                         </td>
-                        <td className="py-2 px-3 text-slate-600 border-r border-slate-100 whitespace-nowrap text-[11px]">
+                        <td className="py-2 px-2 text-slate-600 border-r border-slate-100 whitespace-nowrap text-[10.5px]">
                           {formatSafeDate(eq.nextDueDate)}
                         </td>
-                        <td className="py-2 px-3 text-right whitespace-nowrap">
+                        <td className="py-2 px-2 text-right whitespace-nowrap">
                           <span
-                            className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                            className={`inline-block px-2 py-0.5 rounded-full text-[9.5px] font-bold border ${
                               chip.state === 'EXPIRED'
                                 ? 'bg-rose-50 text-[#DC2626] border-rose-200'
                                 : chip.state === 'DUE_SOON'

@@ -10,6 +10,7 @@ import {
   sanitizeAgencyCredentials,
 } from '@/lib/compliance-engine';
 import { parsePhotosField, resolveSignedEvidenceUrlMap } from '@/lib/evidencePhotos';
+import { formatEquipmentWorkDone } from '@/lib/reportFormatting';
 
 export interface BuiltFormBPayload {
   building: any;
@@ -60,6 +61,10 @@ export async function buildFormBReportPayload(params: {
                 },
               },
             },
+          },
+          serviceLogs: {
+            orderBy: { servicedAt: 'desc' },
+            take: 1,
           },
         },
       },
@@ -310,7 +315,10 @@ export async function buildFormBReportPayload(params: {
       statusBannerMessage: complianceResult.statusBannerMessage,
       counts: complianceResult.counts,
     },
-    equipments: building.equipments,
+    equipments: (building.equipments || []).map((eq: any) => ({
+      ...eq,
+      workDoneSummary: formatEquipmentWorkDone(eq),
+    })),
     defects: building.defects,
     latestGpsInspection: latestGps,
     photos: resolvedReportPhotos,
