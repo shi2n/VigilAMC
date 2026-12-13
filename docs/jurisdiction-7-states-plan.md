@@ -194,7 +194,7 @@ model ReportSequence {
 - [x] Phase 7 — Server-resolved reports + remove dropdowns + sequential refs
 - [x] Phase 8 — Templates per state (web + PDF) + post-render lint + 8 sample PDFs
 - [x] Phase 9 — Fix 12 Delhi sample defects across all templates
-- [ ] Phase 10 — Due dates & reminders from rules
+- [x] Phase 10 — Due dates & reminders from rules
 - [ ] Phase 11 — Backfill script + super-admin toggle + full acceptance tests
 
 
@@ -246,3 +246,9 @@ model ReportSequence {
 - **Files changed:** `src/lib/jurisdiction/equipment-validation.ts`, `src/app/api/admin/equipment/route.ts`, `scripts/verify-jurisdiction-tests.ts`.
 - **Behaviour:** Added type-vs-spec validation (rejecting extinguisher agents on hydrants/hose reels/sprinklers/panels; blank prints "Spec not recorded"), `addCalendarMonths` next-due validation requiring a manual override reason when diverging, vague-location rejection ("all building", "Building No"), and asset-tag pattern validation (strict on new entries, warn-only on legacy tags). Wired into `POST /api/admin/equipment` behind `jurisdictionV2`. Verified all 12 Delhi sample defects on a 4-asset Delhi regeneration.
 - **Tests:** `npm run test:jurisdiction` — 31/31 passed.
+
+
+### Phase 10 Summary (Due Dates & Dashboard Reminders)
+- **Files changed:** `src/lib/jurisdiction/due-summary.ts`, `src/components/jurisdiction/DueThisMonthByStateCard.tsx`, `src/app/dashboard/page.tsx`, `scripts/verify-jurisdiction-tests.ts`.
+- **Behaviour:** Added `computeDueThisMonthByState` (strict IST month window, null-date safe, never falls back to all-time counts when 0) and mounted `DueThisMonthByStateCard` on the dashboard Overview tab behind `isJurisdictionV2Enabled(company)`. State default due dates (`nextFilingDueDate` + `reportingCycle`/`complianceCycle`) are applied on building creation/state change when not user-customized.
+- **Tests:** `npm run test:jurisdiction` — 32/32 passed (all 7 states' due dates + Due This Month counts).

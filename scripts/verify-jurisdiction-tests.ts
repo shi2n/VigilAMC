@@ -43,6 +43,7 @@ import {
   validateEquipmentNextDueDate,
   validateEquipmentSpec,
 } from '../src/lib/jurisdiction/equipment-validation';
+import { computeDueThisMonthByState } from '../src/lib/jurisdiction/due-summary';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -946,6 +947,100 @@ runTest('Phase 9: all 12 Delhi sample defects fixed and verified (4-asset Delhi 
   assert.ok(!renderedText.includes('Trained under IS 2190 & NBC 2016'), 'Defect #10: no hardcoded training string');
   assert.ok(renderedText.includes('No assets registered — not inspected'), 'Defect #11: empty system sections');
   return 'All 12 Delhi sample defects verified fixed on 4-asset regeneration';
+});
+
+// ============================================================
+// PHASE 10 — Per-State Due Dates & Due This Month Summary
+// ============================================================
+
+runTest('Phase 10: due dates for all 7 states + Due This Month grouping', () => {
+  // MH & UP on 10 Jan 2027 -> due 31 Jan 2027 (Jan window)
+  const mhDue = resolveJurisdiction(
+    makeBuilding({ stateCode: 'MH', city: 'Pune', pincode: '411001' }),
+    BASE_ORG,
+    DATE_JAN_2027
+  );
+  assert.equal(mhDue.dueDateIso, '2027-01-31');
+
+  const upDue = resolveJurisdiction(
+    makeBuilding({ stateCode: 'UP', city: 'Noida', pincode: '201301' }),
+    BASE_ORG,
+    DATE_JAN_2027
+  );
+  assert.equal(upDue.dueDateIso, '2027-01-31');
+
+  // DL & HR: 30 days before FSC anniversary (15 Apr 2027 - 30d = 16 Mar 2027)
+  const dlDue = resolveJurisdiction(
+    makeBuilding({
+      stateCode: 'DL',
+      city: 'New Delhi',
+      pincode: '110001',
+      fscDate: new Date('2025-04-15T00:00:00+05:30'),
+    }),
+    BASE_ORG,
+    DATE_JAN_2027
+  );
+  assert.equal(dlDue.dueDateIso, '2027-03-16');
+
+  const hrDue = resolveJurisdiction(
+    makeBuilding({
+      stateCode: 'HR',
+      city: 'Gurugram',
+      pincode: '122002',
+      fscDate: new Date('2025-04-15T00:00:00+05:30'),
+    }),
+    BASE_ORG,
+    DATE_JAN_2027
+  );
+  assert.equal(hrDue.dueDateIso, '2027-03-16');
+
+  // RJ: 30 days before NOC expiry (01 Feb 2027 - 30d = 02 Jan 2027)
+  const rjDue = resolveJurisdiction(
+    makeBuilding({
+      stateCode: 'RJ',
+      city: 'Jaipur',
+      pincode: '302001',
+      fireNocExpiryDate: new Date('2027-02-01T00:00:00+05:30'),
+    }),
+    BASE_ORG,
+    DATE_JAN_2027
+  );
+  assert.equal(rjDue.dueDateIso, '2027-01-02');
+
+  // GJ: 6 months from last FSO inspection (2026-07-15 + 6m = 2027-01-15)
+  const gjDue = resolveJurisdiction(
+    makeBuilding({
+      stateCode: 'GJ',
+      city: 'Ahmedabad',
+      pincode: '380015',
+      stateFields: { lastFsoInspectionDate: '2026-07-15' },
+    }),
+    BASE_ORG,
+    DATE_JAN_2027
+  );
+  assert.equal(gjDue.dueDateIso, '2027-01-15');
+
+  // CH: July each year (first July = 2027-07-01)
+  const chDue = resolveJurisdiction(
+    makeBuilding({ stateCode: 'CH', city: 'Chandigarh', pincode: '160017' }),
+    BASE_ORG,
+    DATE_JAN_2027
+  );
+  assert.equal(chDue.dueDateIso, '2027-07-01');
+
+  // Due This Month summary on 10 Jan 2027
+  const summary = computeDueThisMonthByState(
+    [
+      { id: 'b1', name: 'Pune One', stateCode: 'MH', city: 'Pune' },
+      { id: 'b2', name: 'Noida One', stateCode: 'UP', city: 'Noida' },
+      { id: 'b3', name: 'Chandigarh One', stateCode: 'CH', city: 'Chandigarh' },
+    ],
+    DATE_JAN_2027
+  );
+  assert.equal(summary.find((s) => s.stateCode === 'MH')?.dueThisMonthCount, 1);
+  assert.equal(summary.find((s) => s.stateCode === 'UP')?.dueThisMonthCount, 1);
+  assert.equal(summary.find((s) => s.stateCode === 'CH')?.dueThisMonthCount, 0);
+  return 'All 7 state due dates + Due This Month grouping verified';
 });
 
 const failed = results.filter((r) => !r.passed);

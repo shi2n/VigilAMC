@@ -41,6 +41,7 @@ import dynamic from 'next/dynamic';
 import type { ImportType } from '@/lib/excelImport';
 import { INDIAN_STATES_AND_UTS, REPORTING_CYCLES } from '@/lib/constants/india';
 import { BuildingJurisdictionFields } from '@/components/jurisdiction/BuildingJurisdictionFields';
+import { DueThisMonthByStateCard } from '@/components/jurisdiction/DueThisMonthByStateCard';
 import { isJurisdictionV2Enabled } from '@/lib/jurisdiction/feature-flag';
 import { resolveStateNameToCode } from '@/lib/jurisdiction/building-input';
 import { getStateRule } from '@/lib/jurisdiction/rules';
@@ -2269,6 +2270,16 @@ export default function AdminDashboardPage() {
             {/* =========================================================================
                 GROUP 1: OVERVIEW SCREEN
             ========================================================================= */}
+            {tab.id === 'OVERVIEW' && isJurisdictionV2Enabled(company) && (
+              <div className="mb-5">
+                <DueThisMonthByStateCard
+                  buildings={data?.buildings || []}
+                  onSelectBuilding={(bldId) => {
+                    window.location.href = `/report/${bldId}`;
+                  }}
+                />
+              </div>
+            )}
             {tab.id === 'OVERVIEW' && (
               <DashboardOverview
                 kpis={{
