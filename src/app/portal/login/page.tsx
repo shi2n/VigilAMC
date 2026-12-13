@@ -133,7 +133,7 @@ export default function PortalLoginPage() {
                   <div>
                     <p className="text-sm font-bold text-[#1C1917]">Magic Access Link Ready</p>
                     <p className="text-xs text-[#44403C] mt-0.5">
-                      SMTP email server is not configured in this environment. You can sign in immediately using your direct access link below:
+                      Email delivery is not configured in this environment. You can sign in immediately using your direct access link below:
                     </p>
                   </div>
                 </div>

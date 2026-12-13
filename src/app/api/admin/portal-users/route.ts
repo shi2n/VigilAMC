@@ -162,7 +162,7 @@ export async function POST(request: Request) {
       success: true,
       mode: 'LINK',
       inviteLink: magicLink,
-      message: 'SMTP is not configured in this environment. Copy the magic invite link below to share with your client.',
+      message: 'Email delivery (RESEND_API_KEY) is not configured in this environment. Copy the magic invite link below to share with your client.',
       portalUser: sanitizePortalUser(portalUser),
     });
   } catch (error: any) {

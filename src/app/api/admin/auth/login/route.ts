@@ -79,53 +79,19 @@ async function dispatchSuperAdminOtpEmail(
     </div>
   `;
 
-  // 1. Primary: Zoho SMTP via existing VigilAMC email service
-  const smtpResult = await sendEmail({
+  // 1. Primary: Resend via VigilAMC email service
+  const emailResult = await sendEmail({
     to: recipientEmail,
     subject,
     text,
     html,
   });
 
-  if (smtpResult.success && !smtpResult.isDevSimulation) {
+  if (emailResult.success && !emailResult.isDevSimulation) {
     return { sent: true, mode: 'CUSTOM' };
   }
 
-  // 2. Fallback: Resend API if configured
-  const resendKey = (process.env.RESEND_API_KEY || '').trim();
-  if (resendKey) {
-    const senders = [
-      (process.env.RESEND_FROM_EMAIL || '').trim(),
-      'VigilAMC Security <no-reply@vigilamc.com>',
-      'VigilAMC Security <onboarding@resend.dev>',
-    ].filter(Boolean);
-
-    for (const fromAddr of senders) {
-      try {
-        const res = await fetch('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${resendKey}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            from: fromAddr,
-            to: [recipientEmail],
-            subject,
-            text,
-            html,
-          }),
-        });
-        if (res.ok) {
-          return { sent: true, mode: 'CUSTOM' };
-        }
-      } catch (resendErr) {
-        console.error('[SuperAdmin OTP Resend Fallback Error]:', resendErr);
-      }
-    }
-  }
-
-  // 3. Guaranteed Production Fallback: Supabase Auth Email OTP (already live & delivering on /login)
+  // 2. Guaranteed Production Fallback: Supabase Auth Email OTP (already live & delivering on /login)
   try {
     const supabase = getServerSupabasePublicClient();
     const { error: otpError } = await supabase.auth.signInWithOtp({
@@ -145,7 +111,7 @@ async function dispatchSuperAdminOtpEmail(
   return {
     sent: false,
     mode: 'NONE',
-    error: smtpResult.message || 'Unable to deliver verification code right now.',
+    error: emailResult.message || 'Unable to deliver verification code right now.',
   };
 }
 

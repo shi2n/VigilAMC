@@ -351,12 +351,20 @@ export async function POST(request: Request) {
     });
 
     if (!emailResult.success) {
+      const errStatus =
+        emailResult.errorCode === 'CONFIG_MISSING'
+          ? 503
+          : emailResult.errorCode === 'INVALID_ADDRESS'
+          ? 400
+          : emailResult.errorCode === 'QUOTA_EXCEEDED'
+          ? 429
+          : 502;
       return NextResponse.json(
         {
-          error: emailResult.message || 'Failed to dispatch email via SMTP',
+          error: emailResult.message || 'Failed to dispatch email via Resend',
           errorCode: emailResult.errorCode,
         },
-        { status: 500 }
+        { status: errStatus }
       );
     }
 
