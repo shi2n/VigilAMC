@@ -624,6 +624,21 @@ export function generateJurisdictionReportPdf(input: JurisdictionPdfInput): {
   // Photo Appendix (IST timestamps; only claim GPS when lat/lng captured)
   if (input.photos && input.photos.length > 0) {
     ensureSpace(24);
+    const photoBody = input.photos.map((p) => {
+      const hasGps =
+        typeof p.latitude === 'number' && typeof p.longitude === 'number';
+      const captured = p.capturedAt
+        ? formatIstDateTime(p.capturedAt instanceof Date ? p.capturedAt : new Date(p.capturedAt))
+        : 'Timestamp not recorded';
+      return [
+        p.assetTag || 'General',
+        captured,
+        hasGps
+          ? `GPS: ${p.latitude!.toFixed(5)}, ${p.longitude!.toFixed(5)}`
+          : 'location not captured',
+        [p.technicianName, p.caption].filter(Boolean).join(' — ') || '—',
+      ];
+    });
     autoTable(doc, {
       startY: y,
       margin: { left: margin, right: margin },
@@ -631,22 +646,9 @@ export function generateJurisdictionReportPdf(input: JurisdictionPdfInput): {
       headStyles: { fillColor: CHARCOAL, textColor: [255, 255, 255], fontSize: 7.5 },
       bodyStyles: { fontSize: 7.5, textColor: CHARCOAL },
       head: [['Asset Tag', 'Captured (IST)', 'Location Capture', 'Technician / Caption']],
-      body: input.photos.map((p) => {
-        const hasGps =
-          typeof p.latitude === 'number' && typeof p.longitude === 'number';
-        const captured = p.capturedAt
-          ? formatIstDateTime(p.capturedAt instanceof Date ? p.capturedAt : new Date(p.capturedAt))
-          : 'Timestamp not recorded';
-        return [
-          p.assetTag || 'General',
-          captured,
-          hasGps
-            ? `GPS: ${p.latitude!.toFixed(5)}, ${p.longitude!.toFixed(5)}`
-            : 'location not captured',
-          [p.technicianName, p.caption].filter(Boolean).join(' — ') || '—',
-        ];
-      }),
+      body: photoBody,
     });
+    for (const r of photoBody) textChunks.push(r.join(' '));
     y = (doc as any).lastAutoTable.finalY + 5;
   }
 

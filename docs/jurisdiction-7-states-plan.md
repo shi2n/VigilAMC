@@ -193,7 +193,7 @@ model ReportSequence {
 - [x] Phase 6 — Bulk upload (Excel)
 - [x] Phase 7 — Server-resolved reports + remove dropdowns + sequential refs
 - [x] Phase 8 — Templates per state (web + PDF) + post-render lint + 8 sample PDFs
-- [ ] Phase 9 — Fix 12 Delhi sample defects across all templates
+- [x] Phase 9 — Fix 12 Delhi sample defects across all templates
 - [ ] Phase 10 — Due dates & reminders from rules
 - [ ] Phase 11 — Backfill script + super-admin toggle + full acceptance tests
 
@@ -240,3 +240,9 @@ model ReportSequence {
 - **Files changed:** `src/lib/pdf/generateJurisdictionReport.ts`, `src/lib/pdf/lintJurisdictionPdf.ts`, `src/components/jurisdiction/JurisdictionReportHeader.tsx`, `src/app/api/report/[buildingId]/pdf/route.ts`, `src/app/report/[buildingId]/page.tsx`, `scripts/verify-jurisdiction-tests.ts`, `docs/jurisdiction-samples/*.pdf` (8 snapshot PDFs).
 - **Behaviour:** Implemented base FIRE-themed PDF + web template system dispatched by `templateKey` (`MH_FORM_B_V1`, `DL_ANNUAL_MAINTENANCE_V1`, `UP_A8_SUPPORT_V1`, `HR_ANNUAL_SUPPORT_V1`, `RJ_ANNUAL_INSPECTION_V1`, `GJ_SIXMONTHLY_SUPPORT_V1`, `CH_ANNUAL_SUPPORT_V1` / `CH_FORM_F_V1`, `GENERIC_SERVICE_REPORT_V1`). All statutory text, banners, citations, and 9-group equipment register sections come from `seed.json`. Flag OFF keeps `generateFormBReportPdf` and legacy web banner untouched.
 - **Tests:** `npm run test:jurisdiction` — 30/30 passed (all 8 snapshot PDFs generated under `docs/jurisdiction-samples/` and passed post-render forbidden-phrase lint).
+
+
+### Phase 9 Summary (12 Delhi Sample Defect Fixes)
+- **Files changed:** `src/lib/jurisdiction/equipment-validation.ts`, `src/app/api/admin/equipment/route.ts`, `scripts/verify-jurisdiction-tests.ts`.
+- **Behaviour:** Added type-vs-spec validation (rejecting extinguisher agents on hydrants/hose reels/sprinklers/panels; blank prints "Spec not recorded"), `addCalendarMonths` next-due validation requiring a manual override reason when diverging, vague-location rejection ("all building", "Building No"), and asset-tag pattern validation (strict on new entries, warn-only on legacy tags). Wired into `POST /api/admin/equipment` behind `jurisdictionV2`. Verified all 12 Delhi sample defects on a 4-asset Delhi regeneration.
+- **Tests:** `npm run test:jurisdiction` — 31/31 passed.

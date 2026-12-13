@@ -37,6 +37,12 @@ import {
 } from '../src/lib/jurisdiction/ref-number';
 import { generateJurisdictionReportPdf } from '../src/lib/pdf/generateJurisdictionReport';
 import { lintRenderedReportText } from '../src/lib/pdf/lintJurisdictionPdf';
+import {
+  validateAssetTagPattern,
+  validateEquipmentLocation,
+  validateEquipmentNextDueDate,
+  validateEquipmentSpec,
+} from '../src/lib/jurisdiction/equipment-validation';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -837,6 +843,109 @@ runTest('Phase 8: generate all 8 jurisdiction snapshot PDFs and pass post-render
   }
 
   return '8 snapshot PDFs generated under docs/jurisdiction-samples/ and passed post-render lint';
+});
+
+// ============================================================
+// PHASE 9 — 12 Delhi Sample Defect Regression Tests
+// ============================================================
+
+runTest('Phase 9: all 12 Delhi sample defects fixed and verified (4-asset Delhi sample)', () => {
+  // Defect #3: Hydrant with ABC Dry Powder 6kg rejected; blank spec allowed with warning
+  assert.equal(validateEquipmentSpec('Fire Hydrant', 'ABC Dry Powder 6kg').ok, false);
+  assert.equal(validateEquipmentSpec('Fire Hydrant', '63mm Single Headed Landing Valve').ok, true);
+  assert.equal(validateEquipmentSpec('Fire Extinguisher', 'ABC Dry Powder 6kg').ok, true);
+  assert.equal(validateEquipmentSpec('Fire Hydrant', '').ok, true);
+
+  // Defect #4: Next due ~15 days after 12m service rejected unless manualReason provided
+  const badDue = validateEquipmentNextDueDate('2026-12-01', 12, '2026-12-16', null);
+  assert.equal(badDue.ok, false);
+  assert.equal(badDue.expectedNextDueIso, '2027-12-01');
+  const reasonedDue = validateEquipmentNextDueDate('2026-12-01', 12, '2026-12-16', 'Hydro-test scheduled early');
+  assert.equal(reasonedDue.ok, true);
+  const exactDue = validateEquipmentNextDueDate('2026-12-01', 12, '2027-12-01', null);
+  assert.equal(exactDue.ok, true);
+
+  // Defect #11: Vague locations rejected
+  assert.equal(validateEquipmentLocation('all building').ok, false);
+  assert.equal(validateEquipmentLocation('Building No').ok, false);
+  assert.equal(validateEquipmentLocation('Block A - Floor 2 Lift Lobby').ok, true);
+
+  // Defect #12: Tag pattern enforced for new entries, warn-only for legacy
+  assert.equal(validateAssetTagPattern('Fire Extinguisher', 'HTP-EXT-01', true).ok, true);
+  assert.equal(validateAssetTagPattern('Fire Extinguisher', 'HTP-EXP-3', true).ok, false);
+  const legacyWarn = validateAssetTagPattern('Fire Extinguisher', 'HTP-EXP-3', false);
+  assert.equal(legacyWarn.ok, true);
+  assert.ok(Boolean(legacyWarn.warning));
+
+  // Defects #1, #2, #5, #6, #7, #8, #9, #10, #11 on 4-asset Delhi sample PDF
+  const dlBuilding = makeBuilding({
+    stateCode: 'DL',
+    state: 'Delhi',
+    city: 'New Delhi',
+    pincode: '110001',
+    address: 'Plot 24, Okhla Industrial Area Phase III',
+  });
+  // Defect #6: missing agency address/phone blocks generation
+  const blockedOrg = resolveJurisdiction(
+    dlBuilding,
+    { ...BASE_ORG, address: null, phone: null },
+    DATE_JAN_2027
+  );
+  assert.equal(blockedOrg.blocked, true);
+
+  const resolvedDl = resolveJurisdiction(dlBuilding, BASE_ORG, DATE_JAN_2027);
+  const { renderedText } = generateJurisdictionReportPdf({
+    resolved: resolvedDl,
+    reportNumber: 'VAMC/DL/AMR/2027/00001',
+    generatedAt: DATE_JAN_2027,
+    company: {
+      name: BASE_ORG.name,
+      address: BASE_ORG.address,
+      phone: BASE_ORG.phone,
+      email: BASE_ORG.email,
+      signatoryName: BASE_ORG.signatoryName,
+      signatoryDesignation: BASE_ORG.signatoryDesignation,
+    },
+    building: {
+      name: dlBuilding.name,
+      address: dlBuilding.address,
+      city: dlBuilding.city,
+      state: dlBuilding.state,
+      pincode: dlBuilding.pincode,
+      occupancyType: dlBuilding.occupancyType,
+      buildingHeight: dlBuilding.buildingHeight,
+      fscNumber: dlBuilding.fscNumber,
+      fscDate: dlBuilding.fscDate,
+      fscValidityDate: dlBuilding.fscValidityDate,
+      clientName: 'Delhi Commercial Estates',
+    },
+    equipments: [
+      { assetTag: 'HTP-EXT-01', type: 'Fire Extinguisher', capacity: 'ABC Dry Powder 6kg', location: 'Ground Floor - Reception', lastServiceDate: '2026-07-10', nextDueDate: '2027-07-10', status: 'VERIFIED' },
+      { assetTag: 'HTP-EXT-02', type: 'Fire Extinguisher', capacity: 'CO2 4.5kg', location: 'Floor 1 - Server Room', lastServiceDate: '2026-07-10', nextDueDate: '2027-07-10', status: 'VERIFIED' },
+      { assetTag: 'HTP-HYD-01', type: 'Fire Hydrant', capacity: '', location: 'Floor 1 - Staircase', lastServiceDate: '2026-07-10', nextDueDate: '2027-01-10', status: 'VERIFIED' },
+      { assetTag: 'HTP-HR-01', type: 'Hose Reel', capacity: '20mm x 30m Drum', location: 'Floor 2 - Corridor', lastServiceDate: '2026-07-10', nextDueDate: '2027-01-10', status: 'VERIFIED' },
+    ],
+    technicians: [{ fullName: 'Ravi Verma', qualification: 'ITI Fire Safety', certificateNumber: 'DFS-TECH-109' }],
+    photos: [{ assetTag: 'HTP-EXT-01', capturedAt: DATE_JAN_2027, latitude: null, longitude: null, technicianName: 'Ravi Verma' }],
+  });
+
+  // Verify all 12 defects are absent in regenerated Delhi report
+  assert.ok(!/\bform[\s-]*b\b/i.test(renderedText), 'Defect #1: Form B must not appear in Delhi report');
+  assert.ok(renderedText.includes(resolvedDl.period.label), 'Defect #2: consistent period');
+  assert.ok(renderedText.includes('Spec not recorded'), 'Defect #3: blank hydrant spec prints Spec not recorded');
+  assert.ok(!renderedText.includes('Private AMC Contractor'), 'Defect #5: no Private AMC Contractor');
+  assert.ok(renderedText.includes('Licence: not applicable in Delhi'), 'Defect #5: explicit state licence note');
+  assert.ok(!renderedText.includes('UTC timestamps'), 'Defect #7: no UTC timestamps');
+  assert.ok(renderedText.includes('IST'), 'Defect #7: IST timestamps shown');
+  assert.ok(renderedText.includes('location not captured'), 'Defect #7: no fake GPS when null');
+  assert.ok(renderedText.includes('Owner / Occupier Acknowledgement'), 'Defect #8: owner ack block');
+  assert.ok(renderedText.includes('Agency Seal'), 'Defect #8: agency seal box');
+  assert.ok(!renderedText.includes('Integrity Hash Verified'), 'Defect #9: no Integrity Hash Verified');
+  assert.ok(renderedText.includes('Verification code VAMC/DL/AMR/2027/00001'), 'Defect #9: verification code line');
+  assert.ok(renderedText.includes('SP 7:2026'), 'Defect #10: SP 7:2026 standards line');
+  assert.ok(!renderedText.includes('Trained under IS 2190 & NBC 2016'), 'Defect #10: no hardcoded training string');
+  assert.ok(renderedText.includes('No assets registered — not inspected'), 'Defect #11: empty system sections');
+  return 'All 12 Delhi sample defects verified fixed on 4-asset regeneration';
 });
 
 const failed = results.filter((r) => !r.passed);
