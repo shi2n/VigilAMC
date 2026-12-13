@@ -31,6 +31,10 @@ import {
   makeBuildingDedupeKey,
   sanitizeEquipmentCapacityForType,
 } from '../src/lib/jurisdiction/bulk-import';
+import {
+  formatReportRefNumber,
+  getPdfFilenameForTemplate,
+} from '../src/lib/jurisdiction/ref-number';
 
 interface TestResult {
   name: string;
@@ -657,6 +661,28 @@ runTest('Phase 6: 10-row sheet (7 states + 2 extra + Karnataka) -> 9 clean/suppo
   assert.equal(legacy.errors.length, 0);
   assert.equal(legacy.status, 'WARNING');
   return '9 supported + 1 KA flagged; PIN auto-fill + legacy sheet + hydrant blank spec verified';
+});
+
+// ============================================================
+// PHASE 7 — Sequential Reference Numbers & Template Filenames
+// ============================================================
+
+runTest('Phase 7: ref_format sequential numbering and non-Form-B filenames for Delhi', () => {
+  assert.equal(
+    formatReportRefNumber('VAMC/MH/FORMB/{YYYY}/{H1|H2}/{SEQ:5}', '2026-H2', 7),
+    'VAMC/MH/FORMB/2026/H2/00007'
+  );
+  assert.equal(
+    formatReportRefNumber('VAMC/DL/AMR/{YYYY}/{SEQ:5}', '2027', 42),
+    'VAMC/DL/AMR/2027/00042'
+  );
+  const dlFile = getPdfFilenameForTemplate('DL_ANNUAL_MAINTENANCE_V1', 'DL', 'Okhla Tower', '2027');
+  assert.ok(!dlFile.toLowerCase().includes('form-b'));
+  assert.equal(dlFile, 'Fire-Safety-Report-DL-Okhla-Tower-2027.pdf');
+
+  const mhFile = getPdfFilenameForTemplate('MH_FORM_B_V1', 'MH', 'Pune Plaza', '2026-H2');
+  assert.equal(mhFile, 'Form-B-MH-Pune-Plaza-2026-H2.pdf');
+  return `MH=${mhFile}, DL=${dlFile}`;
 });
 
 const failed = results.filter((r) => !r.passed);

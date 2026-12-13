@@ -664,52 +664,79 @@ export default function ComplianceReportPage() {
               <span>Dashboard</span>
             </button>
 
-            {/* Jurisdiction Selector */}
-            <div className="flex items-center gap-1.5">
-              <label htmlFor="jurisdiction-select" className="text-[10px] font-bold uppercase text-slate-500">
-                Jurisdiction:
-              </label>
-              <select
-                id="jurisdiction-select"
-                data-testid="report-jurisdiction-select"
-                value={selectedJurisdiction || activeJurisdictionCode}
-                onChange={(e) => {
-                  const val = e.target.value as JurisdictionCode;
-                  setSelectedJurisdiction(val);
-                  fetchReport(selectedReportType, val);
-                }}
-                className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-900 text-xs font-bold focus:outline-none focus:border-[#EA580C]"
-              >
-                <option value="DELHI">1. Delhi (Delhi AMC Inspection Report)</option>
-                <option value="UP_NOIDA">2. Uttar Pradesh – Noida (Noida Report)</option>
-                <option value="HR_GURUGRAM">3. Haryana – Gurugram (Gurugram Report)</option>
-                <option value="GENERAL">General Inspection Report</option>
-              </select>
-            </div>
+            {/* Jurisdiction & Report Type: V2 read-only chip (no dropdowns) vs Legacy selectors */}
+            {data?.jurisdictionV2Enabled && data?.jurisdiction ? (
+              <div className="flex items-center gap-2 flex-wrap" data-testid="jurisdiction-v2-chip">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFF8F2] border border-[#FED7AA] text-[#1C1917] text-xs font-bold">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#EA580C] shrink-0" />
+                  <span>
+                    {data.jurisdiction.stateName || 'Unsupported State'}
+                    {building?.city ? ` · ${building.city}` : ''}
+                    {` · ${data.jurisdiction.title}`}
+                    {data.jurisdiction.period?.label ? ` · ${data.jurisdiction.period.label}` : ''}
+                    {data.jurisdiction.rulesVersion ? ` · Rules ${data.jurisdiction.rulesVersion}` : ''}
+                  </span>
+                </span>
+                {data.accessMode === 'agency' && (
+                  <button
+                    type="button"
+                    onClick={() => router.push(`/dashboard?tab=BUILDINGS&editBuilding=${buildingId}`)}
+                    className="text-[11px] font-bold text-[#C2410C] hover:underline cursor-pointer"
+                  >
+                    Change state for this building
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                {/* Jurisdiction Selector */}
+                <div className="flex items-center gap-1.5">
+                  <label htmlFor="jurisdiction-select" className="text-[10px] font-bold uppercase text-slate-500">
+                    Jurisdiction:
+                  </label>
+                  <select
+                    id="jurisdiction-select"
+                    data-testid="report-jurisdiction-select"
+                    value={selectedJurisdiction || activeJurisdictionCode}
+                    onChange={(e) => {
+                      const val = e.target.value as JurisdictionCode;
+                      setSelectedJurisdiction(val);
+                      fetchReport(selectedReportType, val);
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-900 text-xs font-bold focus:outline-none focus:border-[#EA580C]"
+                  >
+                    <option value="DELHI">1. Delhi (Delhi AMC Inspection Report)</option>
+                    <option value="UP_NOIDA">2. Uttar Pradesh – Noida (Noida Report)</option>
+                    <option value="HR_GURUGRAM">3. Haryana – Gurugram (Gurugram Report)</option>
+                    <option value="GENERAL">General Inspection Report</option>
+                  </select>
+                </div>
 
-            {/* Report Type Selector */}
-            <div className="flex items-center gap-1.5">
-              <label htmlFor="report-type-select" className="text-[10px] font-bold uppercase text-slate-500">
-                Report Type:
-              </label>
-              <select
-                id="report-type-select"
-                data-testid="report-type-select"
-                value={selectedReportType}
-                onChange={(e) => {
-                  const val = e.target.value as ReportTypeCode;
-                  setSelectedReportType(val);
-                  fetchReport(val, selectedJurisdiction);
-                }}
-                className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-900 text-xs font-bold focus:outline-none focus:border-[#EA580C]"
-              >
-                {Object.values(REPORT_TYPES).map((rt) => (
-                  <option key={rt.code} value={rt.code}>
-                    {rt.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+                {/* Report Type Selector */}
+                <div className="flex items-center gap-1.5">
+                  <label htmlFor="report-type-select" className="text-[10px] font-bold uppercase text-slate-500">
+                    Report Type:
+                  </label>
+                  <select
+                    id="report-type-select"
+                    data-testid="report-type-select"
+                    value={selectedReportType}
+                    onChange={(e) => {
+                      const val = e.target.value as ReportTypeCode;
+                      setSelectedReportType(val);
+                      fetchReport(val, selectedJurisdiction);
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-900 text-xs font-bold focus:outline-none focus:border-[#EA580C]"
+                  >
+                    {Object.values(REPORT_TYPES).map((rt) => (
+                      <option key={rt.code} value={rt.code}>
+                        {rt.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </>
+            )}
           </div>
 
           {/* Right: Actions */}
@@ -765,12 +792,13 @@ export default function ComplianceReportPage() {
 
             <button
               type="button"
+              disabled={Boolean(data?.jurisdictionV2Enabled && data?.jurisdiction?.blocked)}
               onClick={() => {
                 setEmailModalMode('client');
                 setEmailModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#EA580C] to-[#C2410C] hover:from-[#C2410C] hover:to-[#9A3412] text-white font-extrabold text-xs shadow-md transition-all cursor-pointer"
-              title="Email Form B PDF report directly to client"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#EA580C] to-[#C2410C] hover:from-[#C2410C] hover:to-[#9A3412] text-white font-extrabold text-xs shadow-md transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              title="Email PDF report directly to client"
             >
               <Mail className="w-3.5 h-3.5" />
               <span>Email to Client</span>
@@ -779,10 +807,10 @@ export default function ComplianceReportPage() {
             <button
               type="button"
               data-testid="report-download-pdf-btn"
-              disabled={downloadingPdf}
+              disabled={downloadingPdf || Boolean(data?.jurisdictionV2Enabled && data?.jurisdiction?.blocked)}
               onClick={handleDownloadPdf}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white hover:bg-[#FFF0E6] text-[#1C1917] border border-[#FED7AA] font-extrabold text-xs shadow-xs transition-all cursor-pointer disabled:opacity-70"
-              title="Download Form-B PDF directly"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white hover:bg-[#FFF0E6] text-[#1C1917] border border-[#FED7AA] font-extrabold text-xs shadow-xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              title="Download PDF report directly"
             >
               {downloadingPdf ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-[#EA580C]" />
@@ -794,14 +822,66 @@ export default function ComplianceReportPage() {
 
             <button
               type="button"
+              disabled={Boolean(data?.jurisdictionV2Enabled && data?.jurisdiction?.blocked)}
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-gradient-to-r from-[#1C1917] to-[#C2410C] hover:from-[#1C1917] hover:to-[#1C1917] text-white font-extrabold text-xs shadow-md transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-gradient-to-r from-[#1C1917] to-[#C2410C] hover:from-[#1C1917] hover:to-[#1C1917] text-white font-extrabold text-xs shadow-md transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Printer className="w-3.5 h-3.5 stroke-[2.2]" />
-              <span>Print / Save PDF (Form-B)</span>
+              <span>
+                {data?.jurisdictionV2Enabled && data?.jurisdiction
+                  ? data.jurisdiction.templateKey === 'MH_FORM_B_V1'
+                    ? 'Print / Save PDF (Form B)'
+                    : data.jurisdiction.templateKey === 'CH_FORM_F_V1'
+                      ? 'Print / Save PDF (Form F)'
+                      : 'Print / Save PDF'
+                  : 'Print / Save PDF (Form-B)'}
+              </span>
             </button>
           </div>
         </div>
+
+        {/* Jurisdiction V2 Blocked Checklist / Unsupported Banner */}
+        {data?.jurisdictionV2Enabled && data?.jurisdiction?.blocked && (
+          <div
+            data-testid="jurisdiction-v2-blocked-panel"
+            className="mt-3 p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-[#1C1917] space-y-2"
+          >
+            <div className="font-bold text-[#DC2626] flex items-center gap-1.5">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>Complete required items before generating or emailing this report:</span>
+            </div>
+            <ul className="space-y-1 pl-5 list-disc">
+              {(data.jurisdiction.blockReasons || []).map((reason: string, idx: number) => (
+                <li key={idx} className="font-semibold text-[#1C1917]">
+                  {reason}
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => router.push(`/dashboard?tab=BUILDINGS&editBuilding=${buildingId}`)}
+                className="px-3 py-1 rounded-lg bg-white border border-red-300 text-xs font-bold text-[#1C1917] hover:bg-red-100 cursor-pointer"
+              >
+                Edit Building Details (PIN / Address / FSC)
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push('/dashboard?tab=SETTINGS')}
+                className="px-3 py-1 rounded-lg bg-white border border-red-300 text-xs font-bold text-[#1C1917] hover:bg-red-100 cursor-pointer"
+              >
+                Edit Agency Profile &amp; State Licences
+              </button>
+            </div>
+          </div>
+        )}
+
+        {data?.jurisdictionV2Enabled && data?.jurisdiction && !data.jurisdiction.supported && (
+          <div className="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-[#1C1917] flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-[#D97706] shrink-0" />
+            <span className="font-semibold">{data.jurisdiction.banner}</span>
+          </div>
+        )}
 
         {/* Inline Jurisdiction & FSC / Fire NOC Reference Editor */}
         {showJurisdictionEditor && (

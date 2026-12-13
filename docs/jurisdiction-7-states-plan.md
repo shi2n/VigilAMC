@@ -191,7 +191,7 @@ model ReportSequence {
 - [x] Phase 4 — Settings: Service areas management + per-state licences
 - [x] Phase 5 — Single building: address, city, state, PIN → jurisdiction
 - [x] Phase 6 — Bulk upload (Excel)
-- [ ] Phase 7 — Server-resolved reports + remove dropdowns + sequential refs
+- [x] Phase 7 — Server-resolved reports + remove dropdowns + sequential refs
 - [ ] Phase 8 — Templates per state (web + PDF) + post-render lint + 8 sample PDFs
 - [ ] Phase 9 — Fix 12 Delhi sample defects across all templates
 - [ ] Phase 10 — Due dates & reminders from rules
@@ -228,3 +228,9 @@ model ReportSequence {
 - **Files changed:** `src/lib/jurisdiction/bulk-import.ts`, `src/lib/excelImport.ts`, `src/app/api/admin/import/validate/route.ts`, `src/app/api/admin/import/batch/route.ts`, `src/components/admin/ImportModal.tsx`, `scripts/verify-jurisdiction-tests.ts`.
 - **Behaviour:** Added `state`, `pincode`, `district`, `buildingHeight` (`height_m`), `occupancyType` (`occupancy`) columns and aliases to `excelImport.ts` with updated Noida/Gurugram/Pune template samples and 7-state guideline note. Validation returns OK/WARNING/ERROR with PIN `CITY`-confidence auto-fill (`PIN_SUGGESTED`) and preview chips in `ImportModal.tsx`. Removed all `'Delhi NCR'` hardcodes (`address`, `city`, `complianceCycle`, `assignedRegion`) and non-extinguisher `'ABC Dry Powder 6kg'` default capacity in `batch/route.ts`. Buildings with the same name in different states create separate records.
 - **Tests:** `npm run test:jurisdiction` — 28/28 passed.
+
+
+### Phase 7 Summary (Server-Resolved Reports & Sequential Refs)
+- **Files changed:** `src/lib/jurisdiction/ref-number.ts`, `src/app/api/report/[buildingId]/route.ts`, `src/app/api/report/[buildingId]/pdf/route.ts`, `src/app/report/[buildingId]/page.tsx`, `scripts/verify-jurisdiction-tests.ts`.
+- **Behaviour:** When `jurisdictionV2` is ON, `GET /api/report/[buildingId]` and `GET /api/report/[buildingId]/pdf` resolve jurisdiction strictly on the server via `resolveJurisdiction` and ignore `?jurisdiction=` / `?reportType=`. Sequential refs use `ReportSequence` + seed `ref_format` and persist `stateCode/rulesVersion/templateKey/periodFrom/periodTo/resolvedSnapshotJson`. Report page removes both dropdowns, shows a read-only jurisdiction chip + admin "Change state for this building" link, renders a blocked checklist panel (disabling Download/Email/Print), and uses template-appropriate print/PDF labels (never "Form-B" for Delhi). Flag OFF preserves existing behavior verbatim.
+- **Tests:** `npm run test:jurisdiction` — 29/29 passed.
