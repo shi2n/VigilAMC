@@ -48,6 +48,10 @@ import {
   extractSinglePinFromAddress,
   planBuildingBackfill,
 } from '../src/lib/jurisdiction/backfill-logic';
+import {
+  isJurisdictionV2Enabled,
+  isJurisdictionV2EnvEnabled,
+} from '../src/lib/jurisdiction/feature-flag';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -452,7 +456,7 @@ runTest('Phase 2: GJ resolver across 3 dates (rolling 6m)', () => {
   return `GJ Jan=${jan.period.label}, Jul=${jul.period.label}`;
 });
 
-runTest('Phase 2: CH resolver gated to CH_ANNUAL_SUPPORT_V1 + draft before Jul 2027', () => {
+runTest('Phase 2: CH resolver gated to CH_ANNUAL_SUPPORT_V1 + last completed Jul–Jun period', () => {
   const b = makeBuilding({
     stateCode: 'CH',
     state: 'Chandigarh',
@@ -467,13 +471,13 @@ runTest('Phase 2: CH resolver gated to CH_ANNUAL_SUPPORT_V1 + draft before Jul 2
   assert.equal(jan.isStatutory, false);
   assert.ok(!jan.title.includes('Form F'));
   assert.ok(jan.banner?.includes('Supports Form F; not a certificate'));
-  assert.equal(dec.period.label, '01 Jul 2026 – 30 Jun 2027');
-  assert.equal(dec.isDraft, true);
-  assert.equal(jan.period.label, '01 Jul 2026 – 30 Jun 2027');
-  assert.equal(jan.isDraft, true);
+  assert.equal(dec.period.label, '01 Jul 2025 – 30 Jun 2026');
+  assert.equal(dec.isDraft, false);
+  assert.equal(jan.period.label, '01 Jul 2025 – 30 Jun 2026');
+  assert.equal(jan.isDraft, false);
   assert.equal(jul.period.label, '01 Jul 2026 – 30 Jun 2027');
   assert.equal(jul.isDraft, false);
-  return `CH Jan=${jan.period.label} (draft=${jan.isDraft}), Jul draft=${jul.isDraft}`;
+  return `CH Jan=${jan.period.label}, Jul=${jul.period.label}`;
 });
 
 runTest('Phase 2: Unsupported state (Karnataka) -> GENERIC_SERVICE_REPORT_V1 + warning; address never inferred', () => {
@@ -1163,8 +1167,7 @@ runTest('FINAL ACCEPTANCE TABLE: all 10 per-state & edge-case acceptance scenari
   // 8. CH (Chandigarh, PIN 160017, no Form F text / no licence)
   const ch = runPdf(makeBuilding({ stateCode: 'CH', state: 'Chandigarh', city: 'Chandigarh', pincode: '160017' }), BASE_ORG);
   assert.equal(ch.resolved.templateKey, 'CH_ANNUAL_SUPPORT_V1');
-  assert.equal(ch.resolved.period.label, '01 Jul 2026 – 30 Jun 2027');
-  assert.equal(ch.resolved.isDraft, true);
+  assert.equal(ch.resolved.period.label, '01 Jul 2025 – 30 Jun 2026');
   assert.ok(ch.renderedText.toLowerCase().includes('supports form f; not a certificate'));
 
   // 9. Unsupported (Bengaluru, PIN 560001, Karnataka)
@@ -1179,6 +1182,33 @@ runTest('FINAL ACCEPTANCE TABLE: all 10 per-state & edge-case acceptance scenari
   assert.equal(up.resolved.stateCode, 'UP');
 
   return '10/10 per-state & edge-case acceptance scenarios PASSED';
+});
+
+runTest('STEP 0: feature flag ignores NEXT_PUBLIC_JURISDICTION_V2 in production; obeys DB toggle', () => {
+  const prevVercel = process.env.VERCEL_ENV;
+  const prevNext = process.env.NEXT_PUBLIC_JURISDICTION_V2;
+  try {
+    process.env.VERCEL_ENV = 'production';
+    process.env.NEXT_PUBLIC_JURISDICTION_V2 = 'true';
+    assert.equal(isJurisdictionV2EnvEnabled(), false);
+    assert.equal(isJurisdictionV2Enabled({ jurisdictionV2Enabled: false }), false);
+    assert.equal(isJurisdictionV2Enabled({ jurisdictionV2Enabled: true }), true);
+
+    delete process.env.VERCEL_ENV;
+    process.env.NEXT_PUBLIC_JURISDICTION_V2 = 'true';
+    assert.equal(isJurisdictionV2EnvEnabled(), true);
+    assert.equal(isJurisdictionV2Enabled({ jurisdictionV2Enabled: false }), true);
+
+    process.env.NEXT_PUBLIC_JURISDICTION_V2 = 'false';
+    assert.equal(isJurisdictionV2Enabled({ jurisdictionV2Enabled: false }), false);
+    assert.equal(isJurisdictionV2Enabled({ jurisdictionV2Enabled: true }), true);
+  } finally {
+    if (prevVercel === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = prevVercel;
+    if (prevNext === undefined) delete process.env.NEXT_PUBLIC_JURISDICTION_V2;
+    else process.env.NEXT_PUBLIC_JURISDICTION_V2 = prevNext;
+  }
+  return 'Production strictly uses DB toggle; env override works in local dev only';
 });
 
 const failed = results.filter((r) => !r.passed);

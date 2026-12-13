@@ -295,25 +295,12 @@ export function computeReportPeriod(
   }
 
   if (periodRule === 'CH_YEARLY_TO_JULY') {
-    // Chandigarh: 01 Jul previous year – 30 Jun current year, due every July; first filing July 2027.
-    if (today.year < 2027 || (today.year === 2027 && today.month < 7)) {
-      const fromCal: CalendarDate = { year: 2026, month: 7, day: 1 };
-      const toCal: CalendarDate = { year: 2027, month: 6, day: 30 };
-      const isIncomplete = compareCal(today, toCal) < 0;
-      return makePeriod(fromCal, toCal, '2027', isIncomplete);
-    }
-    if (today.month === 7) {
-      const fromCal: CalendarDate = { year: today.year - 1, month: 7, day: 1 };
-      const toCal: CalendarDate = { year: today.year, month: 6, day: 30 };
-      return makePeriod(fromCal, toCal, String(today.year), false);
-    }
-    // Months 8..12: current ongoing cycle ends 30 Jun next year (draft until complete)
-    // Months 1..6 (year >= 2028): current ongoing cycle ends 30 Jun this year (draft until complete)
-    const endYear = today.month >= 8 ? today.year + 1 : today.year;
+    // Chandigarh: always cover the last COMPLETED Jul–Jun year (never a future/incomplete period).
+    // e.g. on 13 Dec 2026 or 10 Jan 2027 -> 01 Jul 2025 – 30 Jun 2026; on 05 Jul 2027 -> 01 Jul 2026 – 30 Jun 2027.
+    const endYear = today.month >= 7 ? today.year : today.year - 1;
     const fromCal: CalendarDate = { year: endYear - 1, month: 7, day: 1 };
     const toCal: CalendarDate = { year: endYear, month: 6, day: 30 };
-    const isIncomplete = compareCal(today, toCal) < 0;
-    return makePeriod(fromCal, toCal, String(endYear), isIncomplete);
+    return makePeriod(fromCal, toCal, String(endYear), false);
   }
 
   if (periodRule === 'ROLLING_12M_TO_ANNIVERSARY') {
