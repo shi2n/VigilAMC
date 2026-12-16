@@ -35,7 +35,11 @@ import {
   Clock,
 } from 'lucide-react';
 import { AdminSidebar, AdminNavTab } from '@/components/admin/AdminSidebar';
-import { WorkspaceTabs, WorkspaceTabItem } from '@/components/admin/WorkspaceTabs';
+interface WorkspaceTabItem {
+  id: AdminNavTab;
+  minimized: boolean;
+  lastAccessed?: number;
+}
 import { MinimizeTray, MinimizedItem } from '@/components/admin/MinimizeTray';
 import dynamic from 'next/dynamic';
 import type { ImportType } from '@/lib/excelImport';
@@ -1433,7 +1437,7 @@ export default function AdminDashboardPage() {
             .slice(0, 5)
             .map((t: any) => ({
               id: t.id as AdminNavTab,
-              minimized: !!t.minimized,
+              minimized: false,
               lastAccessed: Date.now() - 1000,
             }));
 
@@ -1648,28 +1652,6 @@ export default function AdminDashboardPage() {
     setActiveTab(tabId);
   };
 
-  const handleMinimizeTab = (tabId: AdminNavTab) => {
-    if (mainRef.current) {
-      scrollTopMapRef.current[tabId] = mainRef.current.scrollTop;
-    }
-
-    setOpenTabs((prev) =>
-      prev.map((t) => (t.id === tabId ? { ...t, minimized: true } : t))
-    );
-
-    if (activeTab === tabId) {
-      const remaining = openTabs.filter((t) => t.id !== tabId && !t.minimized);
-      if (remaining.length > 0) {
-        const nextActive = remaining.reduce((latest, cur) => {
-          return (cur.lastAccessed || 0) > (latest.lastAccessed || 0) ? cur : latest;
-        }, remaining[0]);
-        setActiveTab(nextActive.id);
-      } else {
-        handleOpenTab('OVERVIEW');
-      }
-    }
-  };
-
   const handleCloseTab = (tabId: AdminNavTab) => {
     setOpenTabs((prev) => {
       const filtered = prev.filter((t) => t.id !== tabId);
@@ -1687,25 +1669,6 @@ export default function AdminDashboardPage() {
         setActiveTab('OVERVIEW');
       }
     }
-  };
-
-  const handleCloseOtherTabs = (currentTabId: AdminNavTab) => {
-    setOpenTabs((prev) => prev.filter((t) => t.id === currentTabId));
-    setActiveTab(currentTabId);
-  };
-
-  const handleCloseAllTabs = () => {
-    setOpenTabs([{ id: 'OVERVIEW', minimized: false, lastAccessed: Date.now() }]);
-    setActiveTab('OVERVIEW');
-  };
-
-  const handleResetWorkspace = () => {
-    try {
-      localStorage.removeItem('vigilamc:workspace-tabs');
-    } catch {}
-    setOpenTabs([{ id: 'OVERVIEW', minimized: false, lastAccessed: Date.now() }]);
-    setActiveTab('OVERVIEW');
-    toast.success('Workspace layout reset');
   };
 
   // Keyboard shortcuts: Ctrl+1..6 quick-switch, Ctrl+W closes active tab
@@ -1744,32 +1707,6 @@ export default function AdminDashboardPage() {
     });
     return () => cancelAnimationFrame(timer);
   }, [activeTab]);
-
-  // Dirty dot detection for tab chips (D2)
-  const isDirtyTab = useCallback(
-    (tabId: AdminNavTab): boolean => {
-      if (tabId === 'FIRE_EQUIPMENT') {
-        return (
-          equipSearch.trim() !== '' ||
-          equipFilterBuilding !== 'ALL' ||
-          minimizedModals.includes('EDIT_EQUIPMENT') ||
-          minimizedModals.includes('ADD_SINGLE_EQUIP')
-        );
-      }
-      if (tabId === 'CLIENTS_SITES') {
-        return (
-          clientsSitesSubTab !== 'BUILDINGS' ||
-          minimizedModals.includes('EDIT_BUILDING') ||
-          minimizedModals.includes('ADD_BUILDING')
-        );
-      }
-      if (tabId === 'INSPECTIONS_WORK') {
-        return inspectionsWorkSubTab !== 'INSPECTIONS';
-      }
-      return false;
-    },
-    [equipSearch, equipFilterBuilding, clientsSitesSubTab, inspectionsWorkSubTab, minimizedModals]
-  );
 
   // Modal minimize and close handlers
   const handleMinimizeModal = (modalKey: string) => {
@@ -2052,7 +1989,7 @@ export default function AdminDashboardPage() {
       />
 
       {/* Main Content Area */}
-      <main ref={mainRef} className="flex-1 min-w-0 h-full p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto">
+      <main ref={mainRef} className="flex-1 min-w-0 h-full p-4 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 overflow-y-auto">
         
         {/* Top Header Bar permanently mounted */}
         <div data-testid="dashboard-glass-topbar" className="glass-panel-dense rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 flex items-center justify-between gap-3 min-w-0">
@@ -2218,20 +2155,6 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        {/* Workspace Tab Strip */}
-        <WorkspaceTabs
-          openTabs={openTabs}
-          activeTab={activeTab}
-          onSelectTab={handleSelectTab}
-          onCloseTab={handleCloseTab}
-          onMinimizeTab={handleMinimizeTab}
-          onCloseOtherTabs={handleCloseOtherTabs}
-          onCloseAllTabs={handleCloseAllTabs}
-          onResetWorkspace={handleResetWorkspace}
-          tabConfig={TAB_CONFIG}
-          isDirtyTab={isDirtyTab}
-        />
-
         {/* Skeleton placeholders ONLY on the very first cold visit when data === null */}
         {loading && !data ? (
           <div className="space-y-6">
@@ -2255,7 +2178,7 @@ export default function AdminDashboardPage() {
             </div>
           </div>
         ) : (
-          <div className="space-y-6">
+          <div>
             {openTabs.map((tab) => {
               const isCurrentActive = tab.id === activeTab && !tab.minimized;
               return (
@@ -2264,6 +2187,7 @@ export default function AdminDashboardPage() {
                   id={`workspace-view-${tab.id}`}
                   data-testid={`workspace-view-${tab.id}`}
                   className={`space-y-6 ${isCurrentActive ? 'block' : 'hidden'}`}
+                  hidden={!isCurrentActive}
                   aria-hidden={!isCurrentActive}
                 >
             {/* =========================================================================
