@@ -137,7 +137,9 @@ export async function PUT(
         nextDueDate: finalNextDueDate,
         hydroDueDate: finalHydroDueDate,
         serviceIntervalMonths:
-          serviceIntervalMonths !== undefined ? Number(serviceIntervalMonths) : existing.serviceIntervalMonths,
+          serviceIntervalMonths !== undefined && serviceIntervalMonths !== null && serviceIntervalMonths !== ''
+            ? Math.max(1, Math.min(120, Math.trunc(Number(serviceIntervalMonths) || existing.serviceIntervalMonths || 12)))
+            : existing.serviceIntervalMonths,
         status: nextDueDate ? derivedStatus : status !== undefined ? status : derivedStatus,
         buildingId: resolvedBuildingId,
         photoUrl:
