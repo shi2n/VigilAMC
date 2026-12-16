@@ -6,6 +6,7 @@ import EmberLine from '@/components/home/EmberLine';
 import { copyToClipboard } from '@/lib/clipboard';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { JurisdictionReportHeader } from '@/components/jurisdiction/JurisdictionReportHeader';
+import { resolveServiceIntervalMonths } from '@/lib/compliance';
 import {
   calendarDayDiff,
   fromDbDate,
@@ -1274,7 +1275,7 @@ export default function ComplianceReportPage() {
                           {eq.location || 'Premises'}
                         </td>
                         <td className="py-2 px-1.5 text-center font-mono font-semibold text-slate-700 border-r border-slate-100 whitespace-nowrap">
-                          {eq.serviceIntervalMonths || 12}M
+                          {resolveServiceIntervalMonths(eq)}M
                         </td>
                         <td className="py-2 px-2 text-[#1C1917] border-r border-slate-100 leading-snug max-w-[165px]">
                           {workDone}

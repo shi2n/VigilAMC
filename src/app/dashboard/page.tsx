@@ -65,7 +65,7 @@ import { getMessagingDictionary } from '@/lib/i18n/messaging';
 import { subscribeToAgencyMessages } from '@/lib/messagingRealtime';
 import { onMessageReceived } from '@/lib/messagingHooks';
 import { ensureMessageSoundHookRegistered } from '@/lib/messagingSound';
-import { getServiceCycleLabel } from '@/lib/compliance';
+import { getServiceCycleLabel, resolveServiceIntervalMonths, SERVICE_CYCLE_OPTIONS } from '@/lib/compliance';
 import { formatBuildingPickerLabel } from '@/lib/buildingUtils';
 import { WelcomeTestingModal } from '@/components/admin/WelcomeTestingModal';
 import { CreateWorkOrderModal } from '@/components/admin/CreateWorkOrderModal';
@@ -2384,7 +2384,7 @@ export default function AdminDashboardPage() {
                         dueDate: addCalendarDays(todayCalendarDateString(), 7),
                         notes: '',
                       });
-                      const interval = Number(eq.serviceIntervalMonths) || 12;
+                      const interval = resolveServiceIntervalMonths(eq);
                       const normalizedLast = toDateInputString(eq.lastServiceDate);
                       const normalizedNext = toDateInputString(eq.nextDueDate);
                       const autoNext = addCalendarMonths(normalizedLast, interval);
@@ -2457,7 +2457,7 @@ export default function AdminDashboardPage() {
                         dueDate: addCalendarDays(todayCalendarDateString(), 7),
                         notes: '',
                       });
-                      const interval = Number(eq.serviceIntervalMonths) || 12;
+                      const interval = resolveServiceIntervalMonths(eq);
                       const normalizedLast = toDateInputString(eq.lastServiceDate);
                       const normalizedNext = toDateInputString(eq.nextDueDate);
                       const autoNext = addCalendarMonths(normalizedLast, interval);
@@ -3195,6 +3195,28 @@ export default function AdminDashboardPage() {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 bg-slate-50 rounded-xl border border-[#FED7AA]">
+                  <div className="sm:col-span-2">
+                    <label className="block text-slate-700 font-semibold mb-1">Service Cycle</label>
+                    <select
+                      value={equipmentForm.serviceIntervalMonths}
+                      onChange={(e) => {
+                        const mos = Number(e.target.value) || 12;
+                        const baseDate = equipmentForm.lastServiceDate || toDateInputString(new Date());
+                        setEquipmentForm({
+                          ...equipmentForm,
+                          serviceIntervalMonths: mos,
+                          nextDueDate: addCalendarMonths(baseDate, mos),
+                        });
+                      }}
+                      className="w-full bg-white border border-[#FED7AA] rounded-lg p-2 text-slate-900 focus:border-[#C2410C] focus:outline-none"
+                    >
+                      {SERVICE_CYCLE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                   <div>
                     <label className="block text-slate-700 font-semibold mb-1">
                       Last Service / Refill Date
@@ -3227,8 +3249,10 @@ export default function AdminDashboardPage() {
                   </div>
                   {(() => {
                     const baseDate = equipmentForm.lastServiceDate || toDateInputString(new Date());
-                    const p1 = addCalendarMonths(baseDate, 12);
-                    const p2 = addCalendarMonths(baseDate, 6);
+                    const pMonthly = addCalendarMonths(baseDate, 1);
+                    const p3Mos = addCalendarMonths(baseDate, 3);
+                    const p6Mos = addCalendarMonths(baseDate, 6);
+                    const p1Year = addCalendarMonths(baseDate, 12);
                     const p3 = addCalendarDays(todayCalendarDateString(), 15);
                     const p4 = addCalendarDays(todayCalendarDateString(), -5);
 
@@ -3237,19 +3261,35 @@ export default function AdminDashboardPage() {
                         <span className="text-[10px] font-bold uppercase text-slate-400 mr-1">Quick Presets:</span>
                         <button
                           type="button"
-                          onClick={() => setEquipmentForm({ ...equipmentForm, nextDueDate: p1 })}
-                          className="group px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold transition-colors inline-flex items-center gap-1"
+                          onClick={() => setEquipmentForm({ ...equipmentForm, serviceIntervalMonths: 1, nextDueDate: pMonthly })}
+                          className="group px-2 py-0.5 rounded-md bg-orange-50 hover:bg-orange-100 text-[#C2410C] border border-[#FED7AA] text-[10px] font-bold transition-colors inline-flex items-center gap-1"
                         >
-                          <span>+1 Year (Standard)</span>
-                          <span className="font-mono text-[9px] opacity-75">({p1})</span>
+                          <span>+1 Month</span>
+                          <span className="font-mono text-[9px] opacity-75">({pMonthly})</span>
                         </button>
                         <button
                           type="button"
-                          onClick={() => setEquipmentForm({ ...equipmentForm, nextDueDate: p2 })}
+                          onClick={() => setEquipmentForm({ ...equipmentForm, serviceIntervalMonths: 3, nextDueDate: p3Mos })}
+                          className="group px-2 py-0.5 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[10px] font-bold transition-colors inline-flex items-center gap-1"
+                        >
+                          <span>+3 Months</span>
+                          <span className="font-mono text-[9px] opacity-75">({p3Mos})</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEquipmentForm({ ...equipmentForm, serviceIntervalMonths: 6, nextDueDate: p6Mos })}
                           className="group px-2 py-0.5 rounded-md bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[10px] font-bold transition-colors inline-flex items-center gap-1"
                         >
                           <span>+6 Months</span>
-                          <span className="font-mono text-[9px] opacity-75">({p2})</span>
+                          <span className="font-mono text-[9px] opacity-75">({p6Mos})</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEquipmentForm({ ...equipmentForm, serviceIntervalMonths: 12, nextDueDate: p1Year })}
+                          className="group px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold transition-colors inline-flex items-center gap-1"
+                        >
+                          <span>+1 Year</span>
+                          <span className="font-mono text-[9px] opacity-75">({p1Year})</span>
                         </button>
                         <button
                           type="button"
@@ -3422,6 +3462,28 @@ export default function AdminDashboardPage() {
                   {/* Right Column: Service Dates & Photo */}
                   <div className="space-y-3">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 bg-slate-50 rounded-xl border border-[#FED7AA]">
+                      <div className="sm:col-span-2">
+                        <label className="block text-slate-700 font-bold mb-1">Service Cycle</label>
+                        <select
+                          value={singleEquipForm.serviceIntervalMonths}
+                          onChange={(e) => {
+                            const mos = Number(e.target.value) || 12;
+                            const baseDate = singleEquipForm.lastServiceDate || toDateInputString(new Date());
+                            setSingleEquipForm({
+                              ...singleEquipForm,
+                              serviceIntervalMonths: mos,
+                              nextDueDate: addCalendarMonths(baseDate, mos),
+                            });
+                          }}
+                          className="w-full bg-white border border-[#FED7AA] rounded-lg p-2 text-slate-900 focus:border-[#C2410C] focus:outline-none"
+                        >
+                          {SERVICE_CYCLE_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                       <div>
                         <label className="block text-slate-700 font-bold mb-1">Last Service / Refill Date</label>
                         <input
@@ -3450,8 +3512,10 @@ export default function AdminDashboardPage() {
                       </div>
                       {(() => {
                         const baseDate = singleEquipForm.lastServiceDate || toDateInputString(new Date());
-                        const p1 = addCalendarMonths(baseDate, 12);
-                        const p2 = addCalendarMonths(baseDate, 6);
+                        const pMonthly = addCalendarMonths(baseDate, 1);
+                        const p3Mos = addCalendarMonths(baseDate, 3);
+                        const p6Mos = addCalendarMonths(baseDate, 6);
+                        const p1Year = addCalendarMonths(baseDate, 12);
                         const p3 = addCalendarDays(todayCalendarDateString(), 15);
                         const p4 = addCalendarDays(todayCalendarDateString(), -5);
 
@@ -3460,19 +3524,35 @@ export default function AdminDashboardPage() {
                             <span className="text-[10px] font-bold uppercase text-slate-400 mr-1">Quick Presets:</span>
                             <button
                               type="button"
-                              onClick={() => setSingleEquipForm({ ...singleEquipForm, nextDueDate: p1 })}
-                              className="group px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold transition-colors inline-flex items-center gap-1"
+                              onClick={() => setSingleEquipForm({ ...singleEquipForm, serviceIntervalMonths: 1, nextDueDate: pMonthly })}
+                              className="group px-2 py-0.5 rounded-md bg-orange-50 hover:bg-orange-100 text-[#C2410C] border border-[#FED7AA] text-[10px] font-bold transition-colors inline-flex items-center gap-1"
                             >
-                              <span>+1 Year (Standard)</span>
-                              <span className="font-mono text-[9px] opacity-75">({p1})</span>
+                              <span>+1 Month</span>
+                              <span className="font-mono text-[9px] opacity-75">({pMonthly})</span>
                             </button>
                             <button
                               type="button"
-                              onClick={() => setSingleEquipForm({ ...singleEquipForm, nextDueDate: p2 })}
+                              onClick={() => setSingleEquipForm({ ...singleEquipForm, serviceIntervalMonths: 3, nextDueDate: p3Mos })}
+                              className="group px-2 py-0.5 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[10px] font-bold transition-colors inline-flex items-center gap-1"
+                            >
+                              <span>+3 Months</span>
+                              <span className="font-mono text-[9px] opacity-75">({p3Mos})</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setSingleEquipForm({ ...singleEquipForm, serviceIntervalMonths: 6, nextDueDate: p6Mos })}
                               className="group px-2 py-0.5 rounded-md bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[10px] font-bold transition-colors inline-flex items-center gap-1"
                             >
                               <span>+6 Months</span>
-                              <span className="font-mono text-[9px] opacity-75">({p2})</span>
+                              <span className="font-mono text-[9px] opacity-75">({p6Mos})</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setSingleEquipForm({ ...singleEquipForm, serviceIntervalMonths: 12, nextDueDate: p1Year })}
+                              className="group px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold transition-colors inline-flex items-center gap-1"
+                            >
+                              <span>+1 Year</span>
+                              <span className="font-mono text-[9px] opacity-75">({p1Year})</span>
                             </button>
                             <button
                               type="button"
@@ -4107,6 +4187,33 @@ export default function AdminDashboardPage() {
                       </div>
                       <div>
                         <label className="block text-slate-700 font-bold mb-1">Refill / Service Interval (Months)</label>
+                        <div className="flex flex-wrap gap-1.5 mb-2">
+                          {SERVICE_CYCLE_OPTIONS.map((opt) => {
+                            const active = Number(editEquipmentModal.serviceIntervalMonths || 12) === opt.value;
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                onClick={() => {
+                                  const baseDate = editEquipmentModal.lastServiceDate || toDateInputString(new Date());
+                                  setEditEquipDueDateMode('auto');
+                                  setEditEquipmentModal({
+                                    ...editEquipmentModal,
+                                    serviceIntervalMonths: opt.value,
+                                    nextDueDate: addCalendarMonths(baseDate, opt.value),
+                                  });
+                                }}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                                  active
+                                    ? 'bg-[#C2410C] text-white border-[#C2410C] shadow-xs'
+                                    : 'bg-[#FFF8F2] text-[#44403C] border-[#FED7AA] hover:bg-[#FFF0E6]'
+                                }`}
+                              >
+                                {opt.shortLabel}
+                              </button>
+                            );
+                          })}
+                        </div>
                         <input
                           type="number"
                           min={1}
@@ -4207,8 +4314,10 @@ export default function AdminDashboardPage() {
                         {/* Quick Presets Row: anchored strictly to Last Service date */}
                         {(() => {
                           const hasLastService = !!(editEquipmentModal.lastServiceDate && String(editEquipmentModal.lastServiceDate).trim() !== '');
-                          const preset1Year = hasLastService ? addCalendarMonths(editEquipmentModal.lastServiceDate, 12) : null;
+                          const preset1Mo = hasLastService ? addCalendarMonths(editEquipmentModal.lastServiceDate, 1) : null;
+                          const preset3Mos = hasLastService ? addCalendarMonths(editEquipmentModal.lastServiceDate, 3) : null;
                           const preset6Mos = hasLastService ? addCalendarMonths(editEquipmentModal.lastServiceDate, 6) : null;
+                          const preset1Year = hasLastService ? addCalendarMonths(editEquipmentModal.lastServiceDate, 12) : null;
 
                           const applyPreset = (months: number, computed: string | null) => {
                             if (!hasLastService || !computed) {
@@ -4216,9 +4325,10 @@ export default function AdminDashboardPage() {
                               showToast('Set the Last Service date first');
                               return;
                             }
-                            setEditEquipDueDateMode('manual');
+                            setEditEquipDueDateMode('auto');
                             setEditEquipmentModal({
                               ...editEquipmentModal,
+                              serviceIntervalMonths: months,
                               nextDueDate: computed,
                             });
                           };
@@ -4228,22 +4338,36 @@ export default function AdminDashboardPage() {
                               <span className="text-[10px] font-bold uppercase text-slate-400 mr-1">Quick Presets:</span>
                               <button
                                 type="button"
-                                data-testid="preset-1-year-btn"
-                                title={hasLastService ? `Set Next Service Due Date to ${preset1Year} (Last Service + 12 calendar months)` : 'Set the Last Service date first'}
-                                onClick={() => applyPreset(12, preset1Year)}
-                                className="group px-2.5 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-bold transition-colors inline-flex items-center gap-1 cursor-pointer active:scale-95"
+                                data-testid="preset-1-month-btn"
+                                title={hasLastService ? `Set Monthly cycle & Next Service Due Date to ${preset1Mo} (Last Service + 1 month)` : 'Set the Last Service date first'}
+                                onClick={() => applyPreset(1, preset1Mo)}
+                                className="group px-2.5 py-1 rounded-md bg-orange-50 hover:bg-orange-100 text-[#C2410C] border border-[#FED7AA] text-[11px] font-bold transition-colors inline-flex items-center gap-1 cursor-pointer active:scale-95"
                               >
-                                <span>+1 Year (Standard)</span>
-                                {preset1Year && (
-                                  <span className="font-mono text-[10px] text-emerald-700/80 group-hover:text-emerald-900">
-                                    ({preset1Year})
+                                <span>+1 Month</span>
+                                {preset1Mo && (
+                                  <span className="font-mono text-[10px] text-[#C2410C]/80">
+                                    ({preset1Mo})
+                                  </span>
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                data-testid="preset-3-months-btn"
+                                title={hasLastService ? `Set 3-month cycle & Next Service Due Date to ${preset3Mos} (Last Service + 3 months)` : 'Set the Last Service date first'}
+                                onClick={() => applyPreset(3, preset3Mos)}
+                                className="group px-2.5 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-300 text-[11px] font-bold transition-colors inline-flex items-center gap-1 cursor-pointer active:scale-95"
+                              >
+                                <span>+3 Months</span>
+                                {preset3Mos && (
+                                  <span className="font-mono text-[10px] text-indigo-700/80 group-hover:text-indigo-900">
+                                    ({preset3Mos})
                                   </span>
                                 )}
                               </button>
                               <button
                                 type="button"
                                 data-testid="preset-6-months-btn"
-                                title={hasLastService ? `Set Next Service Due Date to ${preset6Mos} (Last Service + 6 calendar months)` : 'Set the Last Service date first'}
+                                title={hasLastService ? `Set 6-month cycle & Next Service Due Date to ${preset6Mos} (Last Service + 6 calendar months)` : 'Set the Last Service date first'}
                                 onClick={() => applyPreset(6, preset6Mos)}
                                 className="group px-2.5 py-1 rounded-md bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-300 text-[11px] font-bold transition-colors inline-flex items-center gap-1 cursor-pointer active:scale-95"
                               >
@@ -4251,6 +4375,20 @@ export default function AdminDashboardPage() {
                                 {preset6Mos && (
                                   <span className="font-mono text-[10px] text-sky-700/80 group-hover:text-sky-900">
                                     ({preset6Mos})
+                                  </span>
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                data-testid="preset-1-year-btn"
+                                title={hasLastService ? `Set 1-year cycle & Next Service Due Date to ${preset1Year} (Last Service + 12 calendar months)` : 'Set the Last Service date first'}
+                                onClick={() => applyPreset(12, preset1Year)}
+                                className="group px-2.5 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-bold transition-colors inline-flex items-center gap-1 cursor-pointer active:scale-95"
+                              >
+                                <span>+1 Year</span>
+                                {preset1Year && (
+                                  <span className="font-mono text-[10px] text-emerald-700/80 group-hover:text-emerald-900">
+                                    ({preset1Year})
                                   </span>
                                 )}
                               </button>
@@ -4505,7 +4643,7 @@ export default function AdminDashboardPage() {
           onViewAsset={(eq) => {
             setFloorPlansBuilding(null);
             ensureTechniciansLoaded();
-            const interval = Number(eq.serviceIntervalMonths) || 12;
+            const interval = resolveServiceIntervalMonths(eq);
             const normalizedLast = toDateInputString(eq.lastServiceDate);
             const normalizedNext = toDateInputString(eq.nextDueDate);
             const autoNext = addCalendarMonths(normalizedLast, interval);

@@ -4,7 +4,7 @@ import React from 'react';
 import { formatCalendarDate, getCalendarDayDiff, getCalendarMonthDiff } from '@/lib/dateUtils';
 import { dueChip, tallyDueChips } from '@/lib/dates';
 import { formatBuildingPickerLabel } from '@/lib/buildingUtils';
-import { getServiceCycleLabel } from '@/lib/compliance';
+import { getServiceCycleLabel, resolveServiceIntervalMonths } from '@/lib/compliance';
 import { motion, useReducedMotion } from 'motion/react';
 import { Layers, Search, Edit, Trash2, MapPin, FileSpreadsheet, Plus } from 'lucide-react';
 import { AdminDictionary } from '@/lib/i18n/admin';
@@ -275,7 +275,7 @@ export function FireAssetsView({
                           data-testid={`cycle-chip-assets-${eq.id || eq.qrCode}`}
                           className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold text-[#44403C] bg-[#FFF8F2] border border-[#FED7AA]"
                         >
-                          {getServiceCycleLabel(eq.serviceIntervalMonths)}
+                          {getServiceCycleLabel(resolveServiceIntervalMonths(eq))}
                         </span>
                       </div>
                     </td>
@@ -299,7 +299,7 @@ export function FireAssetsView({
                     </td>
                     <td className="py-3 px-4 font-semibold text-[#1C1917] whitespace-nowrap">
                       <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold text-[#44403C] bg-[#FFF8F2] border border-[#FED7AA]">
-                        {getServiceCycleLabel(eq.serviceIntervalMonths)}
+                        {getServiceCycleLabel(resolveServiceIntervalMonths(eq))}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-center whitespace-nowrap">

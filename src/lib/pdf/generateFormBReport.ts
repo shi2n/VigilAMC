@@ -15,6 +15,7 @@ import {
   formatEquipmentTypeAndSpec,
   formatEquipmentWorkDone,
 } from '@/lib/reportFormatting';
+import { resolveServiceIntervalMonths } from '@/lib/compliance';
 
 async function fetchValidatedPdfPhoto(
   url: string
@@ -496,7 +497,7 @@ export async function generateFormBReportPdf(data: FormBReportData): Promise<Buf
         const chip = dueChip(eq.nextDueDate);
         const lastServ = eq.lastServiceDate ? formatDisplay(eq.lastServiceDate) : '—';
         const nextDue = eq.nextDueDate ? formatDisplay(eq.nextDueDate) : '—';
-        const cycle = `${Number(eq.serviceIntervalMonths) || 12}M`;
+        const cycle = `${resolveServiceIntervalMonths(eq)}M`;
         const typeSpec = formatEquipmentTypeAndSpec(eq).combined;
         const workDone = formatEquipmentWorkDone(eq);
 
