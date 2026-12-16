@@ -35,7 +35,11 @@ import {
   Clock,
 } from 'lucide-react';
 import { AdminSidebar, AdminNavTab } from '@/components/admin/AdminSidebar';
-import type { WorkspaceTabItem } from '@/components/admin/WorkspaceTabs';
+interface WorkspaceTabItem {
+  id: AdminNavTab;
+  minimized: boolean;
+  lastAccessed?: number;
+}
 import { MinimizeTray, MinimizedItem } from '@/components/admin/MinimizeTray';
 import dynamic from 'next/dynamic';
 import type { ImportType } from '@/lib/excelImport';
