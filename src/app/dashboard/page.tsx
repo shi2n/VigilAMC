@@ -35,7 +35,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { AdminSidebar, AdminNavTab } from '@/components/admin/AdminSidebar';
-import { WorkspaceTabs, WorkspaceTabItem } from '@/components/admin/WorkspaceTabs';
+import type { WorkspaceTabItem } from '@/components/admin/WorkspaceTabs';
 import { MinimizeTray, MinimizedItem } from '@/components/admin/MinimizeTray';
 import dynamic from 'next/dynamic';
 import type { ImportType } from '@/lib/excelImport';
@@ -1433,7 +1433,7 @@ export default function AdminDashboardPage() {
             .slice(0, 5)
             .map((t: any) => ({
               id: t.id as AdminNavTab,
-              minimized: !!t.minimized,
+              minimized: false,
               lastAccessed: Date.now() - 1000,
             }));
 
@@ -1648,28 +1648,6 @@ export default function AdminDashboardPage() {
     setActiveTab(tabId);
   };
 
-  const handleMinimizeTab = (tabId: AdminNavTab) => {
-    if (mainRef.current) {
-      scrollTopMapRef.current[tabId] = mainRef.current.scrollTop;
-    }
-
-    setOpenTabs((prev) =>
-      prev.map((t) => (t.id === tabId ? { ...t, minimized: true } : t))
-    );
-
-    if (activeTab === tabId) {
-      const remaining = openTabs.filter((t) => t.id !== tabId && !t.minimized);
-      if (remaining.length > 0) {
-        const nextActive = remaining.reduce((latest, cur) => {
-          return (cur.lastAccessed || 0) > (latest.lastAccessed || 0) ? cur : latest;
-        }, remaining[0]);
-        setActiveTab(nextActive.id);
-      } else {
-        handleOpenTab('OVERVIEW');
-      }
-    }
-  };
-
   const handleCloseTab = (tabId: AdminNavTab) => {
     setOpenTabs((prev) => {
       const filtered = prev.filter((t) => t.id !== tabId);
@@ -1687,25 +1665,6 @@ export default function AdminDashboardPage() {
         setActiveTab('OVERVIEW');
       }
     }
-  };
-
-  const handleCloseOtherTabs = (currentTabId: AdminNavTab) => {
-    setOpenTabs((prev) => prev.filter((t) => t.id === currentTabId));
-    setActiveTab(currentTabId);
-  };
-
-  const handleCloseAllTabs = () => {
-    setOpenTabs([{ id: 'OVERVIEW', minimized: false, lastAccessed: Date.now() }]);
-    setActiveTab('OVERVIEW');
-  };
-
-  const handleResetWorkspace = () => {
-    try {
-      localStorage.removeItem('vigilamc:workspace-tabs');
-    } catch {}
-    setOpenTabs([{ id: 'OVERVIEW', minimized: false, lastAccessed: Date.now() }]);
-    setActiveTab('OVERVIEW');
-    toast.success('Workspace layout reset');
   };
 
   // Keyboard shortcuts: Ctrl+1..6 quick-switch, Ctrl+W closes active tab
@@ -1744,32 +1703,6 @@ export default function AdminDashboardPage() {
     });
     return () => cancelAnimationFrame(timer);
   }, [activeTab]);
-
-  // Dirty dot detection for tab chips (D2)
-  const isDirtyTab = useCallback(
-    (tabId: AdminNavTab): boolean => {
-      if (tabId === 'FIRE_EQUIPMENT') {
-        return (
-          equipSearch.trim() !== '' ||
-          equipFilterBuilding !== 'ALL' ||
-          minimizedModals.includes('EDIT_EQUIPMENT') ||
-          minimizedModals.includes('ADD_SINGLE_EQUIP')
-        );
-      }
-      if (tabId === 'CLIENTS_SITES') {
-        return (
-          clientsSitesSubTab !== 'BUILDINGS' ||
-          minimizedModals.includes('EDIT_BUILDING') ||
-          minimizedModals.includes('ADD_BUILDING')
-        );
-      }
-      if (tabId === 'INSPECTIONS_WORK') {
-        return inspectionsWorkSubTab !== 'INSPECTIONS';
-      }
-      return false;
-    },
-    [equipSearch, equipFilterBuilding, clientsSitesSubTab, inspectionsWorkSubTab, minimizedModals]
-  );
 
   // Modal minimize and close handlers
   const handleMinimizeModal = (modalKey: string) => {
@@ -2217,20 +2150,6 @@ export default function AdminDashboardPage() {
             </button>
           </div>
         </div>
-
-        {/* Workspace Tab Strip */}
-        <WorkspaceTabs
-          openTabs={openTabs}
-          activeTab={activeTab}
-          onSelectTab={handleSelectTab}
-          onCloseTab={handleCloseTab}
-          onMinimizeTab={handleMinimizeTab}
-          onCloseOtherTabs={handleCloseOtherTabs}
-          onCloseAllTabs={handleCloseAllTabs}
-          onResetWorkspace={handleResetWorkspace}
-          tabConfig={TAB_CONFIG}
-          isDirtyTab={isDirtyTab}
-        />
 
         {/* Skeleton placeholders ONLY on the very first cold visit when data === null */}
         {loading && !data ? (
