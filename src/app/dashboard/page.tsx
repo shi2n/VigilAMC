@@ -1989,7 +1989,7 @@ export default function AdminDashboardPage() {
       />
 
       {/* Main Content Area */}
-      <main ref={mainRef} className="flex-1 min-w-0 h-full p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto">
+      <main ref={mainRef} className="flex-1 min-w-0 h-full p-4 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 overflow-y-auto">
         
         {/* Top Header Bar permanently mounted */}
         <div data-testid="dashboard-glass-topbar" className="glass-panel-dense rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 flex items-center justify-between gap-3 min-w-0">
@@ -2178,7 +2178,7 @@ export default function AdminDashboardPage() {
             </div>
           </div>
         ) : (
-          <div className="space-y-6">
+          <div>
             {openTabs.map((tab) => {
               const isCurrentActive = tab.id === activeTab && !tab.minimized;
               return (
@@ -2187,6 +2187,7 @@ export default function AdminDashboardPage() {
                   id={`workspace-view-${tab.id}`}
                   data-testid={`workspace-view-${tab.id}`}
                   className={`space-y-6 ${isCurrentActive ? 'block' : 'hidden'}`}
+                  hidden={!isCurrentActive}
                   aria-hidden={!isCurrentActive}
                 >
             {/* =========================================================================
