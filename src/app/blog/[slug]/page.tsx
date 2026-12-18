@@ -9,13 +9,20 @@ import {
   ArrowUpRight,
   Calendar,
   Clock,
-  Tag,
-  User,
+  ShieldCheck,
 } from 'lucide-react';
 import { getPostBySlug, getRelatedPosts } from '@/lib/blog';
 import { formatDisplay } from '@/lib/dates';
 import { SITE_CONFIG } from '@/lib/siteConfig';
 import { MarkdownRenderer } from '@/components/blog/MarkdownRenderer';
+import { BlogEditorialCover } from '@/components/blog/BlogEditorialCover';
+import { BlogArticleCard } from '@/components/blog/BlogArticleCard';
+import {
+  FloatingSocialShare,
+  FloatingTableOfContents,
+  ReadingProgressBar,
+} from '@/components/blog/ArticleReadingExperience';
+import { BlogNewsletterForm } from '@/components/blog/BlogNewsletterForm';
 
 interface BlogArticlePageProps {
   params: {
@@ -95,7 +102,7 @@ export default function BlogArticlePage({ params }: BlogArticlePageProps) {
   const articleHref = (slug: string) =>
     isBlogSubdomain ? `/${slug}` : `/blog/${slug}`;
 
-  const relatedPosts = getRelatedPosts(post.slug, post.category, 2);
+  const relatedPosts = getRelatedPosts(post.slug, post.category, 3);
   const tocHeadings = post.headings.filter((h) => h.level === 2);
 
   const rawCoverImage = post.ogImage || post.coverImage;
@@ -226,6 +233,8 @@ export default function BlogArticlePage({ params }: BlogArticlePageProps) {
     '@graph': graphNodes,
   };
 
+  const authorInitial = (post.author || 'S').trim().charAt(0).toUpperCase();
+
   return (
     <>
       <script
@@ -235,131 +244,187 @@ export default function BlogArticlePage({ params }: BlogArticlePageProps) {
         }}
       />
 
-      {/* Article Header */}
-      <section
-        className="relative overflow-hidden border-b border-[#FED7AA]/60 py-10 sm:py-14"
-        style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #FFF8F2 100%)' }}
-      >
-        <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
-          <Link
-            href={blogHomeHref}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#C2410C] hover:text-[#9A3412] transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            <span>Back to all articles</span>
-          </Link>
+      {/* Slim Orange Reading Progress Bar */}
+      <ReadingProgressBar />
 
-          <div className="max-w-3xl space-y-4">
-            <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
-              <span className="lg-pill inline-flex items-center gap-1 px-3 py-1 rounded-full text-[#C2410C]">
-                <Tag className="w-3.5 h-3.5" aria-hidden="true" />
+      {/* ====================================================================
+          EDITORIAL ARTICLE MASTHEAD
+          ==================================================================== */}
+      <header className="blog-hero-mesh relative border-b border-[#FED7AA]/45 pt-8 sm:pt-12 pb-16 sm:pb-24">
+        <div
+          aria-hidden="true"
+          className="blog-hero-grid-pattern pointer-events-none absolute inset-0"
+        />
+        <div
+          aria-hidden="true"
+          className="blog-mesh-orb-a pointer-events-none absolute -top-16 left-[12%] w-[340px] h-[220px] rounded-full"
+        />
+        <div
+          aria-hidden="true"
+          className="blog-mesh-orb-b pointer-events-none absolute top-8 right-[10%] w-[360px] h-[240px] rounded-full"
+        />
+
+        <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+          {/* Top Breadcrumb + Back Link */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Link
+              href={blogHomeHref}
+              className="lg-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#C2410C] hover:border-[#EA580C]/60 transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>All VigilAMC Insights</span>
+            </Link>
+
+            <div className="flex flex-wrap items-center gap-2.5 text-xs font-medium text-[#57534E]">
+              <span className="blog-frosted-badge inline-flex items-center px-3 py-1 rounded-full font-semibold text-[#9A3412]">
                 {post.category}
               </span>
-              <span className="inline-flex items-center gap-1 text-[#57534E]">
-                <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
-                {formatDisplay(post.publishedAt)}
+              <span className="inline-flex items-center gap-1.5 tabular-nums">
+                <Calendar className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
+                <span>{formatDisplay(post.publishedAt)}</span>
               </span>
-              <span className="inline-flex items-center gap-1 text-[#57534E]">
-                <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                {post.readingTime}
-              </span>
-            </div>
-
-            <h1 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-tight text-[#1C1917] leading-[1.15]">
-              {post.title}
-            </h1>
-
-            <p className="text-base sm:text-lg text-[#44403C] leading-relaxed">
-              {post.excerpt}
-            </p>
-
-            <div className="pt-2 flex flex-wrap items-center gap-3 text-sm text-[#44403C]">
-              <span className="inline-flex items-center gap-2 font-semibold text-[#1C1917]">
-                <span className="w-8 h-8 rounded-full bg-[#FFF0E6] border border-[#FED7AA] inline-flex items-center justify-center text-[#C2410C]">
-                  <User className="w-4 h-4" aria-hidden="true" />
-                </span>
-                <span>
-                  {post.author}{' '}
-                  <span className="font-normal text-[#57534E]">
-                    ({post.authorRole})
-                  </span>
-                </span>
+              <span className="w-1 h-1 rounded-full bg-[#D6D3D1]" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1.5 tabular-nums">
+                <Clock className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
+                <span>{post.readingTime}</span>
               </span>
             </div>
           </div>
-        </div>
-      </section>
 
-      {/* Main Content + Sidebar */}
-      <section className="py-12 sm:py-16 bg-white">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-          {/* Article Prose */}
-          <article className="lg:col-span-8 space-y-8">
-            {post.coverImage && (
-              <figure className="lg-image-frame overflow-hidden rounded-2xl bg-[#FFF8F2]/60">
-                <img
-                  src={post.coverImage}
-                  alt={post.coverImageAlt || post.title}
-                  width={1200}
-                  height={675}
-                  fetchPriority="high"
-                  decoding="async"
-                  className="w-full aspect-[16/9] object-cover block"
-                />
-              </figure>
+          {/* Large Editorial Heading + Lead Deck */}
+          <div className="space-y-4">
+            <h1 className="font-display text-3xl sm:text-4xl lg:text-[45px] font-bold tracking-[-0.028em] text-[#1C1917] leading-[1.18] text-balance">
+              {post.title}
+            </h1>
+
+            <p className="text-base sm:text-[19px] text-[#44403C] leading-[1.65] max-w-3xl text-pretty">
+              {post.excerpt}
+            </p>
+          </div>
+
+          {/* Author & Updated Date Metadata Bar */}
+          <div className="pt-2 flex flex-wrap items-center justify-between gap-4">
+            <a
+              href={`${SITE_CONFIG.SITE_URL}/founder`}
+              className="inline-flex items-center gap-3 group rounded-xl"
+            >
+              <span className="w-10 h-10 rounded-full bg-gradient-to-br from-[#FFF4EC] to-[#FFEDD5] border border-[#FED7AA] inline-flex items-center justify-center font-display text-sm font-bold text-[#C2410C] shadow-[inset_0_1px_0_rgba(255,255,255,0.96)]">
+                {authorInitial}
+              </span>
+              <span className="text-sm">
+                <span className="block font-semibold text-[#1C1917] group-hover:text-[#C2410C] transition-colors">
+                  {post.author}
+                </span>
+                <span className="block text-xs text-[#57534E]">
+                  {post.authorRole}
+                </span>
+              </span>
+            </a>
+
+            {post.updatedAt && post.updatedAt !== post.publishedAt && (
+              <span className="text-xs font-medium text-[#57534E] bg-white/75 border border-[#FED7AA]/70 px-3 py-1 rounded-full tabular-nums">
+                Updated {formatDisplay(post.updatedAt)}
+              </span>
             )}
+          </div>
+        </div>
+      </header>
 
+      {/* ====================================================================
+          PREMIUM FULL-WIDTH FEATURED COVER FRAME
+          ==================================================================== */}
+      <div className="relative z-20 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 -mt-10 sm:-mt-16">
+        <figure className="group rounded-[24px] p-2 sm:p-3 bg-white/85 backdrop-blur-xl border border-[#FED7AA]/85 shadow-[inset_0_1.5px_0_rgba(255,255,255,1),0_28px_64px_-26px_rgba(28,25,23,0.20),0_10px_28px_-18px_rgba(194,65,12,0.16)]">
+          <div className="aspect-[16/9] w-full overflow-hidden rounded-[18px] bg-[#FFF8F2]">
+            <BlogEditorialCover
+              slug={post.slug}
+              title={post.title}
+              category={post.category}
+              fallbackSrc={post.coverImage}
+              alt={post.coverImageAlt || post.title}
+              priority
+              variant="hero"
+            />
+          </div>
+        </figure>
+      </div>
+
+      {/* ====================================================================
+          3-ZONE EDITORIAL READING LAYOUT
+          Left: Floating Social Share Dock (xl+)
+          Center: 760px Max-Width Editorial Prose + Tags + Newsletter
+          Right: Floating Glass Table of Contents + Walkthrough Card (lg+)
+          ==================================================================== */}
+      <section className="py-12 sm:py-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 xl:gap-11 items-start">
+          {/* Desktop Floating Glass Social Share Rail */}
+          <div className="hidden xl:flex xl:col-span-1 xl:sticky xl:top-28 justify-center">
+            <FloatingSocialShare title={post.title} url={canonicalUrl} variant="rail" />
+          </div>
+
+          {/* Center Reading Column (strictly capped at 760px prose width) */}
+          <article
+            id="blog-article-prose"
+            className="lg:col-span-8 xl:col-span-7 w-full max-w-[760px] mx-auto space-y-9"
+          >
+            {/* Mobile & Tablet Collapsible Glass TOC */}
+            <FloatingTableOfContents headings={tocHeadings} variant="mobile" />
+
+            {/* Editorial Markdown Content */}
             <MarkdownRenderer blocks={post.blocks} />
 
-            {/* Tags */}
+            {/* Topic Tags */}
             {post.tags.length > 0 && (
               <div className="pt-6 border-t border-[#FED7AA]/60 flex flex-wrap items-center gap-2">
                 {post.tags.map((tag) => (
                   <span
                     key={tag}
-                    className="px-3 py-1 rounded-lg bg-[#FFF8F2] border border-[#FED7AA]/70 text-xs font-semibold text-[#57534E]"
+                    className="lg-pill px-3 py-1 rounded-full text-xs font-semibold text-[#57534E]"
                   >
                     {tag}
                   </span>
                 ))}
               </div>
             )}
+
+            {/* Inline Glass Share Bar (always handy at article end & on mobile/tablet) */}
+            <FloatingSocialShare
+              title={post.title}
+              url={canonicalUrl}
+              variant="inline"
+            />
+
+            {/* Elegant Post-Article Liquid Glass Newsletter Dispatch */}
+            <div className="blog-bento-card p-6 sm:p-8 space-y-4 no-print">
+              <div className="space-y-1.5">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C2410C]">
+                  <ShieldCheck className="w-4 h-4 text-[#EA580C]" aria-hidden="true" />
+                  <span>VigilAMC Compliance Dispatch</span>
+                </span>
+                <h2 className="font-display text-xl sm:text-2xl font-bold text-[#1C1917] tracking-tight">
+                  Get new Indian fire-safety checklists in your inbox
+                </h2>
+                <p className="text-sm text-[#44403C] leading-relaxed">
+                  Practical guides on BIS maintenance standards, state Fire NOC renewals, and AMC field workflows. Sent once a month.
+                </p>
+              </div>
+              <BlogNewsletterForm source="blog-article" />
+            </div>
           </article>
 
-          {/* Sticky Sidebar */}
+          {/* Desktop Floating Glass Table of Contents + Platform Walkthrough */}
           <aside className="lg:col-span-4 lg:sticky lg:top-24 space-y-6">
-            {tocHeadings.length > 0 && (
-              <nav
-                aria-label="Table of contents"
-                className="lg-card-warm rounded-3xl p-5 space-y-3"
-              >
-                <p className="font-display text-xs font-bold uppercase tracking-wider text-[#C2410C]">
-                  On this page
-                </p>
-                <ul className="space-y-2 text-sm">
-                  {tocHeadings.map((heading) => (
-                    <li key={heading.id}>
-                      <a
-                        href={`#${heading.id}`}
-                        className="text-[#44403C] hover:text-[#C2410C] transition-colors leading-snug block"
-                      >
-                        {heading.text}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            )}
+            <FloatingTableOfContents headings={tocHeadings} variant="desktop" />
 
-            <div className="lg-card rounded-3xl p-6 space-y-4">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#C2410C]">
+            <div className="blog-floating-glass-panel p-6 space-y-4 no-print">
+              <span className="lg-pill inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-semibold text-[#C2410C]">
                 VigilAMC Platform
-              </p>
-              <h2 className="font-display text-xl font-bold text-[#1C1917] leading-snug">
+              </span>
+              <h2 className="font-display text-xl font-bold text-[#1C1917] leading-snug tracking-tight">
                 Digitize your fire AMC registers
               </h2>
               <p className="text-sm text-[#44403C] leading-relaxed">
-                Run offline basement checklists, capture GPS-stamped photos, and prepare A4 inspection reports with a GST repair quote on your letterhead.
+                Run offline basement checklists, capture GPS-stamped photos, and prepare A4 Form B inspection reports with a GST repair quote on your letterhead.
               </p>
               <div className="flex flex-col gap-2.5 pt-1">
                 <a
@@ -381,75 +446,37 @@ export default function BlogArticlePage({ params }: BlogArticlePageProps) {
         </div>
       </section>
 
-      {/* Related Articles */}
+      {/* ====================================================================
+          RELATED ARTICLES — 3-COLUMN LIQUID GLASS CARDS
+          ==================================================================== */}
       {relatedPosts.length > 0 && (
-        <section className="py-12 sm:py-16 bg-[#FFF8F2]/60 border-t border-[#FED7AA]/50">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="font-display text-2xl font-bold text-[#1C1917]">
-                More from the VigilAMC Blog
-              </h2>
+        <section className="py-14 sm:py-20 bg-gradient-to-b from-[#FFF8F2]/65 to-[#FFFDFB] border-t border-[#FED7AA]/55 no-print">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-7">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1">
+                <span className="text-xs font-semibold text-[#C2410C]">
+                  Continue reading
+                </span>
+                <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1C1917] tracking-tight">
+                  Related fire-safety guides
+                </h2>
+              </div>
               <Link
                 href={blogHomeHref}
-                className="text-sm font-bold text-[#C2410C] hover:text-[#9A3412] inline-flex items-center gap-1"
+                className="btn-liquid-secondary inline-flex items-center gap-1.5 px-4 py-2 rounded-[14px] text-sm font-bold"
               >
-                <span>All articles</span>
+                <span>View all insights</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-7">
               {relatedPosts.map((related) => (
-                <article
+                <BlogArticleCard
                   key={related.slug}
-                  className="lg-card lg-card-interactive rounded-3xl overflow-hidden flex flex-col justify-between group"
-                >
-                  {related.coverImage && (
-                    <Link
-                      href={articleHref(related.slug)}
-                      className="block overflow-hidden border-b border-[#FED7AA]/60 bg-[#FFF8F2]"
-                    >
-                      <img
-                        src={related.coverImage}
-                        alt={related.coverImageAlt || related.title}
-                        width={1200}
-                        height={675}
-                        loading="lazy"
-                        decoding="async"
-                        className="w-full aspect-[16/9] object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                      />
-                    </Link>
-                  )}
-                  <div className="p-6 flex-1 flex flex-col justify-between gap-4">
-                    <div className="space-y-2.5">
-                      <div className="flex items-center gap-3 text-xs font-semibold text-[#57534E]">
-                        <span className="px-2.5 py-0.5 rounded-md bg-[#FFF4EC] text-[#C2410C]">
-                          {related.category}
-                        </span>
-                        <span>{formatDisplay(related.publishedAt)}</span>
-                        <span>{related.readingTime}</span>
-                      </div>
-                      <h3 className="font-display text-lg font-bold text-[#1C1917] leading-snug">
-                        <Link
-                          href={articleHref(related.slug)}
-                          className="hover:text-[#C2410C] transition-colors"
-                        >
-                          {related.title}
-                        </Link>
-                      </h3>
-                      <p className="text-sm text-[#44403C] leading-relaxed">
-                        {related.excerpt}
-                      </p>
-                    </div>
-                    <Link
-                      href={articleHref(related.slug)}
-                      className="inline-flex items-center gap-1.5 text-sm font-bold text-[#C2410C] hover:text-[#9A3412]"
-                    >
-                      <span>Read article</span>
-                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                    </Link>
-                  </div>
-                </article>
+                  post={related}
+                  href={articleHref(related.slug)}
+                />
               ))}
             </div>
           </div>
