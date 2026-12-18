@@ -92,7 +92,7 @@ export default function TechnicianAppPage() {
         />
 
         <div className="relative z-10 max-w-[1100px] mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#FED7AA] shadow-xs mb-5">
+          <div className="lg-pill inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#FED7AA] shadow-xs mb-5">
             <Smartphone className="w-4 h-4 text-[#EA580C]" aria-hidden="true" />
             <span className="text-xs sm:text-[13px] font-bold text-[#C2410C]">
               VigilAMC Field · Technician App
@@ -117,14 +117,14 @@ export default function TechnicianAppPage() {
           <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3.5">
             <Link
               href="/contact"
-              className="btn-flame w-full sm:w-auto min-h-[48px] px-7 py-3 rounded-2xl text-white font-bold text-[15px] inline-flex items-center justify-center gap-2 shadow-[0_12px_28px_-8px_rgba(194,65,12,0.45)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
+              className="btn-flame w-full sm:w-auto min-h-[50px] px-7 py-3.5 rounded-[15px] text-white font-semibold text-[15px] inline-flex items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
             >
               <span>Book a 15-min walkthrough</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
             <Link
               href="/technician"
-              className="btn-ghost-flame w-full sm:w-auto min-h-[48px] px-7 py-3 rounded-2xl font-bold text-[15px] inline-flex items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
+              className="btn-liquid-secondary w-full sm:w-auto min-h-[50px] px-7 py-3.5 rounded-[15px] font-semibold text-[15px] inline-flex items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
             >
               <Flame className="w-4 h-4" aria-hidden="true" />
               <span>Open Technician Web App</span>
@@ -162,8 +162,8 @@ export default function TechnicianAppPage() {
               const Icon = item.icon;
               return (
                 <AppleReveal key={item.title} delayMs={idx * 60}>
-                  <div className="h-full rounded-3xl bg-[#FFF8F2] border border-[#FED7AA]/80 p-6 sm:p-7 shadow-[0_12px_30px_-20px_rgba(28,25,23,0.12)] flex flex-col gap-3">
-                    <div className="w-11 h-11 rounded-2xl bg-white border border-[#FED7AA] flex items-center justify-center shadow-xs">
+                  <div className="lg-card-warm lg-card-interactive h-full rounded-3xl p-6 sm:p-7 flex flex-col gap-3">
+                    <div className="lg-icon-well w-11 h-11 rounded-2xl flex items-center justify-center">
                       <Icon className="w-5 h-5 text-[#EA580C]" aria-hidden="true" />
                     </div>
                     <h3 className="font-display text-lg sm:text-xl font-bold text-[#1C1917]">
@@ -203,13 +203,13 @@ export default function TechnicianAppPage() {
               const Icon = item.icon;
               return (
                 <AppleReveal key={item.step} delayMs={idx * 60}>
-                  <div className="h-full rounded-3xl bg-white border border-[#FED7AA]/80 p-6 sm:p-7 shadow-card flex flex-col justify-between gap-4">
+                  <div className="lg-card lg-card-interactive h-full rounded-3xl p-6 sm:p-7 flex flex-col justify-between gap-4">
                     <div>
                       <div className="flex items-center justify-between mb-4">
-                        <span className="inline-flex px-3 py-1 rounded-full bg-[#FFF0E6] border border-[#FED7AA] text-[#C2410C] text-xs font-extrabold tracking-wider">
+                        <span className="lg-pill inline-flex px-3 py-1 rounded-full text-[#C2410C] text-xs font-extrabold tracking-wider">
                           STEP {item.step}
                         </span>
-                        <span className="w-9 h-9 rounded-xl bg-[#FFF8F2] border border-[#FED7AA] flex items-center justify-center">
+                        <span className="lg-icon-well w-9 h-9 rounded-xl flex items-center justify-center">
                           <Icon className="w-4 h-4 text-[#EA580C]" aria-hidden="true" />
                         </span>
                       </div>

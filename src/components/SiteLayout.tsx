@@ -65,13 +65,25 @@ export function SiteLayout({ children }: SiteLayoutProps) {
     );
   }
 
+  const isInternalWorkspaceRoute =
+    pathname?.startsWith('/amc') ||
+    pathname?.startsWith('/assets') ||
+    pathname?.startsWith('/buildings') ||
+    pathname?.startsWith('/certificates') ||
+    pathname?.startsWith('/portal') ||
+    pathname?.startsWith('/reset-password') ||
+    pathname?.startsWith('/auth');
+
   const isLandingPage = pathname === '/';
+  const surfaceClass = isInternalWorkspaceRoute
+    ? ''
+    : isLandingPage
+    ? ' public-liquid-glass landing-liquid-glass'
+    : ' public-liquid-glass';
 
   return (
     <div
-      className={`min-h-screen flex flex-col bg-white text-[#1C1917] font-sans selection:bg-[#EA580C] selection:text-white w-full max-w-full overflow-x-clip${
-        isLandingPage ? ' landing-liquid-glass' : ''
-      }`}
+      className={`min-h-screen flex flex-col bg-white text-[#1C1917] font-sans selection:bg-[#EA580C] selection:text-white w-full max-w-full overflow-x-clip${surfaceClass}`}
     >
       <a
         href="#main-content"

@@ -236,11 +236,10 @@ export default function BlogArticlePage({ params }: BlogArticlePageProps) {
       />
 
       {/* Article Header */}
-      <section className="relative overflow-hidden bg-[#FFF8F2] border-b border-[#FED7AA]/60 py-10 sm:py-14">
-        <div
-          className="absolute -top-28 right-0 w-[420px] h-[280px] rounded-full ember-glow-plane"
-          aria-hidden="true"
-        />
+      <section
+        className="relative overflow-hidden border-b border-[#FED7AA]/60 py-10 sm:py-14"
+        style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #FFF8F2 100%)' }}
+      >
         <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
           <Link
             href={blogHomeHref}
@@ -252,7 +251,7 @@ export default function BlogArticlePage({ params }: BlogArticlePageProps) {
 
           <div className="max-w-3xl space-y-4">
             <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
-              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-[#FED7AA] text-[#C2410C]">
+              <span className="lg-pill inline-flex items-center gap-1 px-3 py-1 rounded-full text-[#C2410C]">
                 <Tag className="w-3.5 h-3.5" aria-hidden="true" />
                 {post.category}
               </span>
@@ -297,7 +296,7 @@ export default function BlogArticlePage({ params }: BlogArticlePageProps) {
           {/* Article Prose */}
           <article className="lg:col-span-8 space-y-8">
             {post.coverImage && (
-              <figure className="overflow-hidden rounded-2xl border border-[#FED7AA]/80 bg-[#FFF8F2]/60 shadow-[0_24px_60px_-28px_rgba(28,25,23,0.2)]">
+              <figure className="lg-image-frame overflow-hidden rounded-2xl bg-[#FFF8F2]/60">
                 <img
                   src={post.coverImage}
                   alt={post.coverImageAlt || post.title}
@@ -332,7 +331,7 @@ export default function BlogArticlePage({ params }: BlogArticlePageProps) {
             {tocHeadings.length > 0 && (
               <nav
                 aria-label="Table of contents"
-                className="rounded-2xl bg-[#FFF8F2] border border-[#FED7AA]/70 p-5 space-y-3"
+                className="lg-card-warm rounded-3xl p-5 space-y-3"
               >
                 <p className="font-display text-xs font-bold uppercase tracking-wider text-[#C2410C]">
                   On this page
@@ -352,7 +351,7 @@ export default function BlogArticlePage({ params }: BlogArticlePageProps) {
               </nav>
             )}
 
-            <div className="rounded-2xl bg-white border border-[#FED7AA]/80 p-6 shadow-[0_18px_40px_-22px_rgba(28,25,23,0.16)] space-y-4">
+            <div className="lg-card rounded-3xl p-6 space-y-4">
               <p className="text-xs font-bold uppercase tracking-wider text-[#C2410C]">
                 VigilAMC Platform
               </p>
@@ -365,14 +364,14 @@ export default function BlogArticlePage({ params }: BlogArticlePageProps) {
               <div className="flex flex-col gap-2.5 pt-1">
                 <a
                   href={`${SITE_CONFIG.SITE_URL}/contact`}
-                  className="btn-flame min-h-[44px] w-full rounded-xl text-white text-sm font-bold inline-flex items-center justify-center gap-1.5"
+                  className="btn-flame min-h-[46px] w-full rounded-[15px] text-white text-sm font-bold inline-flex items-center justify-center gap-1.5"
                 >
                   <span>Book a 15-min walkthrough</span>
                   <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
                 </a>
                 <a
                   href={`${SITE_CONFIG.SITE_URL}/sample-report`}
-                  className="min-h-[40px] w-full text-sm font-semibold text-[#C2410C] hover:text-[#9A3412] underline underline-offset-4 inline-flex items-center justify-center"
+                  className="btn-liquid-secondary min-h-[44px] w-full rounded-[15px] text-sm font-semibold inline-flex items-center justify-center"
                 >
                   Open the sample report
                 </a>
@@ -403,7 +402,7 @@ export default function BlogArticlePage({ params }: BlogArticlePageProps) {
               {relatedPosts.map((related) => (
                 <article
                   key={related.slug}
-                  className="rounded-2xl bg-white border border-[#FED7AA]/70 overflow-hidden flex flex-col justify-between shadow-sm hover:border-[#EA580C]/50 transition-colors group"
+                  className="lg-card lg-card-interactive rounded-3xl overflow-hidden flex flex-col justify-between group"
                 >
                   {related.coverImage && (
                     <Link

@@ -595,7 +595,7 @@ export default function PricingPage() {
         />
 
         <div className="relative z-10 max-w-4xl mx-auto text-center">
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/90 border border-[#FED7AA] text-[#C2410C] text-xs font-extrabold uppercase tracking-widest shadow-sm">
+          <div className="lg-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[#C2410C] text-xs font-extrabold uppercase tracking-widest">
             <Flame className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
             <span>Transparent INR Pricing</span>
           </div>
@@ -636,7 +636,7 @@ export default function PricingPage() {
               role="radiogroup"
               aria-label="Billing cycle"
               data-testid="billing-cycle-toggle"
-              className="inline-flex items-center p-1.5 rounded-2xl bg-[#FFF0E6] border border-[#FED7AA] shadow-sm"
+              className="lg-segmented inline-flex items-center p-1.5 rounded-2xl"
             >
               <button
                 type="button"
@@ -644,10 +644,10 @@ export default function PricingPage() {
                 aria-checked={billingCycle === 'monthly'}
                 data-testid="billing-monthly-btn"
                 onClick={() => setBillingCycle('monthly')}
-                className={`min-h-[44px] px-5 sm:px-6 py-2.5 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C] ${
+                className={`min-h-[44px] px-5 sm:px-6 py-2.5 text-xs sm:text-sm font-bold rounded-xl transition-all duration-300 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C] ${
                   billingCycle === 'monthly'
-                    ? 'bg-white text-[#1C1917] shadow-sm'
-                    : 'text-[#44403C] hover:text-[#1C1917]'
+                    ? 'lg-segment-active text-white'
+                    : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/80'
                 }`}
               >
                 Monthly
@@ -658,10 +658,10 @@ export default function PricingPage() {
                 aria-checked={billingCycle === 'yearly'}
                 data-testid="billing-yearly-btn"
                 onClick={() => setBillingCycle('yearly')}
-                className={`min-h-[44px] px-5 sm:px-6 py-2.5 text-xs sm:text-sm font-bold rounded-xl transition-all flex items-center gap-2 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C] ${
+                className={`min-h-[44px] px-5 sm:px-6 py-2.5 text-xs sm:text-sm font-bold rounded-xl transition-all duration-300 flex items-center gap-2 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C] ${
                   billingCycle === 'yearly'
-                    ? 'bg-[#EA580C] text-white shadow-md'
-                    : 'text-[#44403C] hover:text-[#1C1917]'
+                    ? 'lg-segment-active text-white'
+                    : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/80'
                 }`}
               >
                 <span>Yearly</span>
@@ -738,16 +738,16 @@ export default function PricingPage() {
                 key={plan.id}
                 data-testid={`plan-card-${plan.id}`}
                 onClick={() => setSelectedPlanId(plan.id)}
-                className={`relative rounded-3xl p-7 sm:p-8 flex flex-col justify-between transition-all cursor-pointer ${
+                className={`lg-card lg-card-interactive relative rounded-3xl p-7 sm:p-8 flex flex-col justify-between cursor-pointer ${
                   isPopular
-                    ? 'bg-white border-2 border-[#EA580C] shadow-[0_24px_60px_-20px_rgba(234,88,12,0.22)] ring-4 ring-[#EA580C]/10'
+                    ? '!border-[#C2410C]/55 ring-2 ring-[#C2410C]/15'
                     : isSelected
-                    ? 'glass-panel-dense bg-white border-2 border-[#FF8C42] shadow-card-hover'
-                    : 'glass-panel-dense bg-white border border-[#FED7AA]/80 shadow-card hover:border-[#EA580C]/50 hover:shadow-card-hover'
+                    ? '!border-[#EA580C]/55'
+                    : ''
                 }`}
               >
                 {isPopular && (
-                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-gradient-to-r from-[#EA580C] to-[#C2410C] text-white text-[11px] font-extrabold uppercase tracking-wider shadow-md flex items-center gap-1.5 whitespace-nowrap">
+                  <div className="lg-segment-active absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full text-white text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 whitespace-nowrap">
                     <Sparkles className="w-3 h-3" aria-hidden="true" />
                     <span>Most Popular</span>
                   </div>
@@ -949,10 +949,10 @@ export default function PricingPage() {
                       e.stopPropagation();
                       void handleSelectPlanForCheckout(plan.id);
                     }}
-                    className={`w-full min-h-[48px] py-3 px-4 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] ${
+                    className={`w-full min-h-[50px] py-3 px-4 rounded-[15px] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] ${
                       isPopular
-                        ? 'bg-[#EA580C] hover:bg-[#C2410C] active:bg-[#9A3412] text-white shadow-[0_8px_24px_-6px_rgba(234,88,12,0.45)]'
-                        : 'bg-[#FFF4EC] hover:bg-[#EA580C] text-[#C2410C] hover:text-white border border-[#FED7AA] hover:border-[#EA580C]'
+                        ? 'btn-flame text-white'
+                        : 'btn-liquid-secondary'
                     }`}
                   >
                     {isLoadingThisPlan ? (
@@ -986,13 +986,13 @@ export default function PricingPage() {
         ============================================================ */}
         <div
           data-testid="coupon-summary-panel"
-          className="mt-12 relative rounded-3xl glass-panel-dense bg-[#FFF8F2]/90 border border-[#FED7AA] p-6 sm:p-8 shadow-elevated overflow-hidden"
+          className="lg-card-warm mt-12 relative rounded-3xl p-6 sm:p-8 overflow-hidden"
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Left: Coupon Input & Controls */}
             <div className="lg:col-span-7 space-y-4">
               <div className="flex items-center gap-2">
-                <span className="w-9 h-9 rounded-xl bg-[#FFF0E6] border border-[#FED7AA] flex items-center justify-center text-[#EA580C]">
+                <span className="lg-icon-well w-9 h-9 rounded-xl flex items-center justify-center text-[#EA580C]">
                   <TicketPercent className="w-5 h-5" aria-hidden="true" />
                 </span>
                 <div>
@@ -1015,10 +1015,10 @@ export default function PricingPage() {
                     key={plan.id}
                     type="button"
                     onClick={() => setSelectedPlanId(plan.id)}
-                    className={`min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    className={`min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all duration-300 cursor-pointer ${
                       selectedPlanId === plan.id
-                        ? 'bg-[#EA580C] text-white shadow-xs'
-                        : 'bg-white text-[#44403C] border border-[#FED7AA] hover:border-[#EA580C] hover:text-[#C2410C]'
+                        ? 'lg-segment-active text-white'
+                        : 'lg-pill text-[#44403C] hover:text-[#C2410C]'
                     }`}
                   >
                     {plan.name}
@@ -1049,7 +1049,7 @@ export default function PricingPage() {
                     placeholder="Enter coupon code (e.g. LAUNCH20)"
                     autoComplete="off"
                     aria-label="Coupon code"
-                    className="w-full min-h-[46px] pl-10 pr-4 py-2.5 rounded-xl bg-white border border-[#FED7AA] text-sm font-mono font-bold tracking-wider uppercase text-[#1C1917] placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#EA580C] focus:border-transparent disabled:opacity-60"
+                    className="lg-input w-full min-h-[46px] pl-10 pr-4 py-2.5 rounded-[14px] text-sm font-mono font-bold tracking-wider uppercase text-[#1C1917] placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-[#64748B] disabled:opacity-60"
                   />
                 </div>
 
@@ -1058,7 +1058,7 @@ export default function PricingPage() {
                     type="submit"
                     data-testid="apply-coupon-btn"
                     disabled={couponLoading || !couponInput.trim()}
-                    className="min-h-[46px] px-6 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] active:bg-[#9A3412] disabled:opacity-55 text-white text-sm font-bold shadow-sm transition-all inline-flex items-center justify-center gap-2 cursor-pointer"
+                    className="btn-flame min-h-[46px] px-6 py-2.5 rounded-[15px] disabled:opacity-55 text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
                   >
                     {couponLoading ? (
                       <>
@@ -1117,7 +1117,7 @@ export default function PricingPage() {
             </div>
 
             {/* Right: Live Payable Breakdown Card */}
-            <div className="lg:col-span-5 bg-white rounded-2xl border border-[#FED7AA] p-5 sm:p-6 shadow-sm space-y-4">
+            <div className="lg-card lg:col-span-5 rounded-2xl p-5 sm:p-6 space-y-4">
               <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#FED7AA]/50">
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-wider text-[#C2410C]">
@@ -1190,7 +1190,7 @@ export default function PricingPage() {
                 data-testid="summary-checkout-btn"
                 disabled={checkoutLoadingPlan !== null}
                 onClick={() => void handleSelectPlanForCheckout(selectedPlanId)}
-                className="w-full min-h-[46px] py-2.5 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] active:bg-[#9A3412] disabled:opacity-60 text-white font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className="btn-flame w-full min-h-[48px] py-2.5 px-4 rounded-[15px] disabled:opacity-60 text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
               >
                 {checkoutLoadingPlan === selectedPlanId ? (
                   <>
@@ -1217,7 +1217,7 @@ export default function PricingPage() {
       <section className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 bg-[#FFF8F2] border-y border-[#FED7AA]/60">
         <div className="max-w-6xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-10">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[#FED7AA] text-[#C2410C] text-[11px] font-bold uppercase tracking-wider">
+            <span className="lg-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[#C2410C] text-[11px] font-bold uppercase tracking-wider">
               Side-by-Side Breakdown
             </span>
             <h2 className="font-display text-2xl sm:text-3xl font-black text-[#1C1917] tracking-tight mt-3">
@@ -1228,7 +1228,7 @@ export default function PricingPage() {
             </p>
           </div>
 
-          <div className="overflow-x-auto rounded-3xl bg-white border border-[#FED7AA] shadow-card">
+          <div className="lg-card overflow-x-auto rounded-3xl">
             <table
               data-testid="pricing-comparison-table"
               className="w-full min-w-[640px] text-left text-xs sm:text-sm border-collapse"
@@ -1284,7 +1284,7 @@ export default function PricingPage() {
           </div>
 
           {/* Monthly Report Reset Notice */}
-          <div className="mt-5 flex items-center justify-center gap-2 text-xs sm:text-sm text-[#44403C] bg-white border border-[#FED7AA]/80 rounded-2xl px-4 py-3 shadow-xs">
+          <div className="lg-card mt-5 flex items-center justify-center gap-2 text-xs sm:text-sm text-[#44403C] rounded-2xl px-4 py-3">
             <RefreshCw
               className="w-4 h-4 text-[#EA580C] shrink-0"
               aria-hidden="true"
@@ -1460,7 +1460,7 @@ export default function PricingPage() {
               <div className="flex flex-col sm:flex-row gap-3 pt-1">
                 <Link
                   href="/dashboard"
-                  className="flex-1 min-h-[46px] py-2.5 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition-colors"
+                  className="btn-flame flex-1 min-h-[46px] py-2.5 px-4 rounded-[15px] text-white text-sm font-bold flex items-center justify-center gap-2"
                 >
                   <span>Open Agency Dashboard</span>
                   <ArrowRight className="w-4 h-4" />
@@ -1471,7 +1471,7 @@ export default function PricingPage() {
                   )}&body=${encodeURIComponent(
                     `Account: ${sessionUser?.email || preparedCheckout.userId}\nPlan: ${getSubscriptionPlan(preparedCheckout.planId).name}\nBilling Cycle: ${preparedCheckout.billingCycle}\nOriginal Amount: ${formatInr(preparedCheckout.baseAmount)}\nCoupon: ${preparedCheckout.appliedCoupon?.code || 'None'}\nFinal Payable: ${formatInr(preparedCheckout.finalAmount)}`
                   )}`}
-                  className="min-h-[46px] py-2.5 px-4 rounded-xl bg-white hover:bg-[#FFF4EC] border border-[#FED7AA] text-[#1C1917] text-sm font-bold flex items-center justify-center gap-2 transition-colors"
+                  className="btn-liquid-secondary min-h-[46px] py-2.5 px-4 rounded-[15px] text-sm font-bold flex items-center justify-center gap-2"
                 >
                   <Mail className="w-4 h-4 text-[#EA580C]" />
                   <span>Request GST Invoice</span>

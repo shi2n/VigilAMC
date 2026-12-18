@@ -74,7 +74,7 @@ export function HowItWorksContent({ embedded = false }: { embedded?: boolean }) 
       <section className="py-16 sm:py-24 bg-white border-y border-[#E7E5E4]">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           <AppleReveal className="lg:col-span-5 space-y-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF8F2] border border-[#FED7AA] text-xs font-extrabold text-[#C2410C]">
+            <div className="lg-pill inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold text-[#C2410C]">
               <span>STEP 01 · SET UP</span>
             </div>
             <h2 className="font-sans font-bold text-[30px] sm:text-[40px] leading-[1.1] tracking-[-0.03em] text-[#1C1917]">
@@ -174,7 +174,7 @@ export function HowItWorksContent({ embedded = false }: { embedded?: boolean }) 
                 </div>
               </div>
               <div className="sm:col-span-6 space-y-4">
-                <div className="rounded-2xl bg-white border border-[#FED7AA] p-3 shadow-sm">
+                <div className="lg-card rounded-2xl p-3">
                   <div className="relative aspect-[16/10] w-full rounded-xl overflow-hidden bg-[#FFF8F2]">
                     <Image
                       src={sceneGps}
@@ -193,7 +193,7 @@ export function HowItWorksContent({ embedded = false }: { embedded?: boolean }) 
                   </div>
                 </div>
 
-                <div className="rounded-2xl bg-white border border-[#E7E5E4] p-4 space-y-2 text-xs">
+                <div className="lg-card rounded-2xl p-4 space-y-2 text-xs">
                   <div className="font-bold text-[#1C1917] flex items-center justify-between">
                     <span>Live Office Status Sync</span>
                     <span className="px-2 py-0.5 rounded-full bg-[#D1FAE5] text-[#065F46] font-bold">
@@ -209,7 +209,7 @@ export function HowItWorksContent({ embedded = false }: { embedded?: boolean }) 
           </AppleReveal>
 
           <AppleReveal className="lg:col-span-5 space-y-4 order-1 lg:order-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-[#FED7AA] text-xs font-extrabold text-[#C2410C]">
+            <div className="lg-pill inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold text-[#C2410C]">
               <span>STEP 02 · INSPECT</span>
             </div>
             <h2 className="font-sans font-bold text-[30px] sm:text-[40px] leading-[1.1] tracking-[-0.03em] text-[#1C1917]">
@@ -241,7 +241,7 @@ export function HowItWorksContent({ embedded = false }: { embedded?: boolean }) 
       <section className="py-16 sm:py-24 bg-white border-b border-[#E7E5E4]">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           <AppleReveal className="lg:col-span-5 space-y-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF8F2] border border-[#FED7AA] text-xs font-extrabold text-[#C2410C]">
+            <div className="lg-pill inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold text-[#C2410C]">
               <span>STEP 03 · REPORT &amp; RELAX</span>
             </div>
             <h2 className="font-sans font-bold text-[30px] sm:text-[40px] leading-[1.1] tracking-[-0.03em] text-[#1C1917]">
@@ -253,7 +253,7 @@ export function HowItWorksContent({ embedded = false }: { embedded?: boolean }) 
             <div className="pt-2">
               <Link
                 href="/sample-report"
-                className="inline-flex items-center gap-2 text-sm font-bold text-[#C2410C] hover:text-[#9A3412] underline underline-offset-4"
+                className="btn-liquid-secondary min-h-[46px] inline-flex items-center gap-2 px-5 py-2.5 rounded-[15px] text-sm font-bold text-[#C2410C]"
               >
                 <span>Open the sample report</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -338,9 +338,9 @@ export function HowItWorksContent({ embedded = false }: { embedded?: boolean }) 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {FIRST_WEEK.map((item, idx) => (
               <AppleReveal key={item.day} delayMs={idx * 55}>
-                <div className="h-full rounded-2xl bg-white border border-[#FED7AA]/80 p-6 shadow-[0_12px_30px_-20px_rgba(28,25,23,0.12)] flex flex-col justify-between">
+                <div className="lg-card lg-card-interactive h-full rounded-2xl p-6 flex flex-col justify-between">
                   <div>
-                    <span className="inline-flex px-3 py-1 rounded-full bg-[#C2410C] text-white text-xs font-bold">
+                    <span className="lg-step-badge inline-flex px-3 py-1 rounded-full text-xs font-bold">
                       {item.day}
                     </span>
                     <h3 className="mt-4 font-sans font-bold text-lg text-[#1C1917]">
@@ -356,7 +356,7 @@ export function HowItWorksContent({ embedded = false }: { embedded?: boolean }) 
           </div>
 
           {/* Honest Statutory Responsibility Note */}
-          <div className="mt-10 max-w-[900px] mx-auto rounded-2xl bg-white border border-[#FED7AA] p-5 flex items-start gap-3 text-xs sm:text-[13px] text-[#44403C]">
+          <div className="lg-card mt-10 max-w-[900px] mx-auto rounded-2xl p-5 flex items-start gap-3 text-xs sm:text-[13px] text-[#44403C]">
             <AlertTriangle className="w-5 h-5 text-[#C2410C] shrink-0 mt-0.5" aria-hidden="true" />
             <p className="leading-relaxed">
               <strong className="text-[#1C1917]">Statutory Responsibility Note:</strong> VigilAMC prepares inspection reports aligned with IS 2190 and NBC 2016 Part 4 from your GPS field visits. It is not a fire NOC or government certificate. Your licensed fire-safety agency signs and stamps final statutory submissions.

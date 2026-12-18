@@ -14,36 +14,45 @@ export const metadata: Metadata = {
 
 export default function CookiePolicyPage() {
   return (
-    <div className="w-full bg-white py-16 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-4xl mx-auto space-y-8">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-[#C2410C] transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to Home</span>
-        </Link>
+    <div className="w-full bg-white text-[#1C1917]">
+      <section
+        className="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-b border-[#FED7AA]/60"
+        style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #FFF8F2 100%)' }}
+      >
+        <div className="max-w-4xl mx-auto space-y-5">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-xs font-semibold text-[#44403C] hover:text-[#C2410C] transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back to Home</span>
+          </Link>
 
-        {/* Page Header */}
-        <div className="border-b border-slate-200 pb-6">
-          <span className="text-xs uppercase font-extrabold tracking-widest text-[#C2410C] bg-ocean-50 px-3 py-1 rounded-full border border-ocean-200">
-            Privacy &amp; Data Transparency
-          </span>
-          <h1 className="text-3xl sm:text-4xl font-black text-[#1C1917] mt-3">
-            Cookie Policy
-          </h1>
-          <p className="text-xs text-slate-500 mt-2">
-            Last updated: 12 October 2026
-          </p>
+          {/* Page Header */}
+          <div className="space-y-2.5">
+            <span className="lg-pill inline-flex text-xs uppercase font-extrabold tracking-widest text-[#C2410C] px-3.5 py-1.5 rounded-full">
+              Privacy &amp; Data Transparency
+            </span>
+            <h1 className="font-sans text-3xl sm:text-5xl font-bold text-[#1C1917] tracking-[-0.03em] leading-[1.08]">
+              Cookie Policy
+            </h1>
+            <p className="text-xs sm:text-sm text-[#57534E]">
+              Last updated: 12 October 2026
+            </p>
+          </div>
         </div>
+      </section>
 
+      <div className="max-w-4xl mx-auto py-12 sm:py-16 px-4 sm:px-6 lg:px-8 space-y-8">
         {/* Direct Transparency Summary */}
-        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 leading-relaxed">
+        <div className="lg-card p-5 rounded-3xl text-[#1C1917] text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 leading-relaxed">
           <div className="flex items-start gap-3">
-            <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+            <span className="lg-icon-well w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-5 h-5 text-[#059669]" />
+            </span>
             <div>
-              <strong className="font-bold">No Third-Party Advertising or Tracking Cookies:</strong>
-              <p className="mt-0.5 text-emerald-900">
+              <strong className="font-bold text-[#1C1917]">No Third-Party Advertising or Tracking Cookies:</strong>
+              <p className="mt-0.5 text-[#44403C]">
                 VigilAMC does <strong>not</strong> use advertising cookies, marketing pixels (such as Meta Pixel), cross-site tracking scripts, or profiling analytics. We only use strictly necessary session cookies required for authenticated agency access, and browser local storage for user preferences. You can review or adjust your granular cookie preferences at any time.
               </p>
             </div>
@@ -54,7 +63,7 @@ export default function CookiePolicyPage() {
         </div>
 
         {/* Table of Contents */}
-        <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200">
+        <div className="lg-card-warm p-6 rounded-3xl">
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
             Table of Contents
           </h2>
@@ -131,7 +140,7 @@ export default function CookiePolicyPage() {
               The table below outlines the exact cookies and local storage items used across VigilAMC:
             </p>
 
-            <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <div className="lg-card overflow-x-auto rounded-2xl">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-100 text-slate-700 uppercase font-bold text-[10px] border-b border-slate-200">
                   <tr>
@@ -277,7 +286,7 @@ export default function CookiePolicyPage() {
             <p>
               We may revise this Cookie Policy if we introduce new essential platform capabilities. Any updates will appear on this page with a revised &ldquo;Last updated&rdquo; timestamp.
             </p>
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
+            <div className="lg-card-warm p-5 rounded-2xl text-xs space-y-2">
               <p className="font-bold text-slate-900">VigilAMC Technologies</p>
               <p className="text-slate-600">Founder: Shaizan</p>
               <p className="text-slate-600">Location: New Delhi 110092, India</p>

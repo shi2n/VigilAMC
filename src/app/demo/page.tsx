@@ -268,32 +268,15 @@ export default function DemoPage() {
       className="min-h-screen bg-[#FFF8F2] text-[#1C1917] flex flex-col selection:bg-orange-100 selection:text-orange-900"
     >
       {/* ============================================================ */}
-      {/* HEADER BAR — VigilAMC Guided Tour Header */}
+      {/* GUIDED TOUR SUB-BAR (sits cleanly below unified CorporateHeader) */}
       {/* ============================================================ */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#DCE7F2] px-4 sm:px-8 py-3.5 shadow-xs">
+      <div className="bg-white/85 backdrop-blur-md border-b border-[#FED7AA]/60 px-4 sm:px-8 py-3.5 shadow-xs">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3">
-          {/* Brand & Demo Pill */}
+          {/* Demo Pill */}
           <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-2.5 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C] rounded-lg"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/brand/logo-tile-192.png"
-                alt="VigilAMC Logo"
-                width={32}
-                height={32}
-                className="w-8 h-8 object-cover rounded-lg shadow-xs transition-transform group-hover:scale-105"
-              />
-              <span className="font-extrabold text-base sm:text-lg text-[#1C1917] tracking-tight">
-                Vigil<span className="text-[#FF8C42]">AMC</span>
-              </span>
-            </Link>
-
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FFF0E6] border border-[#FED7AA] text-[#C2410C] text-[11px] font-bold uppercase tracking-wider">
+            <span className="lg-pill inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[#C2410C] text-[11px] font-bold uppercase tracking-wider">
               <span className="w-1.5 h-1.5 rounded-full bg-[#EA580C] animate-pulse" />
-              Demo Data · Interactive Tour
+              Interactive Product Tour · Demo Data
             </span>
           </div>
 
@@ -303,14 +286,14 @@ export default function DemoPage() {
               type="button"
               onClick={() => setCurrentStep((s) => Math.max(1, s - 1))}
               disabled={currentStep === 1}
-              className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[#DCE7F2] bg-white hover:bg-stone-50 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-[#44403C] flex items-center gap-1 transition-colors"
+              className="btn-liquid-secondary min-h-[38px] px-3.5 py-1.5 rounded-[14px] disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold flex items-center gap-1 cursor-pointer"
               aria-label="Previous tour step"
             >
               <ChevronLeft className="w-4 h-4" />
               <span className="hidden sm:inline">Back</span>
             </button>
 
-            <div className="text-xs font-extrabold text-[#1C1917] px-2">
+            <div className="text-xs font-extrabold text-[#1C1917] px-2 tabular-nums">
               Step {currentStep} of 6
             </div>
 
@@ -318,7 +301,7 @@ export default function DemoPage() {
               type="button"
               onClick={() => setCurrentStep((s) => Math.min(6, s + 1))}
               disabled={currentStep === 6}
-              className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-white flex items-center gap-1 shadow-xs transition-colors"
+              className="btn-flame min-h-[38px] px-4 py-1.5 rounded-[14px] disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-white flex items-center gap-1 cursor-pointer"
               aria-label="Next tour step"
             >
               <span className="hidden sm:inline">Next Step</span>
@@ -328,7 +311,7 @@ export default function DemoPage() {
         </div>
 
         {/* Stepper Progress Bar & Dots */}
-        <div className="max-w-7xl mx-auto mt-3 pt-2 border-t border-[#F0E4D8]/60 overflow-x-auto scrollbar-none">
+        <div className="max-w-7xl mx-auto mt-3 pt-2 border-t border-[#FED7AA]/50 overflow-x-auto scrollbar-none">
           <div className="flex items-center justify-between min-w-[620px] gap-2 py-1">
             {tourSteps.map((step) => {
               const isActive = currentStep === step.number;
@@ -338,18 +321,18 @@ export default function DemoPage() {
                   key={step.number}
                   type="button"
                   onClick={() => setCurrentStep(step.number)}
-                  className={`flex-1 flex items-center gap-2 text-left p-1.5 rounded-xl transition-all ${
+                  className={`flex-1 flex items-center gap-2 text-left p-1.5 rounded-xl transition-all duration-300 cursor-pointer ${
                     isActive
-                      ? 'bg-[#FFF0E6] border border-[#FED7AA] shadow-xs'
+                      ? 'lg-pill'
                       : 'hover:bg-white/80'
                   }`}
                 >
                   <div
                     className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-extrabold shrink-0 ${
                       isActive
-                        ? 'bg-[#EA580C] text-white shadow-xs'
+                        ? 'bg-[#C2410C] text-white shadow-xs'
                         : isPast
-                        ? 'bg-emerald-600 text-white'
+                        ? 'bg-[#059669] text-white'
                         : 'bg-stone-200 text-stone-600'
                     }`}
                   >
@@ -372,7 +355,7 @@ export default function DemoPage() {
             })}
           </div>
         </div>
-      </header>
+      </div>
 
       {/* ============================================================ */}
       {/* MAIN CONTENT AREA */}
@@ -384,7 +367,7 @@ export default function DemoPage() {
         {currentStep === 1 && (
           <section className="space-y-6" data-testid="demo-step-1">
             {/* Step Introduction Card */}
-            <div className="glass-panel p-5 sm:p-6 rounded-2xl bg-white/80 border border-[#DCE7F2] shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div className="glass-panel p-5 sm:p-6 rounded-2xl bg-white/80 border border-[#FED7AA]/70 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
               <div>
                 <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#EA580C] uppercase tracking-wider mb-1">
                   <Sparkles className="w-3.5 h-3.5" />
@@ -401,7 +384,7 @@ export default function DemoPage() {
               <button
                 type="button"
                 onClick={() => setCurrentStep(2)}
-                className="shrink-0 px-4 py-2 bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 transition-colors"
+                className="btn-flame shrink-0 px-4 py-2 text-white text-xs font-bold rounded-[14px] flex items-center gap-1.5 cursor-pointer"
               >
                 <span>Continue to Step 2</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -410,7 +393,7 @@ export default function DemoPage() {
 
             {/* Stat Counters */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-              <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#DCE7F2] shadow-xs">
+              <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#FED7AA]/70 shadow-xs">
                 <div className="text-xs font-bold text-[#57534E] uppercase tracking-wider">
                   Assets Tracked
                 </div>
@@ -422,7 +405,7 @@ export default function DemoPage() {
                 </div>
               </div>
 
-              <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#DCE7F2] shadow-xs">
+              <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#FED7AA]/70 shadow-xs">
                 <div className="text-xs font-bold text-[#57534E] uppercase tracking-wider">
                   Overall Compliance
                 </div>
@@ -432,7 +415,7 @@ export default function DemoPage() {
                 <div className="text-[11px] text-[#57534E] mt-1">IS 2190 &amp; Form-B Standard</div>
               </div>
 
-              <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#DCE7F2] shadow-xs">
+              <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#FED7AA]/70 shadow-xs">
                 <div className="text-xs font-bold text-[#57534E] uppercase tracking-wider">
                   Due in 30 Days
                 </div>
@@ -444,7 +427,7 @@ export default function DemoPage() {
                 </div>
               </div>
 
-              <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#DCE7F2] shadow-xs">
+              <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#FED7AA]/70 shadow-xs">
                 <div className="text-xs font-bold text-[#57534E] uppercase tracking-wider">
                   Overdue Equipment
                 </div>
@@ -480,7 +463,7 @@ export default function DemoPage() {
                         className={`w-full text-left p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer ${
                           isSelected
                             ? 'bg-white border-[#EA580C] ring-2 ring-[#EA580C]/20 shadow-md'
-                            : 'bg-white/80 border-[#DCE7F2] hover:bg-white hover:border-stone-300 shadow-xs'
+                            : 'bg-white/80 border-[#FED7AA]/70 hover:bg-white hover:border-stone-300 shadow-xs'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-3">
@@ -521,7 +504,7 @@ export default function DemoPage() {
                 </div>
 
                 {/* Expiry Radar Filter Strip */}
-                <div className="bg-white p-5 rounded-2xl border border-[#DCE7F2] space-y-3 shadow-xs">
+                <div className="bg-white p-5 rounded-2xl border border-[#FED7AA]/70 space-y-3 shadow-xs">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="text-xs font-bold text-[#1C1917] uppercase tracking-wider flex items-center gap-2">
                       <Clock className="w-4 h-4 text-[#EA580C]" />
@@ -583,7 +566,7 @@ export default function DemoPage() {
                   Site Compliance Profile
                 </div>
 
-                <div className="bg-white p-5 sm:p-6 rounded-2xl border border-[#DCE7F2] shadow-sm space-y-5">
+                <div className="bg-white p-5 sm:p-6 rounded-2xl border border-[#FED7AA]/70 shadow-sm space-y-5">
                   <div>
                     <span className="text-[11px] font-bold text-[#EA580C] uppercase tracking-wider">
                       Selected Property
@@ -667,7 +650,7 @@ export default function DemoPage() {
         {/* ============================================================ */}
         {currentStep === 2 && (
           <section className="space-y-6" data-testid="demo-step-2">
-            <div className="glass-panel p-5 sm:p-6 rounded-2xl bg-white/80 border border-[#DCE7F2] shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div className="glass-panel p-5 sm:p-6 rounded-2xl bg-white/80 border border-[#FED7AA]/70 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
               <div>
                 <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#EA580C] uppercase tracking-wider mb-1">
                   <Smartphone className="w-3.5 h-3.5" />
@@ -685,7 +668,7 @@ export default function DemoPage() {
                 <button
                   type="button"
                   onClick={() => setCurrentStep(1)}
-                  className="px-3.5 py-2 border border-[#DCE7F2] bg-white text-xs font-bold rounded-xl text-[#44403C] hover:bg-stone-50"
+                  className="px-3.5 py-2 border border-[#FED7AA]/70 bg-white text-xs font-bold rounded-xl text-[#44403C] hover:bg-stone-50"
                 >
                   Back
                 </button>
@@ -702,7 +685,7 @@ export default function DemoPage() {
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
               {/* Left Column: Dispatch Panel */}
-              <div className="bg-white p-6 rounded-2xl border border-[#DCE7F2] shadow-sm space-y-5">
+              <div className="bg-white p-6 rounded-2xl border border-[#FED7AA]/70 shadow-sm space-y-5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-[#EA580C] uppercase tracking-wider">
                     Work Order #WO-2026-8812
@@ -867,7 +850,7 @@ export default function DemoPage() {
         {/* ============================================================ */}
         {currentStep === 3 && (
           <section className="space-y-6" data-testid="demo-step-3">
-            <div className="glass-panel p-5 sm:p-6 rounded-2xl bg-white/80 border border-[#DCE7F2] shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div className="glass-panel p-5 sm:p-6 rounded-2xl bg-white/80 border border-[#FED7AA]/70 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
               <div>
                 <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#EA580C] uppercase tracking-wider mb-1">
                   <Camera className="w-3.5 h-3.5" />
@@ -885,7 +868,7 @@ export default function DemoPage() {
                 <button
                   type="button"
                   onClick={() => setCurrentStep(2)}
-                  className="px-3.5 py-2 border border-[#DCE7F2] bg-white text-xs font-bold rounded-xl text-[#44403C] hover:bg-stone-50"
+                  className="px-3.5 py-2 border border-[#FED7AA]/70 bg-white text-xs font-bold rounded-xl text-[#44403C] hover:bg-stone-50"
                 >
                   Back
                 </button>
@@ -902,7 +885,7 @@ export default function DemoPage() {
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
               {/* Left Column: Interactive Field Checklist */}
-              <div className="bg-white p-6 rounded-2xl border border-[#DCE7F2] shadow-sm space-y-5">
+              <div className="bg-white p-6 rounded-2xl border border-[#FED7AA]/70 shadow-sm space-y-5">
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="text-xs font-bold text-[#EA580C] uppercase tracking-wider">
@@ -962,7 +945,7 @@ export default function DemoPage() {
               </div>
 
               {/* Right Column: GPS Stamped Photo Proof Card */}
-              <div className="bg-white p-6 rounded-2xl border border-[#DCE7F2] shadow-sm space-y-4">
+              <div className="bg-white p-6 rounded-2xl border border-[#FED7AA]/70 shadow-sm space-y-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-[#1C1917] uppercase tracking-wider flex items-center gap-2">
                     <MapPin className="w-4 h-4 text-[#EA580C]" />
@@ -1034,7 +1017,7 @@ export default function DemoPage() {
         {/* ============================================================ */}
         {currentStep === 4 && (
           <section className="space-y-6" data-testid="demo-step-4">
-            <div className="glass-panel p-5 sm:p-6 rounded-2xl bg-white/80 border border-[#DCE7F2] shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div className="glass-panel p-5 sm:p-6 rounded-2xl bg-white/80 border border-[#FED7AA]/70 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
               <div>
                 <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#EA580C] uppercase tracking-wider mb-1">
                   <FileText className="w-3.5 h-3.5" />
@@ -1052,7 +1035,7 @@ export default function DemoPage() {
                 <button
                   type="button"
                   onClick={() => setCurrentStep(3)}
-                  className="px-3.5 py-2 border border-[#DCE7F2] bg-white text-xs font-bold rounded-xl text-[#44403C] hover:bg-stone-50"
+                  className="px-3.5 py-2 border border-[#FED7AA]/70 bg-white text-xs font-bold rounded-xl text-[#44403C] hover:bg-stone-50"
                 >
                   Back
                 </button>
@@ -1068,7 +1051,7 @@ export default function DemoPage() {
             </div>
 
             {/* Report Pagination & Page Navigation */}
-            <div className="bg-white p-6 sm:p-8 rounded-2xl border border-[#DCE7F2] shadow-md space-y-6">
+            <div className="bg-white p-6 sm:p-8 rounded-2xl border border-[#FED7AA]/70 shadow-md space-y-6">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-4 border-b border-stone-200">
                 <div className="flex items-center gap-2">
                   <FileText className="w-5 h-5 text-[#EA580C]" />
@@ -1314,7 +1297,7 @@ export default function DemoPage() {
         {/* ============================================================ */}
         {currentStep === 5 && (
           <section className="space-y-6" data-testid="demo-step-5">
-            <div className="glass-panel p-5 sm:p-6 rounded-2xl bg-white/80 border border-[#DCE7F2] shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div className="glass-panel p-5 sm:p-6 rounded-2xl bg-white/80 border border-[#FED7AA]/70 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
               <div>
                 <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#EA580C] uppercase tracking-wider mb-1">
                   <ShieldCheck className="w-3.5 h-3.5" />
@@ -1332,7 +1315,7 @@ export default function DemoPage() {
                 <button
                   type="button"
                   onClick={() => setCurrentStep(4)}
-                  className="px-3.5 py-2 border border-[#DCE7F2] bg-white text-xs font-bold rounded-xl text-[#44403C] hover:bg-stone-50"
+                  className="px-3.5 py-2 border border-[#FED7AA]/70 bg-white text-xs font-bold rounded-xl text-[#44403C] hover:bg-stone-50"
                 >
                   Back
                 </button>
@@ -1348,7 +1331,7 @@ export default function DemoPage() {
             </div>
 
             {/* Simulated Client Portal Interface */}
-            <div className="bg-white p-6 sm:p-8 rounded-2xl border border-[#DCE7F2] shadow-sm space-y-6">
+            <div className="bg-white p-6 sm:p-8 rounded-2xl border border-[#FED7AA]/70 shadow-sm space-y-6">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-4 border-b border-stone-100">
                 <div>
                   <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full uppercase">
@@ -1417,7 +1400,7 @@ export default function DemoPage() {
         {/* ============================================================ */}
         {currentStep === 6 && (
           <section className="space-y-6" data-testid="demo-step-6">
-            <div className="glass-panel p-5 sm:p-6 rounded-2xl bg-white/80 border border-[#DCE7F2] shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div className="glass-panel p-5 sm:p-6 rounded-2xl bg-white/80 border border-[#FED7AA]/70 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
               <div>
                 <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#EA580C] uppercase tracking-wider mb-1">
                   <ShieldCheck className="w-3.5 h-3.5" />
@@ -1435,7 +1418,7 @@ export default function DemoPage() {
                 <button
                   type="button"
                   onClick={() => setCurrentStep(5)}
-                  className="px-3.5 py-2 border border-[#DCE7F2] bg-white text-xs font-bold rounded-xl text-[#44403C] hover:bg-stone-50"
+                  className="px-3.5 py-2 border border-[#FED7AA]/70 bg-white text-xs font-bold rounded-xl text-[#44403C] hover:bg-stone-50"
                 >
                   Back
                 </button>
@@ -1452,7 +1435,7 @@ export default function DemoPage() {
             {/* Verification Lookup & Result Card */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
               {/* Left Column: Tag Selector & Input */}
-              <div className="bg-white p-6 rounded-2xl border border-[#DCE7F2] shadow-sm space-y-4">
+              <div className="bg-white p-6 rounded-2xl border border-[#FED7AA]/70 shadow-sm space-y-4">
                 <div>
                   <label htmlFor="verify-tag" className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-1.5">
                     Enter Asset Tag ID
@@ -1464,7 +1447,7 @@ export default function DemoPage() {
                       value={verifyTagInput}
                       onChange={(e) => setVerifyTagInput(e.target.value)}
                       placeholder="e.g. EXT-01"
-                      className="flex-1 min-h-[44px] px-3.5 py-2 text-sm font-mono font-bold text-[#1C1917] bg-[#FFF8F2] border border-[#DCE7F2] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EA580C]"
+                      className="flex-1 min-h-[44px] px-3.5 py-2 text-sm font-mono font-bold text-[#1C1917] bg-[#FFF8F2] border border-[#FED7AA]/70 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EA580C]"
                     />
                     <button
                       type="button"
@@ -1516,7 +1499,7 @@ export default function DemoPage() {
               <div className="lg:col-span-2">
                 <div
                   data-testid="demo-verification-card"
-                  className="bg-white p-6 sm:p-8 rounded-2xl border border-[#DCE7F2] shadow-md space-y-6"
+                  className="bg-white p-6 sm:p-8 rounded-2xl border border-[#FED7AA]/70 shadow-md space-y-6"
                 >
                   <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-4 border-b border-stone-100">
                     <div className="flex items-center gap-3">
@@ -1595,13 +1578,13 @@ export default function DemoPage() {
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 <Link
                   href="/login"
-                  className="px-6 py-3 bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-sm rounded-full shadow-lg transition-colors"
+                  className="btn-liquid-on-orange px-6 py-3 font-bold text-sm rounded-[15px]"
                 >
                   Start free 30-day pilot
                 </Link>
                 <a
                   href="mailto:vigilamc@gmail.com?subject=VigilAMC%20Live%20Demo%20Request"
-                  className="px-5 py-3 bg-white/10 hover:bg-white/20 text-white font-bold text-sm rounded-full border border-white/20 transition-colors"
+                  className="btn-liquid-ghost-on-orange px-5 py-3 text-white font-semibold text-sm rounded-[15px]"
                 >
                   Book a live demo
                 </a>
@@ -1620,7 +1603,7 @@ export default function DemoPage() {
       {/* ============================================================ */}
       {/* STICKY BOTTOM CTA BAR */}
       {/* ============================================================ */}
-      <aside aria-label="Quick Actions" className="sticky bottom-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#DCE7F2] p-3 sm:p-4 shadow-lg">
+      <aside aria-label="Quick Actions" className="sticky bottom-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#FED7AA]/70 p-3 sm:p-4 shadow-lg">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs text-[#57534E]">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -1637,13 +1620,13 @@ export default function DemoPage() {
             </Link>
             <a
               href="mailto:vigilamc@gmail.com?subject=VigilAMC%20Live%20Demo%20Request"
-              className="px-3.5 py-2 rounded-xl border border-[#DCE7F2] bg-white text-xs font-bold text-[#1C1917] hover:bg-stone-50 transition-colors"
+              className="btn-liquid-secondary px-3.5 py-2 rounded-[14px] text-xs font-bold"
             >
               Book a live demo
             </a>
             <Link
               href="/login"
-              className="px-4 py-2 bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5"
+              className="btn-flame px-4 py-2 text-white text-xs font-bold rounded-[14px] flex items-center gap-1.5"
             >
               <span>Start free 30-day pilot</span>
               <ArrowRight className="w-3.5 h-3.5" />

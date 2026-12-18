@@ -50,7 +50,7 @@ export default function ProductsPage() {
       >
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-[820px] mx-auto">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFF8F2] border border-[#FED7AA] mb-4 sm:mb-5">
+            <div className="lg-pill inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full mb-4 sm:mb-5">
               <Flame className="w-4 h-4 text-[#EA580C]" aria-hidden="true" />
               <span className="text-xs sm:text-[13px] font-semibold text-[#C2410C]">
                 The VigilAMC Product Suite
@@ -70,38 +70,38 @@ export default function ProductsPage() {
             <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
               <a
                 href="#technician-app"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-[#FED7AA] text-xs font-bold text-[#1C1917] hover:border-[#C2410C] hover:text-[#C2410C] transition-colors"
+                className="lg-pill inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold text-[#1C1917] hover:border-[#C2410C]/45 hover:text-[#C2410C] transition-all duration-300"
               >
                 <Smartphone className="w-3.5 h-3.5 text-[#C2410C]" aria-hidden="true" />
                 <span>01 · Technician App</span>
               </a>
               <a
                 href="#admin-dashboard"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-[#FED7AA] text-xs font-bold text-[#1C1917] hover:border-[#C2410C] hover:text-[#C2410C] transition-colors"
+                className="lg-pill inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold text-[#1C1917] hover:border-[#C2410C]/45 hover:text-[#C2410C] transition-all duration-300"
               >
                 <Monitor className="w-3.5 h-3.5 text-[#C2410C]" aria-hidden="true" />
                 <span>02 · Admin Dashboard</span>
               </a>
               <a
                 href="#client-portal"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-[#FED7AA] text-xs font-bold text-[#1C1917] hover:border-[#C2410C] hover:text-[#C2410C] transition-colors"
+                className="lg-pill inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold text-[#1C1917] hover:border-[#C2410C]/45 hover:text-[#C2410C] transition-all duration-300"
               >
                 <Building2 className="w-3.5 h-3.5 text-[#C2410C]" aria-hidden="true" />
                 <span>03 · Client Portal</span>
               </a>
             </div>
 
-            <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-4">
+            <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3.5">
               <Link
                 href="/contact"
-                className="btn-flame w-full sm:w-auto min-h-[48px] px-7 py-3 rounded-2xl text-white font-bold text-[15px] inline-flex items-center justify-center gap-2 shadow-[0_12px_28px_-8px_rgba(194,65,12,0.45)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
+                className="btn-flame w-full sm:w-auto min-h-[50px] px-7 py-3.5 rounded-[15px] text-white font-semibold text-[15px] inline-flex items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
               >
                 <span>Book a 15-min walkthrough</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>
               <Link
                 href="/login?mode=signup"
-                className="min-h-[44px] px-2 py-2 font-semibold text-[15px] text-[#C2410C] hover:text-[#9A3412] underline underline-offset-4 inline-flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
+                className="btn-liquid-secondary w-full sm:w-auto min-h-[50px] px-6 py-3.5 rounded-[15px] font-semibold text-[15px] inline-flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
               >
                 Start free testing
               </Link>

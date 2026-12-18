@@ -105,19 +105,22 @@ export default function CustomersPage() {
   return (
     <div className="w-full bg-white text-[#1C1917]">
       {/* Page Header */}
-      <section className="bg-gradient-to-b from-[#FFF8F2] to-white py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-[#FED7AA]/60">
+      <section
+        className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-[#FED7AA]/60"
+        style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #FFF8F2 100%)' }}
+      >
         <div className="max-w-4xl mx-auto text-center">
-          <span className="inline-flex items-center gap-1.5 text-xs uppercase font-extrabold tracking-widest text-[#C2410C] bg-white px-3.5 py-1.5 rounded-full border border-[#FED7AA] shadow-xs">
+          <span className="lg-pill inline-flex items-center gap-1.5 text-xs uppercase font-extrabold tracking-widest text-[#C2410C] px-3.5 py-1.5 rounded-full">
             Product Walkthroughs · Not Customer Case Studies
           </span>
-          <h1 className="text-3xl sm:text-5xl font-black text-[#1C1917] tracking-tight mt-4 text-balance">
+          <h1 className="font-sans text-3xl sm:text-5xl font-bold text-[#1C1917] tracking-[-0.03em] leading-[1.08] mt-4 text-balance">
             How fire-safety agencies run inspections in VigilAMC
           </h1>
           <p className="mt-4 text-base sm:text-lg text-[#44403C] leading-relaxed max-w-2xl mx-auto">
             These are product walkthroughs built around real Indian fire-safety AMC workflows, not named customer case studies or a client list.
           </p>
 
-          <div className="mt-6 max-w-2xl mx-auto p-3.5 rounded-2xl bg-[#FFF0E6] border border-[#FED7AA] text-xs text-[#44403C] flex items-start gap-2.5 text-left">
+          <div className="lg-card mt-6 max-w-2xl mx-auto p-3.5 sm:p-4 rounded-2xl text-xs text-[#44403C] flex items-start gap-2.5 text-left">
             <Info className="w-4 h-4 text-[#C2410C] shrink-0 mt-0.5" aria-hidden="true" />
             <span>
               <strong className="text-[#1C1917]">Transparency note:</strong> The scenarios below illustrate standard IS 2190, IS 2189, and NBC 2016 Part 4 workflows inside VigilAMC. Want to test it on your own Excel register? Book a 15-minute walkthrough.
@@ -134,7 +137,7 @@ export default function CustomersPage() {
               key={img.id}
               type="button"
               onClick={() => handleOpenLightbox(idx)}
-              className="text-left rounded-2xl overflow-hidden group cursor-pointer bg-white transition-all hover:-translate-y-1 border border-[#FED7AA] shadow-sm hover:shadow-md flex flex-col justify-between focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C]"
+              className="lg-card lg-card-interactive text-left rounded-3xl overflow-hidden group cursor-pointer flex flex-col justify-between focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C]"
             >
               <div className="p-5 bg-[#FFF8F2] border-b border-[#FED7AA]/70">
                 <div className="flex items-center justify-between text-[10px] font-mono text-[#9A3412] pb-2 border-b border-[#FED7AA]/70 gap-2">
@@ -198,7 +201,7 @@ export default function CustomersPage() {
           {walkthroughScenarios.map((item) => (
             <div
               key={item.title}
-              className="p-7 sm:p-10 bg-white border border-[#FED7AA] rounded-3xl shadow-sm"
+              className="lg-card p-7 sm:p-10 rounded-3xl"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-5 border-b border-[#E7E5E4] gap-3">
                 <div>
@@ -246,24 +249,24 @@ export default function CustomersPage() {
           ))}
 
           {/* Bottom CTA */}
-          <div className="rounded-3xl bg-white border border-[#FED7AA] p-7 sm:p-10 text-center space-y-4 shadow-sm">
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#1C1917]">
+          <div className="lg-card rounded-3xl p-7 sm:p-10 text-center space-y-4">
+            <h2 className="font-sans text-2xl sm:text-3xl font-bold text-[#1C1917] tracking-[-0.02em]">
               See the walkthrough on your own building register.
             </h2>
             <p className="text-sm sm:text-base text-[#44403C] max-w-xl mx-auto">
               Bring one building&apos;s Excel sheet to a 15-minute call. We map the columns live and show you the A4 inspection report.
             </p>
-            <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-4">
+            <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3.5">
               <Link
                 href="/contact"
-                className="btn-flame min-h-[48px] px-7 py-3 rounded-xl text-white font-bold text-sm inline-flex items-center justify-center gap-2 shadow-md"
+                className="btn-flame w-full sm:w-auto min-h-[48px] px-7 py-3 rounded-[15px] text-white font-semibold text-sm inline-flex items-center justify-center gap-2"
               >
                 <span>Book a 15-min walkthrough</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>
               <Link
                 href="/sample-report"
-                className="text-sm font-semibold text-[#C2410C] hover:text-[#9A3412] underline underline-offset-4"
+                className="btn-liquid-secondary w-full sm:w-auto min-h-[48px] px-6 py-3 rounded-[15px] text-sm font-semibold inline-flex items-center justify-center"
               >
                 Open the sample report
               </Link>

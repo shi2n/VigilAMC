@@ -31,27 +31,35 @@ export const metadata: Metadata = {
 
 export default function PrivacyPolicyPage() {
   return (
-    <div className="w-full bg-white py-16 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-4xl mx-auto space-y-8">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-[#C2410C] transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to Home</span>
-        </Link>
+    <div className="w-full bg-white text-[#1C1917]">
+      <section
+        className="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-b border-[#FED7AA]/60"
+        style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #FFF8F2 100%)' }}
+      >
+        <div className="max-w-4xl mx-auto space-y-5">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-xs font-semibold text-[#44403C] hover:text-[#C2410C] transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back to Home</span>
+          </Link>
 
-        <div className="border-b border-slate-200 pb-6">
-          <span className="text-xs uppercase font-extrabold tracking-widest text-[#C2410C] bg-orange-50 px-3 py-1 rounded-full border border-orange-200">
-            Legal &amp; Transparency
-          </span>
-          <h1 className="text-3xl sm:text-4xl font-black text-[#1C1917] mt-3">
-            Privacy Policy &amp; Mobile App Data Notice
-          </h1>
-          <p className="text-xs text-slate-500 mt-2">
-            Last Updated: November 2026 &bull; Effective Date: November 2026 &bull; DPDP Act 2023 Compliant
-          </p>
+          <div className="space-y-2.5">
+            <span className="lg-pill inline-flex text-xs uppercase font-extrabold tracking-widest text-[#C2410C] px-3.5 py-1.5 rounded-full">
+              Legal &amp; Transparency
+            </span>
+            <h1 className="font-sans text-3xl sm:text-5xl font-bold text-[#1C1917] tracking-[-0.03em] leading-[1.08]">
+              Privacy Policy &amp; Mobile App Data Notice
+            </h1>
+            <p className="text-xs sm:text-sm text-[#57534E]">
+              Last Updated: November 2026 &bull; Effective Date: November 2026 &bull; DPDP Act 2023 Compliant
+            </p>
+          </div>
         </div>
+      </section>
+
+      <div className="max-w-4xl mx-auto py-12 sm:py-16 px-4 sm:px-6 lg:px-8 space-y-8">
 
         <div className="prose prose-slate max-w-none text-sm text-slate-700 space-y-6 leading-relaxed">
           <section className="space-y-3">
@@ -81,7 +89,7 @@ export default function PrivacyPolicyPage() {
           </section>
 
           {/* Section 2A: Dedicated Mobile App Data Collection */}
-          <section className="space-y-3 bg-[#FFF8F2] border border-[#FED7AA] p-5 rounded-2xl">
+          <section className="lg-card-warm space-y-3 p-6 rounded-3xl">
             <div className="flex items-center gap-2 text-[#C2410C]">
               <Smartphone className="w-5 h-5 shrink-0" />
               <h2 className="text-lg font-bold text-[#1C1917] m-0">
@@ -171,7 +179,7 @@ export default function PrivacyPolicyPage() {
 
           <section className="space-y-3">
             <h2 className="text-lg font-bold text-slate-900">7. DPDP Grievance Officer &amp; Entity Notice</h2>
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
+            <div className="lg-card-warm p-5 rounded-2xl text-xs space-y-2">
               <p className="font-bold text-slate-900">VigilAMC Technologies (DPIIT-Recognized Startup)</p>
               <p className="text-slate-600">Operational Headquarters: New Delhi 110092, India</p>
               <p className="text-slate-600">

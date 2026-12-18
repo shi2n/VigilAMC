@@ -170,9 +170,12 @@ export default function ContactPage() {
   return (
     <div className="w-full bg-white text-[#1C1917]">
       {/* Header Banner */}
-      <section className="bg-gradient-to-b from-[#FFF8F2] to-white py-14 sm:py-18 px-4 sm:px-6 lg:px-8 border-b border-[#FED7AA]/60">
+      <section
+        className="py-14 sm:py-18 px-4 sm:px-6 lg:px-8 border-b border-[#FED7AA]/60"
+        style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #FFF8F2 100%)' }}
+      >
         <div className="max-w-3xl mx-auto text-center">
-          <span className="inline-flex items-center gap-1.5 text-xs uppercase font-extrabold tracking-widest text-[#C2410C] bg-white px-3.5 py-1.5 rounded-full border border-[#FED7AA] shadow-xs">
+          <span className="lg-pill inline-flex items-center gap-1.5 text-xs uppercase font-extrabold tracking-widest text-[#C2410C] px-3.5 py-1.5 rounded-full">
             15-Minute Agency Walkthrough
           </span>
           <h1 className="text-3xl sm:text-5xl font-black text-[#1C1917] tracking-tight mt-4 text-balance">
@@ -188,7 +191,7 @@ export default function ContactPage() {
       <section className="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-3xl mx-auto">
         <div
           data-testid="contact-walkthrough-card"
-          className="p-6 sm:p-10 bg-white border border-[#FED7AA] shadow-[0_24px_60px_-24px_rgba(28,25,23,0.14)] rounded-3xl"
+          className="lg-card p-6 sm:p-10 rounded-3xl"
         >
           {isSubmitted ? (
             <div
@@ -274,9 +277,9 @@ export default function ContactPage() {
                       placeholder="e.g. Ramesh Kulkarni"
                       value={formData.fullName}
                       onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                      className={`w-full min-h-[44px] pl-9 pr-3 py-2 text-sm rounded-xl border ${
-                        errors.fullName ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#E7D6C7]'
-                      } focus:outline-none focus:ring-2 focus:ring-[#EA580C]`}
+                      className={`lg-input w-full min-h-[44px] pl-9 pr-3 py-2 text-sm rounded-[14px] ${
+                        errors.fullName ? '!border-[#DC2626] !bg-[#FEF2F2]' : ''
+                      }`}
                     />
                   </div>
                   {errors.fullName && (
@@ -301,9 +304,9 @@ export default function ContactPage() {
                       placeholder="+91 98200 45678"
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                      className={`w-full min-h-[44px] pl-9 pr-3 py-2 text-sm rounded-xl border ${
-                        errors.phone ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#E7D6C7]'
-                      } focus:outline-none focus:ring-2 focus:ring-[#EA580C]`}
+                      className={`lg-input w-full min-h-[44px] pl-9 pr-3 py-2 text-sm rounded-[14px] ${
+                        errors.phone ? '!border-[#DC2626] !bg-[#FEF2F2]' : ''
+                      }`}
                     />
                   </div>
                   {errors.phone && <p className="text-xs text-[#DC2626] mt-1">{errors.phone}</p>}
@@ -328,9 +331,9 @@ export default function ContactPage() {
                       placeholder="e.g. Apex Fire Protection Services"
                       value={formData.company}
                       onChange={(e) => setFormData({ ...formData, company: e.target.value })}
-                      className={`w-full min-h-[44px] pl-9 pr-3 py-2 text-sm rounded-xl border ${
-                        errors.company ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#E7D6C7]'
-                      } focus:outline-none focus:ring-2 focus:ring-[#EA580C]`}
+                      className={`lg-input w-full min-h-[44px] pl-9 pr-3 py-2 text-sm rounded-[14px] ${
+                        errors.company ? '!border-[#DC2626] !bg-[#FEF2F2]' : ''
+                      }`}
                     />
                   </div>
                   {errors.company && (
@@ -350,7 +353,7 @@ export default function ContactPage() {
                     name="assetCount"
                     value={formData.assetCount}
                     onChange={(e) => setFormData({ ...formData, assetCount: e.target.value })}
-                    className="w-full min-h-[44px] px-3 py-2 text-sm rounded-xl border border-[#E7D6C7] bg-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]"
+                    className="lg-input w-full min-h-[44px] px-3 py-2 text-sm rounded-[14px]"
                   >
                     <option value="under-300">Under 300 Assets (1-3 Buildings)</option>
                     <option value="300-1000">300 to 1,000 Assets (4-10 Buildings)</option>
@@ -409,9 +412,9 @@ export default function ContactPage() {
                           preferredDate: formatDdMmYyyyInput(e.target.value),
                         })
                       }
-                      className={`w-full min-h-[44px] pl-9 pr-3 py-2 text-sm font-mono rounded-xl border ${
-                        errors.preferredDate ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#E7D6C7]'
-                      } focus:outline-none focus:ring-2 focus:ring-[#EA580C]`}
+                      className={`lg-input w-full min-h-[44px] pl-9 pr-3 py-2 text-sm font-mono rounded-[14px] ${
+                        errors.preferredDate ? '!border-[#DC2626] !bg-[#FEF2F2]' : ''
+                      }`}
                     />
                   </div>
                   <div className="mt-1.5 flex items-center gap-1.5">
@@ -447,7 +450,7 @@ export default function ContactPage() {
                     name="preferredTime"
                     value={formData.preferredTime}
                     onChange={(e) => setFormData({ ...formData, preferredTime: e.target.value })}
-                    className="w-full min-h-[44px] px-3 py-2 text-sm rounded-xl border border-[#E7D6C7] bg-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]"
+                    className="lg-input w-full min-h-[44px] px-3 py-2 text-sm rounded-[14px]"
                   >
                     {WALKTHROUGH_SLOTS.map((slot) => (
                       <option key={slot} value={slot}>
@@ -472,7 +475,7 @@ export default function ContactPage() {
                   type="submit"
                   disabled={isSubmitting}
                   data-testid="contact-submit-btn"
-                  className="btn-flame w-full min-h-[50px] py-3.5 px-6 disabled:opacity-60 text-white font-bold text-[15px] rounded-xl shadow-[0_10px_28px_-8px_rgba(194,65,12,0.45)] flex items-center justify-center gap-2 cursor-pointer"
+                  className="btn-flame w-full min-h-[50px] py-3.5 px-6 disabled:opacity-60 text-white font-bold text-[15px] rounded-[15px] flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {isSubmitting ? (
                     <span>Booking your 15 minutes...</span>
@@ -498,20 +501,20 @@ export default function ContactPage() {
         {/* Single Secondary Message Row BELOW the Form (no 5-inbox grid) */}
         <div
           data-testid="contact-secondary-row"
-          className="mt-8 p-5 rounded-2xl bg-[#FFF8F2] border border-[#FED7AA] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          className="lg-card-warm mt-8 p-5 sm:p-6 rounded-2xl flex flex-col gap-4"
         >
           <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-xl bg-white border border-[#FED7AA] flex items-center justify-center text-[#059669] shrink-0">
+            <div className="lg-icon-well w-9 h-9 rounded-xl flex items-center justify-center text-[#059669] shrink-0">
               <MessageCircle className="w-4 h-4" aria-hidden="true" />
             </div>
-            <div>
+            <div className="min-w-0 flex-1">
               <h3 className="text-sm font-bold text-[#1C1917]">Prefer to message first?</h3>
-              <p className="text-xs text-[#44403C] mt-0.5">
+              <p className="text-xs text-[#44403C] mt-0.5 leading-relaxed">
                 Reach sales on WhatsApp, phone, or email, or start free testing on your own.
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 shrink-0 pl-12 sm:pl-0 text-xs">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 pl-0 sm:pl-12 pt-3 border-t border-[#FED7AA]/50 text-xs">
             <a
               href={SITE_CONFIG.WHATSAPP_URL}
               target="_blank"

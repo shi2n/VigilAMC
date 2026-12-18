@@ -83,19 +83,26 @@ export default function BlogIndexPage() {
       />
 
       {/* Hero Header */}
-      <section className="relative overflow-hidden bg-[#FFF8F2] border-b border-[#FED7AA]/60 py-14 sm:py-20">
+      <section
+        className="relative overflow-hidden border-b border-[#FED7AA]/60 py-14 sm:py-20"
+        style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #FFF8F2 100%)' }}
+      >
         <div
-          className="absolute -top-32 left-1/2 -translate-x-1/2 w-[540px] h-[320px] rounded-full ember-glow-plane"
+          className="pointer-events-none absolute top-[20%] left-1/2 -translate-x-1/2 w-[680px] h-[300px] rounded-full"
+          style={{
+            background:
+              'radial-gradient(ellipse at center, rgba(234, 88, 12, 0.09) 0%, rgba(255, 140, 66, 0.04) 48%, rgba(255, 255, 255, 0) 74%)',
+          }}
           aria-hidden="true"
         />
         <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl space-y-4">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/80 border border-[#FED7AA] text-xs font-bold uppercase tracking-wider text-[#C2410C] shadow-sm">
+            <span className="lg-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider text-[#C2410C]">
               <Flame className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
               Fire Safety AMC Field Notes
             </span>
 
-            <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-[#1C1917] leading-[1.12]">
+            <h1 className="font-sans text-3xl sm:text-5xl font-bold tracking-[-0.03em] text-[#1C1917] leading-[1.1]">
               Practical guides for fire-safety agencies and facility teams
             </h1>
 
@@ -120,13 +127,9 @@ export default function BlogIndexPage() {
       {/* Bottom Product CTA */}
       <section className="pb-16 sm:pb-20 bg-white">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="relative overflow-hidden rounded-3xl bg-[#FFF8F2] border border-[#FED7AA]/80 p-7 sm:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div
-              className="absolute -bottom-24 -right-24 w-72 h-72 rounded-full ember-glow-plane"
-              aria-hidden="true"
-            />
+          <div className="lg-card-warm relative overflow-hidden rounded-3xl p-7 sm:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="relative z-10 max-w-xl space-y-2">
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1C1917] tracking-tight">
+              <h2 className="font-sans text-2xl sm:text-3xl font-bold text-[#1C1917] tracking-[-0.02em]">
                 Run every AMC inspection on one platform
               </h2>
               <p className="text-sm sm:text-base text-[#44403C] leading-relaxed">
@@ -137,14 +140,14 @@ export default function BlogIndexPage() {
             <div className="relative z-10 flex flex-wrap items-center gap-3 shrink-0">
               <a
                 href={`${SITE_CONFIG.SITE_URL}/tools/extinguisher-calculator`}
-                className="btn-ghost-flame min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold"
+                className="btn-liquid-secondary min-h-[46px] inline-flex items-center gap-2 px-5 py-2.5 rounded-[15px] text-sm font-bold"
               >
                 <Calculator className="w-4 h-4" aria-hidden="true" />
                 <span>Free Audit Calculator</span>
               </a>
               <a
                 href={`${SITE_CONFIG.SITE_URL}/contact`}
-                className="btn-flame min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white"
+                className="btn-flame min-h-[46px] inline-flex items-center gap-2 px-5 py-2.5 rounded-[15px] text-sm font-bold text-white"
               >
                 <span>Book a Free Demo</span>
                 <ArrowUpRight className="w-4 h-4" aria-hidden="true" />

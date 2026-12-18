@@ -13,42 +13,49 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <div className="w-full bg-white py-16 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-4xl mx-auto space-y-8">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-[#C2410C] transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to Home</span>
-        </Link>
+    <div className="w-full bg-white text-[#1C1917]">
+      <section
+        className="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-b border-[#FED7AA]/60"
+        style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #FFF8F2 100%)' }}
+      >
+        <div className="max-w-4xl mx-auto space-y-5">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-xs font-semibold text-[#44403C] hover:text-[#C2410C] transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back to Home</span>
+          </Link>
 
-        {/* Page Header */}
-        <div className="border-b border-slate-200 pb-6">
-          <span className="text-xs uppercase font-extrabold tracking-widest text-[#C2410C] bg-ocean-50 px-3 py-1 rounded-full border border-ocean-200">
-            Legal &amp; Service Agreement
-          </span>
-          <h1 className="text-3xl sm:text-4xl font-black text-[#1C1917] mt-3">
-            Terms and Conditions
-          </h1>
-          <p className="text-xs text-slate-500 mt-2">
-            Last updated: 12 October 2026
-          </p>
+          {/* Page Header */}
+          <div className="space-y-2.5">
+            <span className="lg-pill inline-flex text-xs uppercase font-extrabold tracking-widest text-[#C2410C] px-3.5 py-1.5 rounded-full">
+              Legal &amp; Service Agreement
+            </span>
+            <h1 className="font-sans text-3xl sm:text-5xl font-bold text-[#1C1917] tracking-[-0.03em] leading-[1.08]">
+              Terms and Conditions
+            </h1>
+            <p className="text-xs sm:text-sm text-[#57534E]">
+              Last updated: 12 October 2026
+            </p>
+          </div>
         </div>
+      </section>
 
+      <div className="max-w-4xl mx-auto py-12 sm:py-16 px-4 sm:px-6 lg:px-8 space-y-8">
         {/* Statutory Notice Callout */}
-        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-3 leading-relaxed">
-          <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+        <div className="lg-card p-5 rounded-2xl text-[#44403C] text-xs flex items-start gap-3 leading-relaxed">
+          <AlertCircle className="w-5 h-5 text-[#D97706] shrink-0 mt-0.5" />
           <div>
-            <strong className="font-bold">Important Notice:</strong>
-            <p className="mt-0.5 text-amber-800">
+            <strong className="font-bold text-[#1C1917]">Important Notice:</strong>
+            <p className="mt-0.5">
               VigilAMC organizes records and workflow. It is not a licensed fire safety contractor, does not perform inspections, does not replace statutory inspections, and does not guarantee an NOC or regulatory approval. Report formats and intervals vary by state and jurisdiction, so customers must verify reports with qualified fire-compliance professionals.
             </p>
           </div>
         </div>
 
         {/* Table of Contents */}
-        <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200">
+        <div className="lg-card-warm p-6 rounded-3xl">
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
             Table of Contents
           </h2>
@@ -138,7 +145,7 @@ export default function TermsPage() {
             <p>
               GPS coordinates and inspection photos are recorded solely as proof of physical service visits and to feed statutory maintenance schedules.
             </p>
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
+            <div className="lg-card-warm p-4 rounded-2xl text-xs text-[#44403C]">
               <strong>Indoor Positioning Reality:</strong> Satellite GPS signals can be attenuated or inaccurate inside multi-story commercial buildings, basements, and pump houses. Technicians must always record descriptive <strong>floor and location notes</strong> alongside GPS coordinates. VigilAMC makes no claim of centimeter-level indoor positioning accuracy.
             </div>
           </section>
@@ -227,7 +234,7 @@ export default function TermsPage() {
           <section id="contact" className="space-y-3 pt-4 border-t border-slate-100">
             <h2 className="text-lg font-bold text-slate-900">16. Contact Details</h2>
             <p>If you have any questions about these Terms and Conditions, please contact us directly:</p>
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
+            <div className="lg-card-warm p-5 rounded-2xl text-xs space-y-2">
               <p className="font-bold text-slate-900">VigilAMC Technologies</p>
               <p className="text-slate-600">Founder: Shaizan</p>
               <p className="text-slate-600">Location: New Delhi 110092, India</p>

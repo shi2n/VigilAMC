@@ -89,14 +89,14 @@ export function NewsletterForm() {
               }}
               placeholder="Enter your work email"
               disabled={status === 'loading'}
-              className="w-full h-11 px-3.5 rounded-xl bg-white border border-[#44403C]/25 text-[#1C1917] placeholder:text-[#57534E]/70 text-sm focus:outline-none focus:ring-2 focus:ring-[#EA580C] focus:border-[#EA580C] transition-all disabled:opacity-60 shadow-sm"
+              className="lg-input w-full h-11 px-3.5 rounded-[14px] bg-white border border-[#44403C]/25 text-[#1C1917] placeholder:text-[#57534E]/70 text-sm transition-all disabled:opacity-60"
             />
           </div>
 
           <button
             type="submit"
             disabled={status === 'loading'}
-            className="h-11 w-full sm:w-auto px-5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] active:bg-[#7C2D12] text-white text-sm font-bold shadow-[0_4px_14px_-2px_rgba(194,65,12,0.35)] transition-all flex items-center justify-center gap-2 shrink-0 disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
+            className="btn-flame h-11 w-full sm:w-auto px-5 rounded-[15px] text-white text-sm font-bold flex items-center justify-center gap-2 shrink-0 disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] cursor-pointer"
           >
             {status === 'loading' ? (
               <>
