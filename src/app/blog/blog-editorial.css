@@ -1,0 +1,561 @@
+/* ==========================================================================
+   VIGILAMC INSIGHTS — EDITORIAL LIQUID GLASS DESIGN SYSTEM
+   Scoped exclusively to the blog layout (.blog-liquid-editorial).
+   Main website and internal workspace routes remain 100% untouched.
+   ========================================================================== */
+
+div:has(> .blog-liquid-editorial) {
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+}
+
+.blog-liquid-editorial {
+  --blog-radius-bento: 24px;
+  --blog-radius-card: 22px;
+  --blog-radius-panel: 20px;
+  --blog-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --blog-spring-pop: cubic-bezier(0.34, 1.35, 0.64, 1);
+  background-color: #FFFDFB;
+  overflow-x: clip;
+}
+
+.blog-cover-zoom {
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Hide scrollbars cleanly on horizontal pill rails while keeping touch/wheel scroll */
+.blog-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.blog-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   1. ANIMATED WARM MESH GRADIENT HERO & FLOATING CAUSTIC LIGHT ORBS
+   -------------------------------------------------------------------------- */
+
+@keyframes blogOrbDriftA {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(36px, -22px, 0) scale(1.08);
+  }
+}
+
+@keyframes blogOrbDriftB {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-32px, 24px, 0) scale(1.06);
+  }
+}
+
+@keyframes blogOrbDriftC {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(18px, 18px, 0) scale(0.94);
+  }
+}
+
+.blog-hero-mesh {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(1100px 480px at 14% 8%, rgba(254, 215, 170, 0.56) 0%, rgba(254, 215, 170, 0) 64%),
+    radial-gradient(900px 440px at 88% 16%, rgba(255, 180, 122, 0.34) 0%, rgba(255, 180, 122, 0) 62%),
+    radial-gradient(760px 380px at 52% 88%, rgba(234, 88, 12, 0.10) 0%, rgba(255, 248, 242, 0) 68%),
+    linear-gradient(180deg, #FFF9F4 0%, #FFFDF9 58%, #FFFFFF 100%);
+}
+
+/* Subtle architectural dot/grid refraction texture */
+.blog-hero-grid-pattern {
+  background-image:
+    linear-gradient(to right, rgba(194, 65, 12, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(194, 65, 12, 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 75% 70% at 50% 38%, #000 25%, transparent 80%);
+  -webkit-mask-image: radial-gradient(ellipse 75% 70% at 50% 38%, #000 25%, transparent 80%);
+}
+
+.blog-mesh-orb-a {
+  background: radial-gradient(circle, rgba(234, 88, 12, 0.20) 0%, rgba(255, 140, 66, 0.10) 48%, rgba(255, 255, 255, 0) 74%);
+  filter: blur(56px);
+  will-change: transform;
+  animation: blogOrbDriftA 13s ease-in-out infinite;
+}
+
+.blog-mesh-orb-b {
+  background: radial-gradient(circle, rgba(255, 166, 98, 0.30) 0%, rgba(254, 215, 170, 0.16) 52%, rgba(255, 255, 255, 0) 76%);
+  filter: blur(60px);
+  will-change: transform;
+  animation: blogOrbDriftB 16s ease-in-out infinite;
+}
+
+.blog-mesh-orb-c {
+  background: radial-gradient(circle, rgba(255, 237, 213, 0.85) 0%, rgba(254, 215, 170, 0.25) 50%, rgba(255, 255, 255, 0) 75%);
+  filter: blur(48px);
+  will-change: transform;
+  animation: blogOrbDriftC 11s ease-in-out infinite;
+}
+
+/* --------------------------------------------------------------------------
+   2. PREMIUM LIQUID GLASS HERO SEARCH BAR
+   -------------------------------------------------------------------------- */
+
+.blog-glass-search-shell {
+  position: relative;
+  border-radius: 20px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(255, 250, 245, 0.74) 100%
+  );
+  backdrop-filter: blur(24px) saturate(1.75);
+  -webkit-backdrop-filter: blur(24px) saturate(1.75);
+  border: 1px solid rgba(254, 215, 170, 0.85);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1px 0 rgba(194, 65, 12, 0.06),
+    0 2px 6px rgba(28, 25, 23, 0.04),
+    0 18px 42px -18px rgba(194, 65, 12, 0.18);
+  transition:
+    border-color 260ms var(--blog-spring),
+    box-shadow 260ms var(--blog-spring),
+    background-color 260ms ease,
+    transform 260ms var(--blog-spring);
+}
+
+.blog-glass-search-shell:hover {
+  border-color: rgba(234, 88, 12, 0.42);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    0 4px 10px rgba(28, 25, 23, 0.05),
+    0 22px 48px -18px rgba(194, 65, 12, 0.24);
+}
+
+.blog-glass-search-shell:focus-within {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(234, 88, 12, 0.68);
+  transform: translate3d(0, -1px, 0);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    0 0 0 4px rgba(234, 88, 12, 0.12),
+    0 24px 52px -16px rgba(194, 65, 12, 0.26);
+}
+
+/* --------------------------------------------------------------------------
+   3. BENTO FEATURED CARDS, FROSTED BADGES & ANIMATED CIRCULAR GLASS ARROWS
+   -------------------------------------------------------------------------- */
+
+.blog-bento-card {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: var(--blog-radius-bento);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.90) 0%,
+    rgba(255, 249, 244, 0.80) 100%
+  );
+  backdrop-filter: blur(22px) saturate(1.55);
+  -webkit-backdrop-filter: blur(22px) saturate(1.55);
+  border: 1px solid rgba(254, 215, 170, 0.78);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.55),
+    0 2px 6px rgba(28, 25, 23, 0.04),
+    0 22px 50px -24px rgba(28, 25, 23, 0.16),
+    0 12px 32px -20px rgba(234, 88, 12, 0.14);
+  transition:
+    transform 340ms var(--blog-spring),
+    box-shadow 340ms var(--blog-spring),
+    border-color 300ms ease;
+}
+
+.blog-bento-card:hover {
+  transform: translate3d(0, -4px, 0);
+  border-color: rgba(234, 88, 12, 0.44);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.70),
+    0 6px 14px rgba(28, 25, 23, 0.06),
+    0 30px 64px -24px rgba(28, 25, 23, 0.22),
+    0 16px 38px -18px rgba(194, 65, 12, 0.22);
+}
+
+/* Frosted glass category badge overlaid on cover imagery */
+.blog-frosted-badge {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(255, 248, 242, 0.76) 100%
+  );
+  backdrop-filter: blur(16px) saturate(1.65);
+  -webkit-backdrop-filter: blur(16px) saturate(1.65);
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    0 6px 18px -6px rgba(28, 25, 23, 0.16),
+    0 0 0 1px rgba(194, 65, 12, 0.10);
+}
+
+/* Animated circular Liquid Glass arrow button on Bento cards */
+.blog-glass-circle-arrow {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(255, 246, 238, 0.78) 100%
+  );
+  backdrop-filter: blur(18px) saturate(1.7);
+  -webkit-backdrop-filter: blur(18px) saturate(1.7);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  color: #C2410C;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    0 8px 22px -6px rgba(28, 25, 23, 0.18),
+    0 0 0 1px rgba(194, 65, 12, 0.14);
+  transition:
+    transform 320ms var(--blog-spring-pop),
+    background 280ms ease,
+    color 280ms ease,
+    border-color 280ms ease,
+    box-shadow 280ms ease;
+}
+
+.blog-glass-circle-arrow svg {
+  transition: transform 320ms var(--blog-spring-pop);
+}
+
+.group:hover .blog-glass-circle-arrow,
+.blog-bento-card:hover .blog-glass-circle-arrow {
+  background: linear-gradient(135deg, #EA580C 0%, #C2410C 60%, #9A3412 100%);
+  border-color: rgba(255, 255, 255, 0.48);
+  color: #FFFFFF;
+  transform: scale(1.07);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.52),
+    0 12px 26px -6px rgba(194, 65, 12, 0.46);
+}
+
+.group:hover .blog-glass-circle-arrow svg,
+.blog-bento-card:hover .blog-glass-circle-arrow svg {
+  transform: translate3d(2px, -2px, 0);
+}
+
+/* Subtle seam transition at bottom edge of Bento visual stage */
+.blog-bento-readability-overlay {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 252, 249, 0) 0%,
+    rgba(255, 251, 247, 0.85) 100%
+  );
+}
+
+.blog-bento-glass-deck {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.86) 0%,
+    rgba(255, 250, 246, 0.94) 100%
+  );
+  backdrop-filter: blur(22px) saturate(1.65);
+  -webkit-backdrop-filter: blur(22px) saturate(1.65);
+  border-top: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.98);
+}
+
+/* --------------------------------------------------------------------------
+   4. STICKY FLOATING GLASS CATEGORY PILL DOCK
+   -------------------------------------------------------------------------- */
+
+.blog-category-dock {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(255, 250, 245, 0.74) 100%
+  );
+  backdrop-filter: blur(24px) saturate(1.8);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  border: 1px solid rgba(254, 215, 170, 0.78);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1px 0 rgba(194, 65, 12, 0.05),
+    0 12px 32px -14px rgba(28, 25, 23, 0.14),
+    0 4px 12px -6px rgba(194, 65, 12, 0.10);
+}
+
+.blog-category-pill-active {
+  background-color: #C2410C;
+  background-image:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.28) 0%,
+      rgba(255, 255, 255, 0.04) 46%,
+      rgba(124, 45, 18, 0.22) 100%
+    ),
+    linear-gradient(135deg, #EA580C 0%, #C2410C 55%, #9A3412 100%);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.58),
+    0 6px 16px -4px rgba(194, 65, 12, 0.45);
+}
+
+/* --------------------------------------------------------------------------
+   5. 3-COLUMN LIQUID GLASS ARTICLE CARDS + DIAGONAL LIGHT REFLECTION SWEEP
+   -------------------------------------------------------------------------- */
+
+@keyframes blogCardDiagonalSheen {
+  0% {
+    transform: translate3d(-140%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+  22% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(250%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+.blog-article-card {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: var(--blog-radius-card);
+  background: linear-gradient(
+    165deg,
+    rgba(255, 255, 255, 0.90) 0%,
+    rgba(255, 252, 249, 0.82) 56%,
+    rgba(255, 246, 238, 0.76) 100%
+  );
+  backdrop-filter: blur(20px) saturate(1.5);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  border: 1px solid rgba(254, 215, 170, 0.68);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.52),
+    0 2px 5px rgba(28, 25, 23, 0.03),
+    0 16px 38px -20px rgba(28, 25, 23, 0.13);
+  transition:
+    transform 320ms var(--blog-spring),
+    box-shadow 320ms var(--blog-spring),
+    border-color 280ms ease,
+    background-color 280ms ease;
+}
+
+/* Upper specular rim light */
+.blog-article-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.3) 0%,
+    rgba(255, 255, 255, 1) 50%,
+    rgba(255, 255, 255, 0.3) 100%
+  );
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* Diagonal glass reflection sweep on hover */
+.blog-article-card::after {
+  content: '';
+  position: absolute;
+  top: -30%;
+  left: 0;
+  width: 48%;
+  height: 160%;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.16) 38%,
+    rgba(255, 255, 255, 0.54) 50%,
+    rgba(255, 237, 213, 0.18) 62%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translate3d(-140%, 0, 0) skewX(-24deg);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.blog-article-card:hover {
+  transform: translate3d(0, -5px, 0);
+  border-color: rgba(234, 88, 12, 0.40);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.72),
+    0 6px 14px rgba(28, 25, 23, 0.05),
+    0 26px 52px -22px rgba(28, 25, 23, 0.19),
+    0 12px 28px -16px rgba(194, 65, 12, 0.18);
+}
+
+.blog-article-card:hover::after {
+  animation: blogCardDiagonalSheen 760ms var(--blog-spring) forwards;
+}
+
+/* Animated "Read Article" arrow micro-interaction */
+.blog-read-link svg {
+  transition: transform 280ms var(--blog-spring-pop);
+}
+.blog-article-card:hover .blog-read-link svg,
+.blog-read-link:hover svg {
+  transform: translate3d(4px, 0, 0);
+}
+
+/* --------------------------------------------------------------------------
+   6. INDIVIDUAL ARTICLE PAGE — PROGRESS BAR, FLOATING TOC, SHARE DOCK & PROSE
+   -------------------------------------------------------------------------- */
+
+.blog-reading-progress-track {
+  background: rgba(254, 215, 170, 0.28);
+}
+
+.blog-reading-progress-bar {
+  background: linear-gradient(90deg, #C2410C 0%, #EA580C 55%, #FF8C42 100%);
+  box-shadow: 0 0 12px rgba(234, 88, 12, 0.45);
+  transform-origin: 0% 50%;
+  will-change: transform;
+}
+
+.blog-floating-glass-panel {
+  border-radius: var(--blog-radius-panel);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.86) 0%,
+    rgba(255, 250, 245, 0.76) 100%
+  );
+  backdrop-filter: blur(22px) saturate(1.65);
+  -webkit-backdrop-filter: blur(22px) saturate(1.65);
+  border: 1px solid rgba(254, 215, 170, 0.74);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.50),
+    0 16px 38px -20px rgba(28, 25, 23, 0.14),
+    0 4px 12px -6px rgba(194, 65, 12, 0.08);
+}
+
+.blog-share-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(255, 248, 242, 0.82) 100%
+  );
+  border: 1px solid rgba(254, 215, 170, 0.78);
+  color: #44403C;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    0 4px 10px -6px rgba(28, 25, 23, 0.10);
+  transition:
+    transform 260ms var(--blog-spring-pop),
+    border-color 240ms ease,
+    color 240ms ease,
+    background-color 240ms ease,
+    box-shadow 240ms ease;
+}
+
+.blog-share-btn:hover {
+  transform: translate3d(0, -2px, 0);
+  border-color: rgba(234, 88, 12, 0.45);
+  background: #FFF4EC;
+  color: #C2410C;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 10px 20px -10px rgba(194, 65, 12, 0.24);
+}
+
+/* Editorial Callout / Key Takeaways Liquid Glass Box */
+.blog-callout-glass {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  background: linear-gradient(
+    155deg,
+    rgba(255, 250, 245, 0.96) 0%,
+    rgba(255, 243, 232, 0.86) 100%
+  );
+  border: 1px solid rgba(254, 215, 170, 0.88);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    0 14px 32px -20px rgba(194, 65, 12, 0.16);
+}
+
+/* --------------------------------------------------------------------------
+   7. SKELETON SHIMMER & REDUCED MOTION
+   -------------------------------------------------------------------------- */
+
+@keyframes blogGlassShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.blog-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 244, 235, 0.75) 0%,
+    rgba(254, 215, 170, 0.42) 50%,
+    rgba(255, 244, 235, 0.75) 100%
+  );
+  background-size: 200% 100%;
+  animation: blogGlassShimmer 1.7s ease-in-out infinite;
+}
+
+@media (max-width: 639px) {
+  .blog-liquid-editorial :is(
+    .blog-glass-search-shell,
+    .blog-bento-card,
+    .blog-category-dock,
+    .blog-article-card,
+    .blog-floating-glass-panel
+  ) {
+    backdrop-filter: blur(14px) saturate(1.4);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blog-mesh-orb-a,
+  .blog-mesh-orb-b,
+  .blog-mesh-orb-c,
+  .blog-skeleton {
+    animation: none !important;
+  }
+  .blog-article-card::after {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+  .blog-bento-card:hover,
+  .blog-article-card:hover,
+  .blog-share-btn:hover,
+  .blog-glass-search-shell:focus-within,
+  .group:hover .blog-glass-circle-arrow,
+  .group:hover .blog-glass-circle-arrow svg,
+  .blog-article-card:hover .blog-read-link svg {
+    transform: none !important;
+  }
+}
