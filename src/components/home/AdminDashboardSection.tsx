@@ -86,7 +86,7 @@ export function AdminDashboardSection({ showDemoCta = false }: { showDemoCta?: b
             <div
               role="tablist"
               aria-label="Admin dashboard interactive views"
-              className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#FFF8F2] border border-[#FED7AA]"
+              className="lg-segmented inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl bg-[#FFF8F2] border border-[#FED7AA]"
             >
               {DASHBOARD_MODULES.map((mod) => {
                 const Icon = mod.icon;
@@ -99,10 +99,10 @@ export function AdminDashboardSection({ showDemoCta = false }: { showDemoCta?: b
                     data-testid={`admin-section-tab-${mod.id.toLowerCase()}`}
                     aria-selected={selected}
                     onClick={() => setActiveView(mod.id)}
-                    className={`min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                    className={`min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all duration-300 cursor-pointer ${
                       selected
-                        ? 'bg-[#C2410C] text-white shadow-2xs'
-                        : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white'
+                        ? 'lg-segment-active bg-[#C2410C] text-white shadow-2xs'
+                        : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/90'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -130,7 +130,7 @@ export function AdminDashboardSection({ showDemoCta = false }: { showDemoCta?: b
           {/* ROW 1: Text Left · Visual Right — Equipment Registry, Service Cycles & Run Scheduling Now */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             <AppleReveal className="lg:col-span-5 space-y-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF8F2] border border-[#FED7AA] text-xs font-bold text-[#C2410C]">
+              <div className="lg-pill inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF8F2] border border-[#FED7AA] text-xs font-bold text-[#C2410C]">
                 <CalendarClock className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Registry &amp; Auto AMC Cycles</span>
               </div>
@@ -249,7 +249,7 @@ export function AdminDashboardSection({ showDemoCta = false }: { showDemoCta?: b
             </AppleReveal>
 
             <AppleReveal className="lg:col-span-5 space-y-4 order-1 lg:order-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF8F2] border border-[#FED7AA] text-xs font-bold text-[#C2410C]">
+              <div className="lg-pill inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF8F2] border border-[#FED7AA] text-xs font-bold text-[#C2410C]">
                 <Wrench className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Inspections, Repairs &amp; Teams</span>
               </div>
@@ -275,7 +275,7 @@ export function AdminDashboardSection({ showDemoCta = false }: { showDemoCta?: b
           {/* ROW 3: Text Left · Visual Right — Excel Bulk Import */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             <AppleReveal className="lg:col-span-5 space-y-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF8F2] border border-[#FED7AA] text-xs font-bold text-[#C2410C]">
+              <div className="lg-pill inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF8F2] border border-[#FED7AA] text-xs font-bold text-[#C2410C]">
                 <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Zero Manual Re-Typing</span>
               </div>
@@ -405,7 +405,7 @@ export function AdminDashboardSection({ showDemoCta = false }: { showDemoCta?: b
             </AppleReveal>
 
             <AppleReveal className="lg:col-span-5 space-y-4 order-1 lg:order-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF8F2] border border-[#FED7AA] text-xs font-bold text-[#C2410C]">
+              <div className="lg-pill inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF8F2] border border-[#FED7AA] text-xs font-bold text-[#C2410C]">
                 <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Inspection Report &amp; GST Quote</span>
               </div>
@@ -419,7 +419,7 @@ export function AdminDashboardSection({ showDemoCta = false }: { showDemoCta?: b
                 <Link
                   href="/sample-report"
                   data-testid="home-open-sample-report-btn"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border-2 border-[#C2410C] text-sm font-bold text-[#C2410C] hover:bg-[#FFF0E6] transition-colors"
+                  className="btn-liquid-secondary min-h-[46px] inline-flex items-center gap-2 px-5 py-2.5 rounded-[15px] border-2 border-[#C2410C] text-sm font-bold text-[#C2410C] hover:bg-[#FFF0E6] transition-all duration-300"
                 >
                   <span>Open the sample report</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />

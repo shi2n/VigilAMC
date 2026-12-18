@@ -92,24 +92,24 @@ export function HowItWorksSection() {
                 <div className="relative h-full flex flex-col">
                   {/* Step Number Bubble on Timeline */}
                   <div className="flex items-center gap-3 mb-4 relative z-10">
-                    <span className="w-16 h-16 rounded-2xl bg-[#C2410C] text-white font-sans font-bold text-xl flex items-center justify-center shadow-md shrink-0">
+                    <span className="lg-step-badge w-16 h-16 rounded-2xl bg-[#C2410C] text-white font-sans font-bold text-xl flex items-center justify-center shadow-md shrink-0">
                       {step.num}
                     </span>
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[#FED7AA] text-xs font-bold text-[#C2410C]">
+                    <span className="lg-pill inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[#FED7AA] text-xs font-bold text-[#C2410C]">
                       <Icon className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Step {idx + 1}</span>
                     </span>
                   </div>
 
                   {/* Step Card */}
-                  <div className="flex-1 rounded-3xl bg-white border border-[#FED7AA]/80 overflow-hidden shadow-[0_14px_36px_-22px_rgba(28,25,23,0.14)] flex flex-col">
-                    <div className="relative aspect-[16/10] w-full bg-[#FFF8F2]">
+                  <div className="lg-card lg-card-interactive group flex-1 rounded-3xl bg-white border border-[#FED7AA]/80 overflow-hidden shadow-[0_14px_36px_-22px_rgba(28,25,23,0.14)] flex flex-col">
+                    <div className="relative aspect-[16/10] w-full bg-[#FFF8F2] overflow-hidden">
                       <Image
                         src={step.photo}
                         alt={step.alt}
                         fill
                         sizes="(min-width: 1024px) 380px, 94vw"
-                        className="object-cover"
+                        className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                       />
                     </div>
                     <div className="p-6 flex-1 flex flex-col justify-between">

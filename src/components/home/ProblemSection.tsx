@@ -34,8 +34,8 @@ export function ProblemSection() {
             const Icon = pain.icon;
             return (
               <AppleReveal key={pain.text} delayMs={idx * 50}>
-                <div className="h-full rounded-2xl bg-white border border-[#FED7AA]/80 p-5 shadow-[0_10px_28px_-20px_rgba(28,25,23,0.12)] flex items-start gap-3.5">
-                  <div className="w-9 h-9 rounded-xl bg-[#FFF0E6] border border-[#FED7AA] flex items-center justify-center shrink-0 mt-0.5">
+                <div className="lg-card lg-card-interactive h-full rounded-2xl bg-white border border-[#FED7AA]/80 p-5 shadow-[0_10px_28px_-20px_rgba(28,25,23,0.12)] flex items-start gap-3.5">
+                  <div className="lg-icon-well w-9 h-9 rounded-xl bg-[#FFF0E6] border border-[#FED7AA] flex items-center justify-center shrink-0 mt-0.5">
                     <Icon className="w-4 h-4 text-[#C2410C]" aria-hidden="true" />
                   </div>
                   <p className="text-[15px] font-semibold text-[#1C1917] leading-snug">

@@ -165,9 +165,9 @@ export function FeatureGridSection() {
                   const Icon = item.icon;
                   return (
                     <AppleReveal key={item.title} delayMs={(idx % 4) * 45}>
-                      <div className="h-full rounded-2xl bg-[#FFF8F2]/65 hover:bg-[#FFF8F2] border border-[#FED7AA]/70 p-5 transition-colors duration-150 flex flex-col justify-between">
+                      <div className="lg-card-warm lg-card-interactive h-full rounded-2xl bg-[#FFF8F2]/65 hover:bg-[#FFF8F2] border border-[#FED7AA]/70 p-5 flex flex-col justify-between">
                         <div>
-                          <div className="w-10 h-10 rounded-xl bg-white border border-[#FED7AA] flex items-center justify-center mb-3.5 shadow-xs">
+                          <div className="lg-icon-well w-10 h-10 rounded-xl bg-white border border-[#FED7AA] flex items-center justify-center mb-3.5 shadow-xs">
                             <Icon className="w-5 h-5 text-[#C2410C]" aria-hidden="true" />
                           </div>
                           <h4 className="font-sans font-bold text-[15px] text-[#1C1917]">

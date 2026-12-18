@@ -18,7 +18,7 @@ export function ClientPortalSection({ showDemoCta = false }: { showDemoCta?: boo
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Left Copy */}
           <AppleReveal className="lg:col-span-5 space-y-5">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#FED7AA] text-xs font-bold text-[#C2410C]">
+            <div className="lg-pill inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#FED7AA] text-xs font-bold text-[#C2410C]">
               <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Client Portal · Pro &amp; Advanced</span>
             </div>
@@ -67,7 +67,7 @@ export function ClientPortalSection({ showDemoCta = false }: { showDemoCta?: boo
               )}
               <Link
                 href="/portal/login"
-                className="inline-flex items-center gap-2 text-sm font-bold text-[#C2410C] hover:text-[#9A3412] underline underline-offset-4"
+                className="btn-liquid-secondary min-h-[46px] inline-flex items-center gap-2 px-5 py-2.5 rounded-[15px] bg-white border border-[#C2410C]/30 hover:bg-[#FFF0E6] text-sm font-bold text-[#C2410C] transition-all duration-300"
               >
                 <span>See Client Portal login</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
