@@ -89,7 +89,7 @@ export function TechnicianAppSection({ showDemoCta = false }: { showDemoCta?: bo
       <div className="relative z-10 max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
         {/* Flagship Header */}
         <AppleReveal className="text-center max-w-[820px] mx-auto mb-12 sm:mb-16">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white border border-[#FED7AA] shadow-sm mb-5">
+          <div className="lg-pill inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white border border-[#FED7AA] shadow-sm mb-5">
             <Award className="w-4 h-4 text-[#C2410C]" aria-hidden="true" />
             <span className="text-xs sm:text-[13px] font-bold text-[#C2410C]">
               Flagship · VigilAMC Field on Google Play &amp; App Store
@@ -117,9 +117,9 @@ export function TechnicianAppSection({ showDemoCta = false }: { showDemoCta?: bo
               const Icon = item.icon;
               return (
                 <AppleReveal key={item.title} delayMs={idx * 60}>
-                  <div className="rounded-2xl bg-white border border-[#FED7AA]/80 p-5 shadow-[0_12px_32px_-20px_rgba(28,25,23,0.12)]">
+                  <div className="lg-card lg-card-interactive rounded-2xl bg-white border border-[#FED7AA]/80 p-5 shadow-[0_12px_32px_-20px_rgba(28,25,23,0.12)]">
                     <div className="flex items-center gap-2.5 mb-2">
-                      <span className="w-8 h-8 rounded-xl bg-[#FFF0E6] border border-[#FED7AA] flex items-center justify-center shrink-0">
+                      <span className="lg-icon-well w-8 h-8 rounded-xl bg-[#FFF0E6] border border-[#FED7AA] flex items-center justify-center shrink-0">
                         <Icon className="w-4 h-4 text-[#C2410C]" aria-hidden="true" />
                       </span>
                       <h3 className="text-xs font-extrabold tracking-wider uppercase text-[#C2410C]">
@@ -151,7 +151,7 @@ export function TechnicianAppSection({ showDemoCta = false }: { showDemoCta?: bo
             <div
               role="tablist"
               aria-label="Technician app screens"
-              className="mt-5 inline-flex items-center gap-1 p-1 rounded-xl bg-white border border-[#FED7AA] shadow-xs"
+              className="lg-segmented mt-5 inline-flex items-center gap-1 p-1 rounded-2xl bg-white border border-[#FED7AA] shadow-xs"
             >
               {APP_SCREENS.map((screen, idx) => {
                 const selected = idx === activeScreen;
@@ -162,10 +162,10 @@ export function TechnicianAppSection({ showDemoCta = false }: { showDemoCta?: bo
                     role="tab"
                     aria-selected={selected}
                     onClick={() => setActiveScreen(idx)}
-                    className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold transition-all duration-300 cursor-pointer ${
                       selected
-                        ? 'bg-[#C2410C] text-white'
-                        : 'text-[#44403C] hover:text-[#1C1917] hover:bg-[#FFF8F2]'
+                        ? 'lg-segment-active bg-[#C2410C] text-white'
+                        : 'text-[#44403C] hover:text-[#1C1917] hover:bg-[#FFF8F2]/90'
                     }`}
                   >
                     {screen.label}
@@ -181,9 +181,9 @@ export function TechnicianAppSection({ showDemoCta = false }: { showDemoCta?: bo
               const Icon = item.icon;
               return (
                 <AppleReveal key={item.title} delayMs={idx * 60}>
-                  <div className="rounded-2xl bg-white border border-[#FED7AA]/80 p-5 shadow-[0_12px_32px_-20px_rgba(28,25,23,0.12)]">
+                  <div className="lg-card lg-card-interactive rounded-2xl bg-white border border-[#FED7AA]/80 p-5 shadow-[0_12px_32px_-20px_rgba(28,25,23,0.12)]">
                     <div className="flex items-center gap-2.5 mb-2">
-                      <span className="w-8 h-8 rounded-xl bg-[#FFF0E6] border border-[#FED7AA] flex items-center justify-center shrink-0">
+                      <span className="lg-icon-well w-8 h-8 rounded-xl bg-[#FFF0E6] border border-[#FED7AA] flex items-center justify-center shrink-0">
                         <Icon className="w-4 h-4 text-[#C2410C]" aria-hidden="true" />
                       </span>
                       <h3 className="text-xs font-extrabold tracking-wider uppercase text-[#C2410C]">
@@ -200,7 +200,7 @@ export function TechnicianAppSection({ showDemoCta = false }: { showDemoCta?: bo
 
             {/* Store Badges + Same Account Line */}
             <AppleReveal delayMs={120}>
-              <div className="rounded-2xl bg-white border border-[#FED7AA] p-5 shadow-sm space-y-3">
+              <div className="lg-card rounded-2xl bg-white border border-[#FED7AA] p-5 shadow-sm space-y-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <GooglePlayBadge size="lg" theme="dark" />
                   <AppStoreBadge size="lg" theme="dark" />

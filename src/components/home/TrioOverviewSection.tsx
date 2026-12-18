@@ -47,10 +47,10 @@ export function TrioOverviewSection() {
             <a
               href="#technician-app"
               data-testid="trio-card-technician"
-              className="group h-full rounded-3xl bg-[#FFF8F2] border border-[#FED7AA]/80 p-6 sm:p-7 flex flex-col hover:-translate-y-0.5 hover:border-[#EA580C]/50 shadow-[0_16px_40px_-24px_rgba(28,25,23,0.14)] transition-all duration-200"
+              className="lg-card-warm lg-card-interactive group h-full rounded-3xl bg-[#FFF8F2] border border-[#FED7AA]/80 p-6 sm:p-7 flex flex-col"
             >
               <div>
-                <div className="mb-6 flex items-center justify-center bg-white rounded-2xl p-4 border border-[#FED7AA]/60 lg:h-[325px]">
+                <div className="lg-card mb-6 flex items-center justify-center bg-white rounded-2xl p-4 border border-[#FED7AA]/60 lg:h-[325px]">
                   <div className="w-[138px]">
                     <LightPhoneFrame>
                       <TechnicianAppMockup variant="compact" />
@@ -97,10 +97,10 @@ export function TrioOverviewSection() {
             <a
               href="#admin-dashboard"
               data-testid="trio-card-dashboard"
-              className="group h-full rounded-3xl bg-[#FFF8F2] border border-[#FED7AA]/80 p-6 sm:p-7 flex flex-col hover:-translate-y-0.5 hover:border-[#EA580C]/50 shadow-[0_16px_40px_-24px_rgba(28,25,23,0.14)] transition-all duration-200"
+              className="lg-card-warm lg-card-interactive group h-full rounded-3xl bg-[#FFF8F2] border border-[#FED7AA]/80 p-6 sm:p-7 flex flex-col"
             >
               <div>
-                <div className="mb-6 bg-white rounded-2xl p-3.5 border border-[#FED7AA]/60 flex items-center justify-center min-h-[270px] lg:h-[325px]">
+                <div className="lg-card mb-6 bg-white rounded-2xl p-3.5 border border-[#FED7AA]/60 flex items-center justify-center min-h-[270px] lg:h-[325px]">
                   <LightBrowserFrame url="vigilamc.com/dashboard · Overview" className="w-full">
                     <AdminDashboardMockup variant="compact" />
                   </LightBrowserFrame>
@@ -145,10 +145,10 @@ export function TrioOverviewSection() {
             <a
               href="#client-portal"
               data-testid="trio-card-portal"
-              className="group h-full rounded-3xl bg-[#FFF8F2] border border-[#FED7AA]/80 p-6 sm:p-7 flex flex-col hover:-translate-y-0.5 hover:border-[#EA580C]/50 shadow-[0_16px_40px_-24px_rgba(28,25,23,0.14)] transition-all duration-200"
+              className="lg-card-warm lg-card-interactive group h-full rounded-3xl bg-[#FFF8F2] border border-[#FED7AA]/80 p-6 sm:p-7 flex flex-col"
             >
               <div>
-                <div className="mb-6 bg-white rounded-2xl p-3.5 border border-[#FED7AA]/60 flex items-center justify-center min-h-[270px] lg:h-[325px]">
+                <div className="lg-card mb-6 bg-white rounded-2xl p-3.5 border border-[#FED7AA]/60 flex items-center justify-center min-h-[270px] lg:h-[325px]">
                   <LightBrowserFrame url="vigilamc.com/portal · Client Insights" className="w-full">
                     <ClientPortalMockup variant="compact" />
                   </LightBrowserFrame>

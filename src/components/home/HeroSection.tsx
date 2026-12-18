@@ -77,7 +77,7 @@ export function HeroSection() {
       <div className="relative z-10 max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
         {/* Centered Apple-grade Hero Copy */}
         <div className="text-center max-w-[960px] mx-auto">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFF8F2] border border-[#FED7AA] shadow-[0_1px_2px_rgba(28,25,23,0.04)] mb-4 sm:mb-5">
+          <div className="lg-pill inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFF8F2] border border-[#FED7AA] shadow-[0_1px_2px_rgba(28,25,23,0.04)] mb-4 sm:mb-5">
             <Flame className="w-4 h-4 text-[#EA580C]" aria-hidden="true" />
             <span className="text-xs sm:text-[13px] font-semibold text-[#C2410C]">
               Built for fire-safety agencies
@@ -93,13 +93,13 @@ export function HeroSection() {
             A basement check with no signal stays on the technician&apos;s phone, then syncs to the office with the GPS photo. The inspection report carries your letterhead and license number.
           </p>
 
-          {/* Primary CTA (single filled button) + Secondary text link */}
-          <div className="mt-7 sm:mt-8 flex flex-col items-center justify-center gap-3">
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+          {/* Primary CTA (glossy liquid glass) + Secondary frosted translucent white glass CTA */}
+          <div className="mt-7 sm:mt-8 flex flex-col items-center justify-center gap-3.5">
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 w-full sm:w-auto">
               <Link
                 href="/contact"
                 data-testid="hero-book-demo-btn"
-                className="btn-flame min-h-[48px] inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-semibold text-[15px] shadow-[0_8px_24px_-6px_rgba(194,65,12,0.4)]"
+                className="btn-flame w-full sm:w-auto min-h-[50px] inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-[15px] font-semibold text-[15px] shadow-[0_8px_24px_-6px_rgba(194,65,12,0.4)]"
               >
                 <span>Book a 15-min walkthrough</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -107,7 +107,7 @@ export function HeroSection() {
               <Link
                 href="/login?mode=signup"
                 data-testid="hero-start-trial-btn"
-                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-2 py-2 font-semibold text-[15px] text-[#C2410C] hover:text-[#9A3412] underline underline-offset-4 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
+                className="btn-liquid-secondary w-full sm:w-auto min-h-[50px] inline-flex items-center justify-center gap-1.5 px-6 py-3.5 rounded-[15px] font-semibold text-[15px] text-[#C2410C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
               >
                 <span>Start free testing</span>
               </Link>
@@ -156,7 +156,7 @@ export function HeroSection() {
             <div
               role="tablist"
               aria-label="Hero admin dashboard preview views"
-              className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-white border border-[#FED7AA] shadow-2xs"
+              className="lg-segmented inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl bg-white border border-[#FED7AA] shadow-2xs"
             >
               {HERO_VIEWS.map((view) => {
                 const Icon = view.icon;
@@ -169,10 +169,10 @@ export function HeroSection() {
                     data-testid={`hero-view-tab-${view.id.toLowerCase()}`}
                     aria-selected={selected}
                     onClick={() => setHeroView(view.id)}
-                    className={`min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                    className={`min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold transition-all duration-300 cursor-pointer ${
                       selected
-                        ? 'bg-[#C2410C] text-white shadow-2xs'
-                        : 'text-[#44403C] hover:text-[#1C1917] hover:bg-[#FFF8F2]'
+                        ? 'lg-segment-active bg-[#C2410C] text-white shadow-2xs'
+                        : 'text-[#44403C] hover:text-[#1C1917] hover:bg-[#FFF8F2]/90'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -204,7 +204,7 @@ export function HeroSection() {
                 </LightPhoneFrame>
               </div>
 
-              <div className="max-w-[240px] sm:max-w-none mx-auto w-full rounded-2xl bg-white p-2.5 border border-[#E7E5E4] shadow-[0_18px_40px_-20px_rgba(28,25,23,0.20)]">
+              <div className="lg-card lg-card-interactive max-w-[240px] sm:max-w-none mx-auto w-full rounded-2xl bg-white p-2.5 border border-[#E7E5E4] shadow-[0_18px_40px_-20px_rgba(28,25,23,0.20)]">
                 <div className="relative aspect-[3/4] w-full rounded-xl overflow-hidden bg-[#FFF8F2]">
                   <Image
                     src={heroTechnician}

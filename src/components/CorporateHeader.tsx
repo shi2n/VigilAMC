@@ -55,10 +55,20 @@ const NAV_LINKS: Array<{
 export function CorporateHeader({ onOpenDemoModal: _onOpenDemoModal }: CorporateHeaderProps) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setIsScrolled(window.scrollY > 12);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -73,7 +83,8 @@ export function CorporateHeader({ onOpenDemoModal: _onOpenDemoModal }: Corporate
   return (
     <header
       data-testid="public-glass-navbar"
-      className="sticky top-0 z-50 w-full bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-md shadow-slate-900/5 transition-all"
+      data-scrolled={isScrolled ? 'true' : 'false'}
+      className="lg-navbar sticky top-0 z-50 w-full bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-md shadow-slate-900/5 transition-all duration-300"
     >
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         {/* Brand Logo Lockup */}
@@ -98,7 +109,7 @@ export function CorporateHeader({ onOpenDemoModal: _onOpenDemoModal }: Corporate
         <nav
           aria-label="Main Navigation"
           data-testid="desktop-main-nav"
-          className="hidden md:flex items-center gap-1"
+          className="hidden lg:flex items-center gap-1"
         >
           {NAV_LINKS.map((link) => {
             const Icon = link.icon;
@@ -106,7 +117,7 @@ export function CorporateHeader({ onOpenDemoModal: _onOpenDemoModal }: Corporate
               !link.external &&
               (pathname === link.href ||
                 (link.href === '/features' && pathname === '/how-it-works'));
-            const className = `min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] ${
+            const className = `lg-nav-link min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm whitespace-nowrap transition-colors duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] ${
               isActive
                 ? 'text-[#C2410C] bg-[#FFF4EC] font-semibold'
                 : 'text-[#44403C] font-medium hover:text-[#1C1917] hover:bg-[#FFF8F2]'
@@ -140,10 +151,10 @@ export function CorporateHeader({ onOpenDemoModal: _onOpenDemoModal }: Corporate
         </nav>
 
         {/* Desktop CTA Group: Login text link + single primary filled CTA */}
-        <div className="hidden md:flex items-center gap-4 shrink-0">
+        <div className="hidden lg:flex items-center gap-3 shrink-0">
           <Link
             href="/login"
-            className="min-h-[44px] px-2 text-[#44403C] hover:text-[#C2410C] font-semibold text-sm inline-flex items-center justify-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] transition-colors"
+            className="lg-nav-link min-h-[44px] px-3.5 rounded-xl text-[#44403C] hover:text-[#C2410C] font-semibold text-sm inline-flex items-center justify-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] transition-colors duration-300"
           >
             <LogIn className="w-4 h-4" aria-hidden="true" />
             <span>Login</span>
@@ -157,8 +168,8 @@ export function CorporateHeader({ onOpenDemoModal: _onOpenDemoModal }: Corporate
           </Link>
         </div>
 
-        {/* Mobile Actions */}
-        <div className="flex md:hidden items-center gap-2">
+        {/* Mobile & Tablet Actions */}
+        <div className="flex lg:hidden items-center gap-2">
           <Link
             href="/contact"
             className="btn-flame min-h-[44px] inline-flex items-center justify-center px-3.5 py-2 rounded-xl text-white text-xs font-bold whitespace-nowrap shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
@@ -170,7 +181,7 @@ export function CorporateHeader({ onOpenDemoModal: _onOpenDemoModal }: Corporate
             type="button"
             data-testid="mobile-menu-toggle"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#1C1917] hover:bg-[#FFF4EC] border border-[#FED7AA]/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
+            className="lg-icon-btn min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#1C1917] hover:bg-[#FFF4EC] border border-[#FED7AA]/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
             aria-expanded={mobileMenuOpen}
             aria-label="Toggle navigation menu"
           >
@@ -179,18 +190,18 @@ export function CorporateHeader({ onOpenDemoModal: _onOpenDemoModal }: Corporate
         </div>
       </div>
 
-      {/* Mobile Drawer */}
+      {/* Mobile & Tablet Drawer */}
       {mobileMenuOpen && (
         <div
           data-testid="mobile-nav-drawer"
-          className="md:hidden bg-white/98 backdrop-blur-md border-t border-slate-200/80 shadow-lg shadow-slate-900/10 px-4 pt-3 pb-5 space-y-3"
+          className="lg-nav-drawer lg:hidden bg-white/98 backdrop-blur-md border-t border-slate-200/80 shadow-lg shadow-slate-900/10 px-4 pt-3 pb-5 space-y-3"
         >
           {/* Mobile CTA Stack: Login + Book a Free Demo */}
           <div className="flex flex-col gap-2.5 pb-3 border-b border-slate-200/80">
             <Link
               href="/login"
               onClick={() => setMobileMenuOpen(false)}
-              className="min-h-[48px] h-12 w-full rounded-xl border border-[#C2410C] text-[#C2410C] hover:bg-[#FFF0E6] font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
+              className="btn-liquid-secondary min-h-[48px] h-12 w-full rounded-xl border border-[#C2410C] text-[#C2410C] hover:bg-[#FFF0E6] font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
             >
               <LogIn className="w-4 h-4" aria-hidden="true" />
               <span>Login</span>

@@ -16,7 +16,7 @@ export function LightBrowserFrame({
 }: LightBrowserFrameProps) {
   return (
     <div
-      className={`rounded-2xl bg-white border border-[#E7E5E4] shadow-[0_24px_60px_-24px_rgba(28,25,23,0.16)] overflow-hidden ${className}`}
+      className={`lg-device-frame rounded-2xl bg-white border border-[#E7E5E4] shadow-[0_24px_60px_-24px_rgba(28,25,23,0.16)] overflow-hidden ${className}`}
     >
       <div className="h-9 px-3.5 bg-[#FAF8F6] border-b border-[#E7E5E4] flex items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 shrink-0" aria-hidden="true">
@@ -48,7 +48,7 @@ export function LightPhoneFrame({
 }: LightPhoneFrameProps) {
   return (
     <div
-      className={`rounded-[38px] bg-[#F5F2EE] p-2.5 sm:p-3 border-2 border-[#D6D3D1] shadow-[0_28px_64px_-22px_rgba(28,25,23,0.22)] ${className}`}
+      className={`lg-phone-frame rounded-[38px] bg-[#F5F2EE] p-2.5 sm:p-3 border-2 border-[#D6D3D1] shadow-[0_28px_64px_-22px_rgba(28,25,23,0.22)] ${className}`}
     >
       <div className="w-16 h-1.5 rounded-full bg-[#D6D3D1] mx-auto mb-2" aria-hidden="true" />
       <div className="rounded-[28px] overflow-hidden bg-white border border-[#E7E5E4]">

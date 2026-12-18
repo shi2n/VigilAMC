@@ -79,7 +79,7 @@ export function VideoExplainerSection() {
     >
       <div className="max-w-[1000px] mx-auto px-4 sm:px-6 lg:px-8">
         <AppleReveal className="text-center max-w-[740px] mx-auto mb-8 sm:mb-10">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFF8F2] border border-[#FED7AA] mb-4">
+          <div className="lg-pill inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFF8F2] border border-[#FED7AA] mb-4">
             <Flame className="w-3.5 h-3.5 text-[#C2410C]" aria-hidden="true" />
             <span className="text-xs font-bold text-[#C2410C]">
               Quick product walkthrough
@@ -95,15 +95,15 @@ export function VideoExplainerSection() {
             Watch how Indian fire-safety agencies connect field inspections, office scheduling, and Form B reports in one flow.
           </p>
 
-          {/* Single Primary CTA + Secondary Text Links Above the Video Fold */}
+          {/* Primary CTA + Frosted Secondary CTA + Tertiary Sample Report Link */}
           <div
             data-testid="video-above-fold-ctas"
-            className="mt-6 sm:mt-7 flex flex-col sm:flex-row items-center justify-center gap-4"
+            className="mt-6 sm:mt-7 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3.5"
           >
             <Link
               href="/contact"
               data-testid="video-cta-book-demo"
-              className="btn-flame min-h-[50px] inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-bold text-[15px] shadow-[0_10px_28px_-8px_rgba(194,65,12,0.45)]"
+              className="btn-flame w-full sm:w-auto min-h-[50px] inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-[15px] font-bold text-[15px] shadow-[0_10px_28px_-8px_rgba(194,65,12,0.45)]"
             >
               <span>Book a 15-min walkthrough</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -111,13 +111,13 @@ export function VideoExplainerSection() {
             <Link
               href="/login?mode=signup"
               data-testid="video-cta-start-trial"
-              className="min-h-[44px] inline-flex items-center justify-center px-2 py-2 font-semibold text-[15px] text-[#C2410C] hover:text-[#9A3412] underline underline-offset-4 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
+              className="btn-liquid-secondary w-full sm:w-auto min-h-[50px] inline-flex items-center justify-center px-6 py-3.5 rounded-[15px] font-semibold text-[15px] text-[#C2410C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
             >
               <span>Start free testing</span>
             </Link>
             <Link
               href="/sample-report"
-              className="min-h-[44px] inline-flex items-center justify-center px-2 py-2 font-semibold text-sm text-[#44403C] hover:text-[#1C1917] underline underline-offset-4 transition-colors"
+              className="min-h-[44px] inline-flex items-center justify-center px-2 py-2 font-semibold text-sm text-[#44403C] hover:text-[#1C1917] underline underline-offset-4 transition-colors duration-300"
             >
               <span>Open the sample report</span>
             </Link>
@@ -127,7 +127,7 @@ export function VideoExplainerSection() {
         {/* Clean HTML5 Video Frame: Locked 16:9 Aspect Ratio, Overflow Hidden, Play/Pause/Mute Only */}
         <div
           data-testid="video-player-container"
-          className="relative mx-auto max-w-[900px] rounded-3xl overflow-hidden border border-[#FED7AA] shadow-[0_24px_60px_-24px_rgba(28,25,23,0.22)] bg-[#1C1917]"
+          className="lg-device-frame relative mx-auto max-w-[900px] rounded-3xl overflow-hidden border border-[#FED7AA] shadow-[0_24px_60px_-24px_rgba(28,25,23,0.22)] bg-[#1C1917]"
         >
           <div className="relative aspect-video w-full overflow-hidden bg-[#1C1917]">
             <video
@@ -174,11 +174,11 @@ export function VideoExplainerSection() {
                       e.stopPropagation();
                       void handleTogglePlay();
                     }}
-                    className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#C2410C] hover:bg-[#9A3412] text-white flex items-center justify-center shadow-[0_14px_32px_rgba(194,65,12,0.5)] transition-transform duration-150 hover:scale-105 cursor-pointer"
+                    className="btn-flame-circle w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#C2410C] hover:bg-[#9A3412] text-white flex items-center justify-center shadow-[0_14px_32px_rgba(194,65,12,0.5)] cursor-pointer"
                   >
                     <Play className="w-7 h-7 sm:w-9 sm:h-9 fill-white translate-x-0.5" aria-hidden="true" />
                   </button>
-                  <span className="text-white text-xs sm:text-sm font-bold px-4 py-1.5 rounded-full bg-[#1C1917]/80 border border-white/20">
+                  <span className="text-white text-xs sm:text-sm font-bold px-4 py-1.5 rounded-full bg-[#1C1917]/75 backdrop-blur-md border border-white/25">
                     {hasStarted ? 'Resume walkthrough' : 'Play walkthrough'}
                   </span>
                 </div>
@@ -262,7 +262,7 @@ export function VideoExplainerSection() {
 
         {/* Accessible Transcript Accordion */}
         <div className="mt-6 max-w-[900px] mx-auto">
-          <div className="rounded-2xl border border-[#E7E5E4] bg-[#FFF8F2]/60 overflow-hidden">
+          <div className="lg-card rounded-2xl border border-[#E7E5E4] bg-[#FFF8F2]/60 overflow-hidden">
             <button
               type="button"
               onClick={() => setTranscriptOpen((prev) => !prev)}

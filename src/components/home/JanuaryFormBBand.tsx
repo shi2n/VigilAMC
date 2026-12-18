@@ -17,7 +17,7 @@ export function JanuaryFormBBand() {
     >
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
-          <span className="w-9 h-9 rounded-xl bg-white border border-[#FED7AA] flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
+          <span className="lg-icon-well w-9 h-9 rounded-xl bg-white border border-[#FED7AA] flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
             <Calendar className="w-4 h-4 text-[#C2410C]" aria-hidden="true" />
           </span>
           <div className="space-y-0.5">
@@ -30,17 +30,17 @@ export function JanuaryFormBBand() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 shrink-0 pl-12 lg:pl-0">
+        <div className="flex flex-wrap items-center gap-3 shrink-0 pl-12 lg:pl-0">
           <a
             href={`${SITE_CONFIG.BLOG_URL}/form-b-fire-safety-compliance-india`}
-            className="inline-flex items-center gap-1.5 text-sm font-bold text-[#C2410C] hover:text-[#9A3412] underline underline-offset-4"
+            className="btn-liquid-secondary min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-bold text-[#C2410C]"
           >
             <span>Form B filing guide</span>
             <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
           </a>
           <Link
             href="/sample-report"
-            className="inline-flex items-center gap-1.5 text-sm font-bold text-[#1C1917] hover:text-[#C2410C] underline underline-offset-4"
+            className="inline-flex items-center gap-1.5 px-2 py-2 text-sm font-bold text-[#1C1917] hover:text-[#C2410C] underline underline-offset-4 transition-colors duration-300"
           >
             <FileText className="w-4 h-4 text-[#C2410C]" aria-hidden="true" />
             <span>Open the sample report</span>

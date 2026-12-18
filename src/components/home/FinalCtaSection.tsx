@@ -35,12 +35,12 @@ export function FinalCtaSection() {
           Fifteen minutes with the person who will import the sheet. Your buildings stay yours.
         </p>
 
-        {/* Primary filled button + Secondary text link */}
-        <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6">
+        {/* Primary glossy white glass button + Secondary frosted glass button */}
+        <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3.5 sm:gap-4">
           <Link
             href="/contact"
             data-testid="final-cta-book-demo"
-            className="min-h-[50px] inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-xl bg-white hover:bg-[#FFF8F2] text-[#9A3412] font-bold text-[15px] shadow-lg transition-transform duration-150 hover:-translate-y-0.5"
+            className="btn-liquid-on-orange w-full sm:w-auto min-h-[50px] inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-[15px] bg-white hover:bg-[#FFF8F2] text-[#9A3412] font-bold text-[15px] shadow-lg"
           >
             <span>Book a 15-min walkthrough</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -49,7 +49,7 @@ export function FinalCtaSection() {
           <Link
             href="/login?mode=signup"
             data-testid="final-cta-start-trial"
-            className="min-h-[44px] inline-flex items-center justify-center px-2 py-2 text-white hover:text-orange-100 font-semibold text-[15px] underline underline-offset-4 transition-colors"
+            className="btn-liquid-ghost-on-orange w-full sm:w-auto min-h-[50px] inline-flex items-center justify-center px-6 py-3.5 rounded-[15px] bg-white/15 hover:bg-white/25 border border-white/40 text-white font-semibold text-[15px] transition-colors"
           >
             <span>Start free testing</span>
           </Link>

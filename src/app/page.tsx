@@ -115,7 +115,7 @@ export default function HomePage() {
   ];
 
   return (
-    <div className="relative w-full bg-[#FFFFFF] text-[#1C1917] overflow-x-clip">
+    <div className="landing-liquid-glass relative w-full bg-[#FFFFFF] text-[#1C1917] overflow-x-clip">
       {/* Structured Data: Organization + SoftwareApplication */}
       <script
         type="application/ld+json"
