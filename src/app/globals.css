@@ -28,6 +28,29 @@
   --glass-shadow: 0 24px 60px -24px rgba(28, 25, 23, 0.18);
   --glass-ember-glow: 0 0 60px rgba(232, 89, 12, 0.12);
 
+  /* Global Public Liquid Glass Design Tokens */
+  --lg-radius-btn: 15px;
+  --lg-radius-card: 20px;
+  --lg-radius-card-lg: 24px;
+  --lg-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --lg-duration: 280ms;
+  --lg-duration-slow: 320ms;
+  --lg-surface-white: linear-gradient(180deg, rgba(255, 255, 255, 0.90) 0%, rgba(255, 255, 255, 0.76) 100%);
+  --lg-surface-warm: linear-gradient(180deg, rgba(255, 251, 247, 0.92) 0%, rgba(255, 246, 238, 0.80) 100%);
+  --lg-border-subtle: rgba(254, 215, 170, 0.58);
+  --lg-border-hover: rgba(194, 65, 12, 0.32);
+  --lg-shadow-card:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.45),
+    0 1px 2px rgba(28, 25, 23, 0.04),
+    0 14px 32px -18px rgba(28, 25, 23, 0.12);
+  --lg-shadow-card-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.65),
+    0 2px 5px rgba(28, 25, 23, 0.05),
+    0 22px 42px -20px rgba(28, 25, 23, 0.16),
+    0 8px 20px -14px rgba(194, 65, 12, 0.14);
+
   /* Legacy alias variables mapped to FIRE palette */
   --primary-ocean: #EA580C;
   --dark-navy: #C2410C;
@@ -584,9 +607,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 
 /* =============================================
-   APPLE-INSPIRED LIQUID GLASS (PUBLIC LANDING PAGE ONLY)
-   Scoped strictly to `.landing-liquid-glass` so dashboard,
-   technician app, login, reports, and other routes remain untouched.
+   APPLE-INSPIRED LIQUID GLASS (GLOBAL PUBLIC WEBSITE + BLOG)
+   Scoped to `.public-liquid-glass` (and `.landing-liquid-glass`
+   for homepage compatibility) so internal workspace routes
+   (/dashboard, /technician, /admin, /super-admin, /report, /login)
+   remain completely untouched.
    ============================================= */
 
 @keyframes lgShineSweep {
@@ -607,11 +632,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 
 /* 1. PRIMARY CTA BUTTONS (.btn-flame) — Glossy Liquid Glass Orange (#C2410C) */
-.landing-liquid-glass .btn-flame {
+:is(.public-liquid-glass, .landing-liquid-glass) .btn-flame {
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  border-radius: 15px;
+  border-radius: var(--lg-radius-btn);
   color: #FFFFFF;
   background-color: #C2410C;
   background-image:
@@ -631,19 +656,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     0 2px 4px rgba(28, 25, 23, 0.09),
     0 10px 24px -8px rgba(194, 65, 12, 0.42);
   transition:
-    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 280ms ease,
-    border-color 280ms ease;
+    transform var(--lg-duration) var(--lg-ease),
+    box-shadow var(--lg-duration) var(--lg-ease),
+    background-color var(--lg-duration) ease,
+    border-color var(--lg-duration) ease;
 }
 
-.landing-liquid-glass .btn-flame > * {
+:is(.public-liquid-glass, .landing-liquid-glass) .btn-flame > * {
   position: relative;
   z-index: 1;
 }
 
 /* Upper-edge curved specular glass reflection */
-.landing-liquid-glass .btn-flame::before {
+:is(.public-liquid-glass, .landing-liquid-glass) .btn-flame::before {
   content: '';
   position: absolute;
   inset: 1px 1px auto 1px;
@@ -657,11 +682,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   );
   pointer-events: none;
   z-index: 0;
-  transition: opacity 280ms ease;
+  transition: opacity var(--lg-duration) ease;
 }
 
 /* Diagonal shine sweep band on hover */
-.landing-liquid-glass .btn-flame::after {
+:is(.public-liquid-glass, .landing-liquid-glass) .btn-flame::after {
   content: '';
   position: absolute;
   top: -50%;
@@ -682,13 +707,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   z-index: 2;
 }
 
-.landing-liquid-glass .btn-flame:hover {
+:is(.public-liquid-glass, .landing-liquid-glass) .btn-flame:hover {
   background-color: #B23A0A;
   background-image:
     linear-gradient(
       180deg,
-      rgba(255, 255, 255, 0.28) 0%,
-      rgba(255, 255, 255, 0.08) 44%,
+      rgba(255, 255, 255, 0.24) 0%,
+      rgba(255, 255, 255, 0.06) 44%,
       rgba(154, 52, 18, 0.04) 68%,
       rgba(124, 45, 18, 0.20) 100%
     ),
@@ -703,11 +728,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     0 16px 32px -10px rgba(194, 65, 12, 0.48);
 }
 
-.landing-liquid-glass .btn-flame:hover::after {
-  animation: lgShineSweep 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+:is(.public-liquid-glass, .landing-liquid-glass) .btn-flame:hover::after {
+  animation: lgShineSweep 680ms var(--lg-ease) forwards;
 }
 
-.landing-liquid-glass .btn-flame:active:not(:disabled) {
+:is(.public-liquid-glass, .landing-liquid-glass) .btn-flame:active:not(:disabled) {
   transform: translate3d(0, 0.5px, 0) scale(0.975);
   box-shadow:
     inset 0 1.5px 2px rgba(124, 45, 18, 0.28),
@@ -717,7 +742,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 
 /* Primary circular liquid glass trigger (video play button) */
-.landing-liquid-glass .btn-flame-circle {
+:is(.public-liquid-glass, .landing-liquid-glass) .btn-flame-circle {
   position: relative;
   overflow: hidden;
   isolation: isolate;
@@ -733,11 +758,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     inset 0 -2px 3px rgba(124, 45, 18, 0.36),
     0 14px 32px -6px rgba(194, 65, 12, 0.52);
   transition:
-    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform var(--lg-duration) var(--lg-ease),
+    box-shadow var(--lg-duration) var(--lg-ease);
 }
 
-.landing-liquid-glass .btn-flame-circle:hover {
+:is(.public-liquid-glass, .landing-liquid-glass) .btn-flame-circle:hover {
   transform: translate3d(0, -2px, 0) scale(1.04);
   box-shadow:
     inset 0 1.5px 1px rgba(255, 255, 255, 0.66),
@@ -745,16 +770,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     0 20px 38px -6px rgba(194, 65, 12, 0.58);
 }
 
-.landing-liquid-glass .btn-flame-circle:active:not(:disabled) {
+:is(.public-liquid-glass, .landing-liquid-glass) .btn-flame-circle:active:not(:disabled) {
   transform: scale(0.96);
 }
 
-/* 1B. SECONDARY BUTTONS — Frosted Translucent White Glass with Thin Orange-Tinted Border */
-.landing-liquid-glass .btn-liquid-secondary {
+/* 1B. SECONDARY BUTTONS — Frosted Translucent White Glass with Thin Orange-Tinted Border
+   Applies consistently to both .btn-liquid-secondary and .btn-ghost-flame across public pages */
+:is(.public-liquid-glass, .landing-liquid-glass) :is(.btn-liquid-secondary, .btn-ghost-flame) {
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  border-radius: 15px;
+  border-radius: var(--lg-radius-btn);
   color: #B33A0B;
   background: linear-gradient(
     180deg,
@@ -770,19 +796,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     0 1px 2px rgba(28, 25, 23, 0.05),
     0 8px 20px -10px rgba(194, 65, 12, 0.16);
   transition:
-    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 280ms ease,
-    border-color 280ms ease,
-    color 280ms ease;
+    transform var(--lg-duration) var(--lg-ease),
+    box-shadow var(--lg-duration) var(--lg-ease),
+    background-color var(--lg-duration) ease,
+    border-color var(--lg-duration) ease,
+    color var(--lg-duration) ease;
 }
 
-.landing-liquid-glass .btn-liquid-secondary > * {
+:is(.public-liquid-glass, .landing-liquid-glass) :is(.btn-liquid-secondary, .btn-ghost-flame) > * {
   position: relative;
   z-index: 1;
 }
 
-.landing-liquid-glass .btn-liquid-secondary::before {
+:is(.public-liquid-glass, .landing-liquid-glass) :is(.btn-liquid-secondary, .btn-ghost-flame)::before {
   content: '';
   position: absolute;
   inset: 1px 1px auto 1px;
@@ -798,7 +824,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   z-index: 0;
 }
 
-.landing-liquid-glass .btn-liquid-secondary::after {
+:is(.public-liquid-glass, .landing-liquid-glass) :is(.btn-liquid-secondary, .btn-ghost-flame)::after {
   content: '';
   position: absolute;
   top: -50%;
@@ -819,7 +845,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   z-index: 2;
 }
 
-.landing-liquid-glass .btn-liquid-secondary:hover {
+:is(.public-liquid-glass, .landing-liquid-glass) :is(.btn-liquid-secondary, .btn-ghost-flame):hover {
   color: #9A3412;
   background: linear-gradient(
     180deg,
@@ -835,23 +861,23 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     0 14px 28px -12px rgba(194, 65, 12, 0.22);
 }
 
-.landing-liquid-glass .btn-liquid-secondary:hover::after {
-  animation: lgShineSweep 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+:is(.public-liquid-glass, .landing-liquid-glass) :is(.btn-liquid-secondary, .btn-ghost-flame):hover::after {
+  animation: lgShineSweep 680ms var(--lg-ease) forwards;
 }
 
-.landing-liquid-glass .btn-liquid-secondary:active:not(:disabled) {
+:is(.public-liquid-glass, .landing-liquid-glass) :is(.btn-liquid-secondary, .btn-ghost-flame):active:not(:disabled) {
   transform: translate3d(0, 0.5px, 0) scale(0.975);
   box-shadow:
     inset 0 1px 2px rgba(194, 65, 12, 0.12),
     0 2px 6px -2px rgba(28, 25, 23, 0.08);
 }
 
-/* 1C. FINAL CTA BUTTONS ON ORANGE SURFACE */
-.landing-liquid-glass .btn-liquid-on-orange {
+/* 1C. CTA BUTTONS ON ORANGE SURFACE */
+:is(.public-liquid-glass, .landing-liquid-glass) .btn-liquid-on-orange {
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  border-radius: 15px;
+  border-radius: var(--lg-radius-btn);
   color: #9A3412;
   background: linear-gradient(
     180deg,
@@ -864,17 +890,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     inset 0 -1px 1.5px rgba(194, 65, 12, 0.10),
     0 12px 28px -8px rgba(67, 20, 7, 0.36);
   transition:
-    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 280ms ease;
+    transform var(--lg-duration) var(--lg-ease),
+    box-shadow var(--lg-duration) var(--lg-ease),
+    background-color var(--lg-duration) ease;
 }
 
-.landing-liquid-glass .btn-liquid-on-orange > * {
+:is(.public-liquid-glass, .landing-liquid-glass) .btn-liquid-on-orange > * {
   position: relative;
   z-index: 1;
 }
 
-.landing-liquid-glass .btn-liquid-on-orange::after {
+:is(.public-liquid-glass, .landing-liquid-glass) .btn-liquid-on-orange::after {
   content: '';
   position: absolute;
   top: -50%;
@@ -894,26 +920,26 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   z-index: 2;
 }
 
-.landing-liquid-glass .btn-liquid-on-orange:hover {
+:is(.public-liquid-glass, .landing-liquid-glass) .btn-liquid-on-orange:hover {
   transform: translate3d(0, -2px, 0);
   box-shadow:
     inset 0 1px 0.5px rgba(255, 255, 255, 1),
     0 18px 34px -8px rgba(67, 20, 7, 0.44);
 }
 
-.landing-liquid-glass .btn-liquid-on-orange:hover::after {
-  animation: lgShineSweep 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+:is(.public-liquid-glass, .landing-liquid-glass) .btn-liquid-on-orange:hover::after {
+  animation: lgShineSweep 680ms var(--lg-ease) forwards;
 }
 
-.landing-liquid-glass .btn-liquid-on-orange:active:not(:disabled) {
+:is(.public-liquid-glass, .landing-liquid-glass) .btn-liquid-on-orange:active:not(:disabled) {
   transform: translate3d(0, 0.5px, 0) scale(0.975);
 }
 
-.landing-liquid-glass .btn-liquid-ghost-on-orange {
+:is(.public-liquid-glass, .landing-liquid-glass) .btn-liquid-ghost-on-orange {
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  border-radius: 15px;
+  border-radius: var(--lg-radius-btn);
   color: #FFFFFF;
   background: linear-gradient(
     180deg,
@@ -927,13 +953,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     inset 0 1px 0.5px rgba(255, 255, 255, 0.45),
     0 8px 20px -10px rgba(67, 20, 7, 0.28);
   transition:
-    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 280ms ease,
-    border-color 280ms ease;
+    transform var(--lg-duration) var(--lg-ease),
+    box-shadow var(--lg-duration) var(--lg-ease),
+    background-color var(--lg-duration) ease,
+    border-color var(--lg-duration) ease;
 }
 
-.landing-liquid-glass .btn-liquid-ghost-on-orange:hover {
+:is(.public-liquid-glass, .landing-liquid-glass) .btn-liquid-ghost-on-orange:hover {
   background: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0.30) 0%,
@@ -946,12 +972,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     0 14px 28px -10px rgba(67, 20, 7, 0.35);
 }
 
-.landing-liquid-glass .btn-liquid-ghost-on-orange:active:not(:disabled) {
+:is(.public-liquid-glass, .landing-liquid-glass) .btn-liquid-ghost-on-orange:active:not(:disabled) {
   transform: translate3d(0, 0.5px, 0) scale(0.975);
 }
 
-/* 2. NAVBAR — Frosted Liquid Glass Header */
-.landing-liquid-glass .lg-navbar {
+/* 2. NAVBAR — Frosted Liquid Glass Header (shared across Site + Blog) */
+:is(.public-liquid-glass, .landing-liquid-glass) .lg-navbar {
   background: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0.80) 0%,
@@ -965,12 +991,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     0 1px 0 rgba(28, 25, 23, 0.06),
     0 10px 30px -14px rgba(28, 25, 23, 0.10);
   transition:
-    background-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 300ms var(--lg-ease),
+    box-shadow 300ms var(--lg-ease),
     border-color 300ms ease;
 }
 
-.landing-liquid-glass .lg-navbar[data-scrolled='true'] {
+:is(.public-liquid-glass, .landing-liquid-glass) .lg-navbar[data-scrolled='true'] {
   background: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0.90) 0%,
@@ -985,7 +1011,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     0 14px 36px -14px rgba(28, 25, 23, 0.14);
 }
 
-.landing-liquid-glass .lg-nav-drawer {
+:is(.public-liquid-glass, .landing-liquid-glass) .lg-nav-drawer {
   background: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0.94) 0%,
@@ -999,63 +1025,53 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     0 24px 48px -18px rgba(28, 25, 23, 0.18);
 }
 
-.landing-liquid-glass .lg-nav-link {
+:is(.public-liquid-glass, .landing-liquid-glass) .lg-nav-link {
   transition:
-    background-color 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 260ms var(--lg-ease),
     color 260ms ease,
     box-shadow 260ms ease;
 }
 
-.landing-liquid-glass .lg-nav-link:hover {
+:is(.public-liquid-glass, .landing-liquid-glass) .lg-nav-link:hover {
   background: rgba(255, 244, 236, 0.78);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.90);
 }
 
-.landing-liquid-glass .lg-icon-btn {
+:is(.public-liquid-glass, .landing-liquid-glass) .lg-icon-btn {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 248, 242, 0.74) 100%);
   border: 1px solid rgba(194, 65, 12, 0.22);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.95),
     0 4px 12px -6px rgba(28, 25, 23, 0.10);
   transition:
-    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 260ms var(--lg-ease),
     background-color 260ms ease,
-    border-color 260ms ease;
+    border-color 260ms ease,
+    box-shadow 260ms ease;
 }
 
-.landing-liquid-glass .lg-icon-btn:hover {
+:is(.public-liquid-glass, .landing-liquid-glass) .lg-icon-btn:hover {
   border-color: rgba(194, 65, 12, 0.38);
   background: rgba(255, 244, 236, 0.92);
+  transform: translate3d(0, -1px, 0);
 }
 
-/* 3. CARDS, PILLS, SEGMENTED CONTROLS & DEVICE FRAMES */
-.landing-liquid-glass .lg-card {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.90) 0%,
-    rgba(255, 255, 255, 0.76) 100%
-  );
+/* 3. CARDS, PILLS, INPUTS, SEGMENTED CONTROLS, IMAGES & DEVICE FRAMES */
+:is(.public-liquid-glass, .landing-liquid-glass) :is(.lg-card, .corp-card) {
+  background: var(--lg-surface-white);
   backdrop-filter: blur(16px) saturate(1.35);
   -webkit-backdrop-filter: blur(16px) saturate(1.35);
-  border: 1px solid rgba(254, 215, 170, 0.56);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.96),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.45),
-    0 1px 2px rgba(28, 25, 23, 0.04),
-    0 14px 32px -18px rgba(28, 25, 23, 0.12);
+  border: 1px solid var(--lg-border-subtle);
+  box-shadow: var(--lg-shadow-card);
   transition:
-    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 300ms var(--lg-ease),
+    box-shadow 300ms var(--lg-ease),
     border-color 300ms ease,
     background-color 300ms ease;
 }
 
-.landing-liquid-glass .lg-card-warm {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 251, 247, 0.92) 0%,
-    rgba(255, 246, 238, 0.80) 100%
-  );
+:is(.public-liquid-glass, .landing-liquid-glass) .lg-card-warm {
+  background: var(--lg-surface-warm);
   backdrop-filter: blur(16px) saturate(1.35);
   -webkit-backdrop-filter: blur(16px) saturate(1.35);
   border: 1px solid rgba(254, 215, 170, 0.62);
@@ -1065,24 +1081,46 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     0 1px 2px rgba(28, 25, 23, 0.03),
     0 16px 36px -20px rgba(28, 25, 23, 0.13);
   transition:
-    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 300ms var(--lg-ease),
+    box-shadow 300ms var(--lg-ease),
     border-color 300ms ease,
     background-color 300ms ease;
 }
 
-.landing-liquid-glass .lg-card-interactive:hover {
+:is(.public-liquid-glass, .landing-liquid-glass) :is(.lg-card-interactive, .corp-card):hover {
   transform: translate3d(0, -3px, 0);
-  border-color: rgba(194, 65, 12, 0.32);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.65),
-    0 2px 5px rgba(28, 25, 23, 0.05),
-    0 22px 42px -20px rgba(28, 25, 23, 0.16),
-    0 8px 20px -14px rgba(194, 65, 12, 0.14);
+  border-color: var(--lg-border-hover);
+  box-shadow: var(--lg-shadow-card-hover);
 }
 
-.landing-liquid-glass .lg-pill {
+/* Frosted Liquid Glass Form Fields (inputs, selects, textareas across public forms) */
+:is(.public-liquid-glass, .landing-liquid-glass) :is(.lg-input, .glass-input) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 252, 249, 0.90) 100%);
+  border: 1px solid rgba(231, 214, 199, 0.95);
+  color: #1C1917;
+  box-shadow:
+    inset 0 1px 2px rgba(28, 25, 23, 0.03),
+    0 1px 0 rgba(255, 255, 255, 0.85);
+  transition:
+    border-color 240ms ease,
+    box-shadow 240ms ease,
+    background-color 240ms ease;
+}
+
+:is(.public-liquid-glass, .landing-liquid-glass) :is(.lg-input, .glass-input):hover:not(:disabled) {
+  border-color: rgba(194, 65, 12, 0.35);
+}
+
+:is(.public-liquid-glass, .landing-liquid-glass) :is(.lg-input, .glass-input):focus {
+  background: #FFFFFF;
+  border-color: #EA580C;
+  box-shadow:
+    0 0 0 3px rgba(234, 88, 12, 0.14),
+    inset 0 1px 2px rgba(28, 25, 23, 0.02);
+  outline: none;
+}
+
+:is(.public-liquid-glass, .landing-liquid-glass) .lg-pill {
   background: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0.90) 0%,
@@ -1096,7 +1134,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     0 4px 12px -6px rgba(28, 25, 23, 0.08);
 }
 
-.landing-liquid-glass .lg-icon-well {
+:is(.public-liquid-glass, .landing-liquid-glass) .lg-icon-well {
   background: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0.96) 0%,
@@ -1108,7 +1146,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     0 4px 10px -6px rgba(194, 65, 12, 0.16);
 }
 
-.landing-liquid-glass .lg-segmented {
+:is(.public-liquid-glass, .landing-liquid-glass) .lg-segmented {
   background: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0.88) 0%,
@@ -1122,7 +1160,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     0 8px 22px -14px rgba(28, 25, 23, 0.12);
 }
 
-.landing-liquid-glass .lg-segment-active {
+:is(.public-liquid-glass, .landing-liquid-glass) .lg-segment-active {
   background-color: #C2410C;
   background-image:
     linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 48%, rgba(124, 45, 18, 0.18) 100%),
@@ -1133,7 +1171,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     0 4px 12px -4px rgba(194, 65, 12, 0.42);
 }
 
-.landing-liquid-glass .lg-step-badge {
+:is(.public-liquid-glass, .landing-liquid-glass) .lg-step-badge {
   position: relative;
   overflow: hidden;
   border-radius: 16px;
@@ -1148,7 +1186,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     0 10px 22px -8px rgba(194, 65, 12, 0.44);
 }
 
-.landing-liquid-glass .lg-device-frame {
+:is(.public-liquid-glass, .landing-liquid-glass) .lg-device-frame {
   border-color: rgba(231, 229, 228, 0.90);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.96),
@@ -1157,7 +1195,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     0 6px 18px -10px rgba(28, 25, 23, 0.08);
 }
 
-.landing-liquid-glass .lg-phone-frame {
+:is(.public-liquid-glass, .landing-liquid-glass) .lg-image-frame {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 248, 242, 0.84) 100%);
+  border: 1px solid rgba(254, 215, 170, 0.68);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 18px 40px -22px rgba(28, 25, 23, 0.18);
+}
+
+:is(.public-liquid-glass, .landing-liquid-glass) .lg-phone-frame {
   background: linear-gradient(180deg, #FAF8F5 0%, #F1ECE6 100%);
   border-color: rgba(214, 211, 209, 0.92);
   box-shadow:
@@ -1167,10 +1213,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 
 @media (max-width: 639px) {
-  .landing-liquid-glass .lg-navbar,
-  .landing-liquid-glass .lg-card,
-  .landing-liquid-glass .lg-card-warm,
-  .landing-liquid-glass .btn-liquid-secondary {
+  :is(.public-liquid-glass, .landing-liquid-glass) :is(.lg-navbar, .lg-card, .lg-card-warm, .corp-card, .btn-liquid-secondary, .btn-ghost-flame) {
     backdrop-filter: blur(12px) saturate(1.3);
     -webkit-backdrop-filter: blur(12px) saturate(1.3);
   }
@@ -1178,23 +1221,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* Reduced motion preference */
 @media (prefers-reduced-motion: reduce) {
-  .landing-liquid-glass .btn-flame::after,
-  .landing-liquid-glass .btn-liquid-secondary::after,
-  .landing-liquid-glass .btn-liquid-on-orange::after {
+  :is(.public-liquid-glass, .landing-liquid-glass) :is(.btn-flame, .btn-liquid-secondary, .btn-ghost-flame, .btn-liquid-on-orange)::after {
     animation: none !important;
     opacity: 0 !important;
   }
-  .landing-liquid-glass .btn-flame:hover,
-  .landing-liquid-glass .btn-flame:active,
-  .landing-liquid-glass .btn-flame-circle:hover,
-  .landing-liquid-glass .btn-flame-circle:active,
-  .landing-liquid-glass .btn-liquid-secondary:hover,
-  .landing-liquid-glass .btn-liquid-secondary:active,
-  .landing-liquid-glass .btn-liquid-on-orange:hover,
-  .landing-liquid-glass .btn-liquid-on-orange:active,
-  .landing-liquid-glass .btn-liquid-ghost-on-orange:hover,
-  .landing-liquid-glass .btn-liquid-ghost-on-orange:active,
-  .landing-liquid-glass .lg-card-interactive:hover {
+  :is(.public-liquid-glass, .landing-liquid-glass) :is(
+    .btn-flame,
+    .btn-flame-circle,
+    .btn-liquid-secondary,
+    .btn-ghost-flame,
+    .btn-liquid-on-orange,
+    .btn-liquid-ghost-on-orange,
+    .lg-card-interactive,
+    .corp-card,
+    .lg-icon-btn
+  ):is(:hover, :active) {
     transform: none !important;
   }
   .fly-idle {

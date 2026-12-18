@@ -51,7 +51,7 @@ export default function BlogLayout({
   const rssHref = isBlogSubdomain ? '/rss.xml' : '/blog/rss.xml';
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#1C1917] font-sans selection:bg-[#EA580C] selection:text-white w-full max-w-full overflow-x-clip">
+    <div className="public-liquid-glass min-h-screen flex flex-col bg-white text-[#1C1917] font-sans selection:bg-[#EA580C] selection:text-white w-full max-w-full overflow-x-clip">
       <a
         href="#blog-main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-[#EA580C] focus:text-white focus:font-semibold focus:rounded-xl focus:shadow-xl"

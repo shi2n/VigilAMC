@@ -18,8 +18,8 @@ export default function PublicVerifyLookupPage() {
 
   return (
     <div
-      className="relative min-h-screen flex items-center justify-center p-4 bg-[#FFF8F2] overflow-hidden"
-      style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #FFF8F2 45%, #FFE8D6 100%)' }}
+      className="public-liquid-glass relative min-h-screen flex items-center justify-center p-4 bg-[#FFF8F2] overflow-hidden"
+      style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #FFF8F2 55%, #FFE8D6 100%)' }}
     >
       <div
         aria-hidden="true"
@@ -33,7 +33,7 @@ export default function PublicVerifyLookupPage() {
 
       <div
         data-testid="verify-lookup-card"
-        className="relative z-10 max-w-lg w-full glass-panel rounded-3xl p-6 sm:p-8 space-y-6 shadow-2xl border border-white/60 bg-white/70 backdrop-blur-xl"
+        className="lg-card relative z-10 max-w-lg w-full rounded-3xl p-6 sm:p-8 space-y-6"
       >
         {/* Brand */}
         <div className="text-center space-y-2">
@@ -47,7 +47,7 @@ export default function PublicVerifyLookupPage() {
               className="w-12 h-12 object-cover rounded-xl shadow-sm transition-transform duration-200 group-hover:scale-105"
             />
           </Link>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-orange-100 border border-orange-200 text-[#C2410C] text-xs font-bold rounded-full">
+          <div className="lg-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[#C2410C] text-xs font-bold rounded-full">
             <ShieldCheck className="w-3.5 h-3.5 text-[#EA580C]" />
             <span>Platform Record &amp; Asset Authenticity Check</span>
           </div>
@@ -75,7 +75,7 @@ export default function PublicVerifyLookupPage() {
                 placeholder="e.g. VAMC-RPT-DEMO-01, DEMO-EXT-01, EXT-01"
                 value={tag}
                 onChange={(e) => setTag(e.target.value)}
-                className="w-full pl-10 pr-4 py-3 bg-[#FFF8F2] border border-[#E7D6C7] rounded-xl text-sm font-semibold text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:ring-2 focus:ring-[#EA580C] focus:border-transparent transition"
+                className="lg-input w-full pl-10 pr-4 py-3 rounded-[14px] text-sm font-semibold text-[#1C1917] placeholder:text-[#78716C]"
               />
             </div>
           </div>
@@ -83,7 +83,7 @@ export default function PublicVerifyLookupPage() {
           <button
             type="submit"
             data-testid="verify-lookup-submit"
-            className="w-full py-3.5 px-4 bg-[#EA580C] hover:bg-[#C2410C] active:bg-[#9A3412] text-white font-bold rounded-xl shadow-lg shadow-orange-500/25 flex items-center justify-center gap-2 text-sm transition-colors duration-150"
+            className="btn-flame w-full min-h-[48px] py-3.5 px-4 text-white font-bold rounded-[15px] flex items-center justify-center gap-2 text-sm cursor-pointer"
           >
             <span>Verify Report / Asset Authenticity</span>
             <ArrowRight className="w-4 h-4" />

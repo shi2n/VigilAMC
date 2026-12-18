@@ -54,9 +54,9 @@ export function BlogIndexClient({
   return (
     <div className="space-y-10">
       {/* Category Filters + Search */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div
-          className="flex flex-wrap items-center gap-2"
+          className="lg-segmented inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl max-w-full"
           role="tablist"
           aria-label="Filter articles by category"
         >
@@ -69,10 +69,10 @@ export function BlogIndexClient({
                 role="tab"
                 aria-selected={isSelected}
                 onClick={() => setActiveCategory(category)}
-                className={`min-h-[40px] px-4 py-2 rounded-xl text-sm font-semibold transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] ${
+                className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all duration-300 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] ${
                   isSelected
-                    ? 'bg-[#C2410C] text-white shadow-sm'
-                    : 'bg-white border border-[#FED7AA]/80 text-[#44403C] hover:bg-[#FFF4EC] hover:text-[#C2410C]'
+                    ? 'lg-segment-active bg-[#C2410C] text-white'
+                    : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/80'
                 }`}
               >
                 {category}
@@ -81,7 +81,7 @@ export function BlogIndexClient({
           })}
         </div>
 
-        <div className="relative w-full sm:w-72">
+        <div className="relative w-full lg:w-64 shrink-0">
           <Search
             className="w-4 h-4 text-[#78716C] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
             aria-hidden="true"
@@ -92,18 +92,14 @@ export function BlogIndexClient({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search IS 2190, Form B, GPS..."
             aria-label="Search blog articles"
-            className="glass-input w-full h-11 pl-10 pr-4 rounded-xl text-sm placeholder:text-[#78716C]"
+            className="lg-input w-full h-11 pl-10 pr-4 rounded-[14px] text-sm placeholder:text-[#78716C]"
           />
         </div>
       </div>
 
       {/* Featured Spotlight */}
       {featuredPost && (
-        <article className="relative overflow-hidden rounded-3xl bg-white border border-[#FED7AA]/80 shadow-[0_24px_60px_-24px_rgba(28,25,23,0.14)] p-6 sm:p-8 lg:p-10 group">
-          <div
-            className="absolute -top-24 -right-24 w-72 h-72 rounded-full ember-glow-plane"
-            aria-hidden="true"
-          />
+        <article className="lg-card lg-card-interactive relative overflow-hidden rounded-3xl p-6 sm:p-8 lg:p-10 group">
           <div
             className={`relative z-10 ${
               featuredPost.coverImage
@@ -117,7 +113,7 @@ export function BlogIndexClient({
               } space-y-4`}
             >
               <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
-                <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#FFF4EC] border border-[#FED7AA] text-[#C2410C] uppercase tracking-wider">
+                <span className="lg-pill inline-flex items-center px-3 py-1 rounded-full text-[#C2410C] uppercase tracking-wider">
                   Featured Guide
                 </span>
                 <span className="inline-flex items-center gap-1 text-[#C2410C]">
@@ -172,7 +168,7 @@ export function BlogIndexClient({
             {featuredPost.coverImage && (
               <Link
                 href={articleHref(featuredPost.slug)}
-                className="lg:col-span-5 order-1 lg:order-2 block overflow-hidden rounded-2xl border border-[#FED7AA]/80 bg-[#FFF8F2]"
+                className="lg-image-frame lg:col-span-5 order-1 lg:order-2 block overflow-hidden rounded-2xl bg-[#FFF8F2]"
               >
                 <img
                   src={featuredPost.coverImage}
@@ -195,7 +191,7 @@ export function BlogIndexClient({
           {listPosts.map((post) => (
             <article
               key={post.slug}
-              className="corp-card bg-white/90 overflow-hidden flex flex-col justify-between border border-[#FED7AA]/70"
+              className="lg-card lg-card-interactive rounded-3xl overflow-hidden flex flex-col justify-between group"
             >
               {post.coverImage && (
                 <Link
@@ -262,7 +258,7 @@ export function BlogIndexClient({
         </div>
       ) : (
         !featuredPost && (
-          <div className="rounded-2xl bg-[#FFF8F2] border border-[#FED7AA]/80 p-10 text-center space-y-3">
+          <div className="lg-card-warm rounded-3xl p-10 text-center space-y-3">
             <p className="font-display text-lg font-bold text-[#1C1917]">
               No matching articles found
             </p>
@@ -275,7 +271,7 @@ export function BlogIndexClient({
                 setActiveCategory('All');
                 setQuery('');
               }}
-              className="btn-ghost-flame px-4 py-2 rounded-xl text-sm font-bold"
+              className="btn-liquid-secondary px-5 py-2.5 rounded-[15px] text-sm font-bold cursor-pointer"
             >
               Show all articles
             </button>

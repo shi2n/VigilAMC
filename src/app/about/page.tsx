@@ -54,23 +54,26 @@ export default function AboutUsPage() {
   return (
     <div className="w-full bg-white">
       {/* Header Banner */}
-      <section className="bg-gradient-to-b from-ocean-50 to-white py-20 px-4 sm:px-6 lg:px-8 border-b border-slate-200">
+      <section
+        className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-[#FED7AA]/60"
+        style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #FFF8F2 100%)' }}
+      >
         <div className="max-w-4xl mx-auto text-center">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-ocean-200 shadow-xs text-xs font-bold text-[#C2410C] mb-4">
+          <div className="lg-pill inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold text-[#C2410C] mb-4">
             <span>About VigilAMC</span>
-            <span className="text-slate-300">&bull;</span>
+            <span className="text-[#FED7AA]">&bull;</span>
             <span>New Delhi, India</span>
           </div>
-          <h1 className="text-4xl sm:text-5xl font-black text-[#1C1917] tracking-tight">
+          <h1 className="font-sans text-4xl sm:text-5xl font-bold text-[#1C1917] tracking-[-0.03em] leading-[1.08] text-balance">
             Compliance Software Built for Fire-Safety AMC Agencies
           </h1>
-          <p className="mt-4 text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl mx-auto">
+          <p className="mt-4 text-base sm:text-lg text-[#44403C] leading-relaxed max-w-2xl mx-auto">
             VigilAMC helps fire protection contractors stay ahead of inspection cycles, replace paper logbooks, and hand clear compliance records to their clients.
           </p>
 
           {/* Startup India DPIIT Credibility Block */}
-          <div className="mt-8 max-w-2xl mx-auto p-4 sm:p-5 rounded-2xl bg-white border border-[#FED7AA] shadow-xs text-left flex flex-col sm:flex-row items-start sm:items-center gap-4">
-            <div className="w-10 h-10 rounded-xl bg-[#FFF8F2] border border-[#FED7AA] flex items-center justify-center shrink-0 text-[#EA580C]">
+          <div className="lg-card mt-8 max-w-2xl mx-auto p-4 sm:p-5 rounded-2xl text-left flex flex-col sm:flex-row items-start sm:items-center gap-4">
+            <div className="lg-icon-well w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-[#EA580C]">
               <Award className="w-5 h-5" />
             </div>
             <div className="flex-1 min-w-0">
@@ -105,13 +108,13 @@ export default function AboutUsPage() {
       <section className="py-24 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           <div className="lg:col-span-6 space-y-6">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#C2410C] bg-ocean-50 px-3 py-1 rounded-full border border-ocean-200">
+            <span className="lg-pill inline-flex text-xs font-bold uppercase tracking-wider text-[#C2410C] px-3.5 py-1.5 rounded-full">
               Founder Story
             </span>
-            <h2 className="text-3xl font-extrabold text-[#1C1917] tracking-tight">
+            <h2 className="font-sans text-3xl font-bold text-[#1C1917] tracking-[-0.025em]">
               Why I Started VigilAMC
             </h2>
-            <div className="space-y-4 text-sm sm:text-base text-slate-600 leading-relaxed">
+            <div className="space-y-4 text-sm sm:text-base text-[#44403C] leading-relaxed">
               <p>
                 My name is <strong>Shaizan</strong>. I founded VigilAMC in <strong>New Delhi</strong> after observing a persistent, costly problem in the fire protection industry: competent, hardworking AMC contractors losing multi-year contracts simply because manual paper record-keeping failed them.
               </p>
@@ -123,8 +126,8 @@ export default function AboutUsPage() {
               </p>
             </div>
 
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-[#C2410C] text-white flex items-center justify-center font-bold text-sm shrink-0">
+            <div className="lg-card-warm p-4 rounded-2xl text-xs text-[#44403C] flex items-center gap-3">
+              <div className="lg-step-badge w-10 h-10 !rounded-full flex items-center justify-center font-bold text-sm shrink-0">
                 S
               </div>
               <div>
@@ -154,23 +157,23 @@ export default function AboutUsPage() {
           </div>
 
           <div className="lg:col-span-6">
-            <div className="corp-card p-8 bg-gradient-to-br from-[#1C1917] to-[#C2410C] text-white shadow-xl rounded-2xl relative overflow-hidden">
+            <div className="p-8 bg-gradient-to-br from-[#C2410C] via-[#B43A0A] to-[#9A3412] text-white shadow-[0_24px_56px_-22px_rgba(194,65,12,0.45)] border border-white/25 rounded-3xl relative overflow-hidden">
               <div className="relative z-10 space-y-6">
-                <div className="w-12 h-12 rounded-xl bg-white/10 backdrop-blur-md flex items-center justify-center text-cyan-200">
+                <div className="w-12 h-12 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center text-white">
                   <Target className="w-6 h-6" />
                 </div>
-                <h3 className="text-2xl font-bold tracking-tight">Our Goal</h3>
-                <p className="text-cyan-100 text-sm sm:text-base leading-relaxed">
+                <h3 className="font-sans text-2xl font-bold tracking-tight">Our Goal</h3>
+                <p className="text-orange-50 text-sm sm:text-base leading-relaxed">
                   &ldquo;Give fire-safety service agencies practical digital tools so they do not miss inspection deadlines, can back up every site visit with proof, and spend less time formatting reports.&rdquo;
                 </p>
                 <div className="pt-4 border-t border-white/20 grid grid-cols-2 gap-4 text-xs">
                   <div>
-                    <span className="text-xl sm:text-2xl font-black text-white">NBC 2016</span>
-                    <p className="text-cyan-200 mt-0.5">Part 4 Life Safety Code</p>
+                    <span className="text-xl sm:text-2xl font-extrabold text-white">NBC 2016</span>
+                    <p className="text-orange-100 mt-0.5">Part 4 Life Safety Code</p>
                   </div>
                   <div>
-                    <span className="text-xl sm:text-2xl font-black text-white">IS 2190</span>
-                    <p className="text-cyan-200 mt-0.5">Selection &amp; Maintenance</p>
+                    <span className="text-xl sm:text-2xl font-extrabold text-white">IS 2190</span>
+                    <p className="text-orange-100 mt-0.5">Selection &amp; Maintenance</p>
                   </div>
                 </div>
               </div>
@@ -180,57 +183,57 @@ export default function AboutUsPage() {
       </section>
 
       {/* Regulatory Standards & Compliance Certifications */}
-      <section className="py-20 px-4 sm:px-6 lg:px-8 bg-slate-50 border-y border-slate-200">
+      <section className="py-20 px-4 sm:px-6 lg:px-8 bg-[#FFF8F2] border-y border-[#FED7AA]/60">
         <div className="max-w-6xl mx-auto">
-          <div className="text-center max-w-3xl mx-auto mb-16">
-            <span className="text-xs uppercase font-extrabold tracking-widest text-[#C2410C] bg-white px-3 py-1 rounded-full border border-slate-200">
+          <div className="text-center max-w-3xl mx-auto mb-14">
+            <span className="lg-pill inline-flex text-xs uppercase font-extrabold tracking-widest text-[#C2410C] px-3.5 py-1.5 rounded-full">
               Statutory Alignment
             </span>
-            <h2 className="text-3xl font-extrabold text-[#1C1917] mt-3">
+            <h2 className="font-sans text-3xl font-bold text-[#1C1917] tracking-[-0.025em] mt-3">
               Built on Recognized Fire Codes &amp; Maintenance Protocols
             </h2>
-            <p className="text-sm text-slate-600 mt-2">
+            <p className="text-sm sm:text-base text-[#44403C] mt-2">
               Every inspection workflow and Form-B field in VigilAMC is designed around standardized life-safety guidelines.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="corp-card p-6 bg-white border border-slate-200">
-              <div className="w-10 h-10 rounded-lg bg-ocean-50 text-[#C2410C] flex items-center justify-center mb-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="lg-card lg-card-interactive p-6 rounded-3xl">
+              <div className="lg-icon-well w-10 h-10 rounded-xl text-[#C2410C] flex items-center justify-center mb-4">
                 <Award className="w-5 h-5" />
               </div>
-              <h4 className="text-base font-bold text-slate-900">National Building Code (NBC 2016)</h4>
-              <p className="text-xs text-slate-600 mt-2 leading-relaxed">
+              <h4 className="text-base font-bold text-[#1C1917]">National Building Code (NBC 2016)</h4>
+              <p className="text-xs sm:text-sm text-[#44403C] mt-2 leading-relaxed">
                 Part 4 Fire &amp; Life Safety requirements covering fire fighting equipment spatial distribution, riser requirements, and periodic operational testing intervals.
               </p>
             </div>
 
-            <div className="corp-card p-6 bg-white border border-slate-200">
-              <div className="w-10 h-10 rounded-lg bg-navy-50 text-[#1C1917] flex items-center justify-center mb-4">
+            <div className="lg-card lg-card-interactive p-6 rounded-3xl">
+              <div className="lg-icon-well w-10 h-10 rounded-xl text-[#C2410C] flex items-center justify-center mb-4">
                 <ShieldCheck className="w-5 h-5" />
               </div>
-              <h4 className="text-base font-bold text-slate-900">IS 2190 &amp; IS 15683 Protocols</h4>
-              <p className="text-xs text-slate-600 mt-2 leading-relaxed">
+              <h4 className="text-base font-bold text-[#1C1917]">IS 2190 &amp; IS 15683 Protocols</h4>
+              <p className="text-xs sm:text-sm text-[#44403C] mt-2 leading-relaxed">
                 Bureau of Indian Standards maintenance schedules for portable fire extinguishers, covering monthly physical inspections, chemical refilling cycles, and hydrostatic pressure testing.
               </p>
             </div>
 
-            <div className="corp-card p-6 bg-white border border-slate-200">
-              <div className="w-10 h-10 rounded-lg bg-ocean-50 text-[#C2410C] flex items-center justify-center mb-4">
+            <div className="lg-card lg-card-interactive p-6 rounded-3xl">
+              <div className="lg-icon-well w-10 h-10 rounded-xl text-[#C2410C] flex items-center justify-center mb-4">
                 <FileCheck2 className="w-5 h-5" />
               </div>
-              <h4 className="text-base font-bold text-slate-900">State Fire Rules &amp; Form-B</h4>
-              <p className="text-xs text-slate-600 mt-2 leading-relaxed">
+              <h4 className="text-base font-bold text-[#1C1917]">State Fire Rules &amp; Form-B</h4>
+              <p className="text-xs sm:text-sm text-[#44403C] mt-2 leading-relaxed">
                 Structured around NBC 2016 Part 4 and applicable State Fire Safety Rules, formatted for licensed contractor review and client submission.
               </p>
             </div>
           </div>
 
           {/* Statutory Disclaimer Box */}
-          <div className="mt-8 p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+          <div className="lg-card mt-8 p-4 sm:p-5 rounded-2xl text-xs text-[#44403C] flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-[#D97706] shrink-0 mt-0.5" />
             <p className="leading-relaxed">
-              <strong>Statutory Clarification:</strong> VigilAMC is an operational record-keeping and workflow automation tool. It is not a government agency, nor does it issue statutory licenses or government Fire NOCs. Inspection and maintenance reports generated by the system are private agency records and must be reviewed by the servicing agency.
+              <strong className="text-[#1C1917]">Statutory Clarification:</strong> VigilAMC is an operational record-keeping and workflow automation tool. It is not a government agency, nor does it issue statutory licenses or government Fire NOCs. Inspection and maintenance reports generated by the system are private agency records and must be reviewed by the servicing agency.
             </p>
           </div>
         </div>
@@ -239,30 +242,30 @@ export default function AboutUsPage() {
       {/* Product Journey & Roadmap */}
       <section className="py-20 px-4 sm:px-6 lg:px-8 bg-white">
         <div className="max-w-4xl mx-auto">
-          <div className="text-center max-w-2xl mx-auto mb-16">
-            <span className="text-xs uppercase font-extrabold tracking-widest text-[#C2410C] bg-ocean-50 px-3 py-1 rounded-full border border-ocean-200">
+          <div className="text-center max-w-2xl mx-auto mb-14">
+            <span className="lg-pill inline-flex text-xs uppercase font-extrabold tracking-widest text-[#C2410C] px-3.5 py-1.5 rounded-full">
               Development Roadmap
             </span>
-            <h2 className="text-3xl font-extrabold text-[#1C1917] mt-3">
+            <h2 className="font-sans text-3xl font-bold text-[#1C1917] tracking-[-0.025em] mt-3">
               Our Journey &amp; Milestones
             </h2>
-            <p className="text-sm text-slate-600 mt-2">
+            <p className="text-sm sm:text-base text-[#44403C] mt-2">
               From initial field interviews to building a specialized compliance platform for fire protection agencies.
             </p>
           </div>
 
-          <div className="space-y-8 relative before:absolute before:inset-0 before:left-4 md:before:left-1/2 before:w-0.5 before:bg-ocean-200">
+          <div className="space-y-8 relative before:absolute before:inset-0 before:left-4 md:before:left-1/2 before:w-0.5 before:bg-[#FED7AA]">
             {roadmapStages.map((m, idx) => (
               <div
                 key={idx}
-                className="relative flex flex-col md:flex-row items-start md:items-center gap-6"
+                className="relative flex flex-col md:flex-row items-start md:items-center gap-6 pl-10 md:pl-0"
               >
                 <div className={`md:w-1/2 ${idx % 2 === 0 ? 'md:text-right md:pr-10' : 'md:order-2 md:pl-10'}`}>
-                  <span className="text-xs font-black text-[#C2410C] bg-ocean-50 px-2.5 py-0.5 rounded border border-ocean-200">
+                  <span className="lg-pill inline-flex text-xs font-bold text-[#C2410C] px-3 py-0.5 rounded-full">
                     {m.period}
                   </span>
-                  <h4 className="text-base font-bold text-slate-900 mt-1">{m.title}</h4>
-                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">{m.desc}</p>
+                  <h4 className="text-base font-bold text-[#1C1917] mt-2">{m.title}</h4>
+                  <p className="text-xs sm:text-sm text-[#44403C] mt-1 leading-relaxed">{m.desc}</p>
                 </div>
 
                 <div className="absolute left-4 md:left-1/2 -translate-x-1/2 w-6 h-6 rounded-full bg-[#C2410C] border-4 border-white shadow flex items-center justify-center shrink-0">
@@ -276,32 +279,34 @@ export default function AboutUsPage() {
         </div>
       </section>
 
-      {/* Bottom CTA */}
-      <section className="py-20 px-4 bg-[#1C1917] text-white text-center">
-        <div className="max-w-3xl mx-auto space-y-4">
-          <h2 className="text-3xl font-extrabold">Ready to Join the VigilAMC Testing Program?</h2>
-          <p className="text-cyan-100 text-sm max-w-xl mx-auto leading-relaxed">
+      {/* Bottom CTA (Unified FIRE Liquid Glass) */}
+      <section className="relative overflow-hidden py-20 px-4 bg-[#C2410C] text-white text-center border-t border-[#EA580C]">
+        <div className="relative z-10 max-w-3xl mx-auto space-y-4">
+          <h2 className="font-sans text-3xl sm:text-4xl font-bold tracking-[-0.025em]">
+            Ready to Join the VigilAMC Testing Program?
+          </h2>
+          <p className="text-white/90 text-sm sm:text-base max-w-xl mx-auto leading-relaxed">
             VigilAMC offers free testing access for fire-safety agencies. Test asset registration, GPS-verified inspections, and A4 inspection reports on your own buildings.
           </p>
-          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-4">
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3.5">
             <Link
               href="/#pilot-section"
-              className="inline-flex items-center gap-2 px-8 py-3.5 bg-[#C2410C] hover:bg-white hover:text-[#1C1917] font-bold text-sm rounded-xl transition-all shadow-lg"
+              className="btn-liquid-on-orange w-full sm:w-auto min-h-[50px] inline-flex items-center justify-center gap-2 px-8 py-3.5 font-bold text-sm rounded-[15px]"
             >
               <span>Join the free testing</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
             <Link
               href="/sample-report"
-              className="inline-flex items-center gap-2 px-7 py-3.5 bg-white/10 hover:bg-white/20 text-white font-bold text-sm rounded-xl transition-all border border-white/20"
+              className="btn-liquid-ghost-on-orange w-full sm:w-auto min-h-[50px] inline-flex items-center justify-center gap-2 px-7 py-3.5 text-white font-semibold text-sm rounded-[15px]"
             >
               <span>Inspect Sample Form-B</span>
             </Link>
           </div>
 
           {/* Social Channels Strip */}
-          <div className="pt-8 border-t border-navy-700/60 flex flex-col sm:flex-row items-center justify-center gap-4 text-xs text-cyan-200">
-            <span className="font-semibold text-slate-200">Official Channels (@vigilamc):</span>
+          <div className="pt-8 border-t border-white/20 flex flex-col sm:flex-row items-center justify-center gap-4 text-xs text-white/90">
+            <span className="font-semibold text-white">Official Channels (@vigilamc):</span>
             <div className="flex items-center gap-3">
               <a
                 href="https://www.linkedin.com/company/vigilamc/"

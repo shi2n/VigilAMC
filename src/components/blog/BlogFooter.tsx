@@ -84,7 +84,7 @@ export function BlogFooter({ blogHomeHref, rssHref }: BlogFooterProps) {
           </div>
 
           <div className="lg:col-span-6">
-            <div className="rounded-2xl bg-white/85 backdrop-blur-md border border-[#FED7AA]/70 p-6 shadow-[0_8px_30px_rgb(234,88,12,0.06)] space-y-3">
+            <div className="lg-card rounded-3xl bg-white/85 backdrop-blur-md border border-[#FED7AA]/70 p-6 space-y-3">
               <div className="space-y-1">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#C2410C]">
                   <ShieldCheck className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />

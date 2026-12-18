@@ -65,9 +65,9 @@ export function CorporateFooter() {
             </div>
           </div>
 
-          {/* ZONE A - RIGHT: Newsletter Card (Glass Panel Touch) */}
+          {/* ZONE A - RIGHT: Newsletter Card (Liquid Glass Card) */}
           <div className="lg:col-span-6">
-            <div className="rounded-2xl bg-white/80 backdrop-blur-md border border-[#FED7AA]/70 p-6 sm:p-7 shadow-[0_8px_30px_rgb(234,88,12,0.06)] space-y-3.5">
+            <div className="lg-card rounded-3xl bg-white/80 backdrop-blur-md border border-[#FED7AA]/70 p-6 sm:p-7 space-y-3.5">
               <div className="space-y-1">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#C2410C]">
                   <ShieldCheck className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
@@ -353,7 +353,7 @@ export function CorporateFooter() {
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label="VigilAMC on YouTube"
-                      className="w-10 h-10 rounded-xl bg-white border border-[#FED7AA]/70 flex items-center justify-center text-[#44403C] hover:text-[#C2410C] hover:border-[#EA580C] hover:bg-[#FFF4EC] shadow-sm transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C]"
+                      className="lg-icon-btn w-10 h-10 rounded-xl bg-white border border-[#FED7AA]/70 flex items-center justify-center text-[#44403C] hover:text-[#C2410C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C]"
                     >
                       <Youtube className="w-4 h-4 text-[#C2410C]" aria-hidden="true" />
                     </a>
@@ -364,7 +364,7 @@ export function CorporateFooter() {
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label="VigilAMC on LinkedIn"
-                      className="w-10 h-10 rounded-xl bg-white border border-[#FED7AA]/70 flex items-center justify-center text-[#44403C] hover:text-[#C2410C] hover:border-[#EA580C] hover:bg-[#FFF4EC] shadow-sm transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C]"
+                      className="lg-icon-btn w-10 h-10 rounded-xl bg-white border border-[#FED7AA]/70 flex items-center justify-center text-[#44403C] hover:text-[#C2410C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C]"
                     >
                       <Linkedin className="w-4 h-4 text-[#0077B5]" aria-hidden="true" />
                     </a>
@@ -375,7 +375,7 @@ export function CorporateFooter() {
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label="VigilAMC on Instagram"
-                      className="w-10 h-10 rounded-xl bg-white border border-[#FED7AA]/70 flex items-center justify-center text-[#44403C] hover:text-[#C2410C] hover:border-[#EA580C] hover:bg-[#FFF4EC] shadow-sm transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C]"
+                      className="lg-icon-btn w-10 h-10 rounded-xl bg-white border border-[#FED7AA]/70 flex items-center justify-center text-[#44403C] hover:text-[#C2410C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C]"
                     >
                       <Instagram className="w-4 h-4 text-[#E1306C]" aria-hidden="true" />
                     </a>
@@ -386,7 +386,7 @@ export function CorporateFooter() {
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label="VigilAMC on X"
-                      className="w-10 h-10 rounded-xl bg-white border border-[#FED7AA]/70 flex items-center justify-center text-[#44403C] hover:text-[#C2410C] hover:border-[#EA580C] hover:bg-[#FFF4EC] shadow-sm transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C]"
+                      className="lg-icon-btn w-10 h-10 rounded-xl bg-white border border-[#FED7AA]/70 flex items-center justify-center text-[#44403C] hover:text-[#C2410C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C]"
                     >
                       <Twitter className="w-4 h-4 text-[#1C1917]" aria-hidden="true" />
                     </a>

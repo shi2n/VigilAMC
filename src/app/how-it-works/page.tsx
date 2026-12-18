@@ -60,7 +60,7 @@ export default function HowItWorksPage() {
         }}
       >
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFF8F2] border border-[#FED7AA] mb-5">
+          <div className="lg-pill inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full mb-5">
             <Flame className="w-4 h-4 text-[#EA580C]" aria-hidden="true" />
             <span className="text-xs sm:text-[13px] font-semibold text-[#C2410C]">
               Simple agency setup · No extra hardware
@@ -76,17 +76,17 @@ export default function HowItWorksPage() {
             Three steps from Excel and WhatsApp to GPS-stamped visits and an A4 inspection report the facility head can sign.
           </p>
 
-          <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-4">
+          <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3.5">
             <Link
               href="/contact"
-              className="btn-flame w-full sm:w-auto min-h-[48px] px-7 py-3 rounded-2xl text-white font-bold text-[15px] inline-flex items-center justify-center gap-2 shadow-[0_12px_28px_-8px_rgba(194,65,12,0.45)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
+              className="btn-flame w-full sm:w-auto min-h-[50px] px-7 py-3.5 rounded-[15px] text-white font-semibold text-[15px] inline-flex items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
             >
               <span>Book a 15-min walkthrough</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
             <Link
               href="/login?mode=signup"
-              className="min-h-[44px] px-2 py-2 font-semibold text-[15px] text-[#C2410C] hover:text-[#9A3412] underline underline-offset-4 inline-flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
+              className="btn-liquid-secondary w-full sm:w-auto min-h-[50px] px-6 py-3.5 rounded-[15px] font-semibold text-[15px] inline-flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
             >
               Start free testing
             </Link>
@@ -98,7 +98,7 @@ export default function HowItWorksPage() {
       <section className="py-16 sm:py-24 bg-white border-b border-[#E7E5E4]">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           <AppleReveal className="lg:col-span-5 space-y-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF8F2] border border-[#FED7AA] text-xs font-extrabold text-[#C2410C]">
+            <div className="lg-pill inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold text-[#C2410C]">
               <span>STEP 01 · SET UP</span>
             </div>
             <h2 className="font-sans font-bold text-[30px] sm:text-[40px] leading-[1.1] tracking-[-0.03em] text-[#1C1917]">
@@ -362,9 +362,9 @@ export default function HowItWorksPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {FIRST_WEEK.map((item, idx) => (
               <AppleReveal key={item.day} delayMs={idx * 55}>
-                <div className="h-full rounded-2xl bg-white border border-[#FED7AA]/80 p-6 shadow-[0_12px_30px_-20px_rgba(28,25,23,0.12)] flex flex-col justify-between">
+                <div className="lg-card lg-card-interactive h-full rounded-2xl p-6 flex flex-col justify-between">
                   <div>
-                    <span className="inline-flex px-3 py-1 rounded-full bg-[#C2410C] text-white text-xs font-bold">
+                    <span className="lg-step-badge inline-flex px-3 py-1 rounded-full text-xs font-bold">
                       {item.day}
                     </span>
                     <h3 className="mt-4 font-sans font-bold text-lg text-[#1C1917]">
@@ -380,7 +380,7 @@ export default function HowItWorksPage() {
           </div>
 
           {/* Honest Statutory Responsibility Note */}
-          <div className="mt-10 max-w-[900px] mx-auto rounded-2xl bg-white border border-[#FED7AA] p-5 flex items-start gap-3 text-xs sm:text-[13px] text-[#44403C]">
+          <div className="lg-card mt-10 max-w-[900px] mx-auto rounded-2xl p-5 flex items-start gap-3 text-xs sm:text-[13px] text-[#44403C]">
             <AlertTriangle className="w-5 h-5 text-[#C2410C] shrink-0 mt-0.5" aria-hidden="true" />
             <p className="leading-relaxed">
               <strong className="text-[#1C1917]">Statutory Responsibility Note:</strong> VigilAMC prepares inspection reports aligned with IS 2190 and NBC 2016 Part 4 from your GPS field visits. It is not a fire NOC or government certificate. Your licensed fire-safety agency signs and stamps final statutory submissions.
@@ -413,17 +413,17 @@ export default function HowItWorksPage() {
             Fifteen minutes with the person who will import the sheet. Your buildings stay yours.
           </p>
 
-          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6">
+          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3.5 sm:gap-4">
             <Link
               href="/contact"
-              className="w-full sm:w-auto min-h-[50px] px-8 py-3.5 rounded-2xl bg-white text-[#9A3412] hover:bg-[#FFF8F2] font-bold text-[15px] inline-flex items-center justify-center gap-2 shadow-[0_14px_30px_-8px_rgba(28,25,23,0.32)] transition-all hover:-translate-y-0.5"
+              className="btn-liquid-on-orange w-full sm:w-auto min-h-[50px] px-8 py-3.5 rounded-[15px] text-[#9A3412] font-bold text-[15px] inline-flex items-center justify-center gap-2"
             >
               <span>Book a 15-min walkthrough</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
             <Link
               href="/login?mode=signup"
-              className="min-h-[44px] px-2 py-2 text-white hover:text-orange-100 font-semibold text-[15px] underline underline-offset-4 inline-flex items-center justify-center transition-colors"
+              className="btn-liquid-ghost-on-orange w-full sm:w-auto min-h-[50px] px-6 py-3.5 rounded-[15px] text-white font-semibold text-[15px] inline-flex items-center justify-center"
             >
               Start free testing
             </Link>

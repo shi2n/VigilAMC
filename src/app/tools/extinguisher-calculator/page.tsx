@@ -231,64 +231,32 @@ Calculate live at: ${SITE_CONFIG.SITE_URL}/tools/extinguisher-calculator
   };
 
   return (
-    <div className="min-h-screen bg-[#FFF8F2] text-[#1C1917] flex flex-col selection:bg-orange-100 selection:text-orange-900">
-      {/* Header Bar */}
-      <header className="border-b border-[#F0E4D8] bg-white/80 backdrop-blur-md px-4 sm:px-8 py-4 sticky top-0 z-30 shadow-xs">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <Link href="/" className="inline-flex items-center gap-2.5 group">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/brand/logo-tile-192.png"
-              alt="VigilAMC Logo"
-              width={36}
-              height={36}
-              className="w-9 h-9 object-cover rounded-xl shadow-xs transition-transform group-hover:scale-105"
-            />
-            <div>
-              <span className="font-bold text-base text-[#1C1917] tracking-tight block">VigilAMC</span>
-              <span className="text-[10px] text-[#EA580C] font-bold uppercase tracking-wider block">
-                Free Fire Tools
-              </span>
-            </div>
-          </Link>
-
-          <div className="flex items-center gap-4">
-            <Link
-              href="/login?mode=signup"
-              className="text-xs font-semibold text-[#C2410C] hover:text-[#9A3412] underline underline-offset-4 hidden sm:inline-block"
-            >
-              Start free testing
-            </Link>
-            <Link
-              href="/contact"
-              className="px-4 py-2 bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-bold rounded-xl shadow-sm transition-colors"
-            >
-              Book a 15-min walkthrough
-            </Link>
-          </div>
-        </div>
-      </header>
-
+    <div className="w-full bg-white text-[#1C1917] selection:bg-orange-100 selection:text-orange-900">
       {/* Hero / Intro */}
-      <main className="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-8 space-y-8">
-        <div className="text-center space-y-3 max-w-3xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-orange-100 border border-orange-200 text-[#C2410C] text-xs font-bold rounded-full">
+      <section
+        className="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-b border-[#FED7AA]/60"
+        style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #FFF8F2 100%)' }}
+      >
+        <div className="max-w-3xl mx-auto text-center space-y-3.5">
+          <div className="lg-pill inline-flex items-center gap-2 px-3.5 py-1.5 text-[#C2410C] text-xs font-bold rounded-full">
             <Calculator className="w-3.5 h-3.5 text-[#EA580C]" />
             <span>Bureau of Indian Standards · IS 2190:2024 (Fifth Revision)</span>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-[#1C1917] tracking-tight">
+          <h1 className="font-sans text-3xl sm:text-5xl font-bold text-[#1C1917] tracking-[-0.03em] leading-[1.08] text-balance">
             Fire Extinguisher Requirement Calculator
           </h1>
-          <p className="text-sm text-[#44403C] leading-relaxed">
+          <p className="text-sm sm:text-base text-[#44403C] leading-relaxed">
             Estimate the mandatory quantity and specific types of portable fire extinguishers required for your commercial building, factory, society, or warehouse based on Indian Standard IS 2190 coverage principles.
           </p>
         </div>
+      </section>
 
+      <div className="max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-8">
         {/* Calculator Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Inputs Column */}
-          <div className="lg:col-span-5 bg-white p-6 rounded-3xl border border-[#F0E4D8] shadow-sm space-y-5">
-            <h2 className="text-base font-bold text-[#1C1917] flex items-center gap-2 border-b border-[#F0E4D8] pb-3">
+          <div className="lg-card lg:col-span-5 p-6 rounded-3xl space-y-5">
+            <h2 className="text-base font-bold text-[#1C1917] flex items-center gap-2 border-b border-[#FED7AA]/50 pb-3">
               <Building className="w-4 h-4 text-[#EA580C]" />
               Facility Parameters
             </h2>
@@ -305,9 +273,9 @@ Calculate live at: ${SITE_CONFIG.SITE_URL}/tools/extinguisher-calculator
                   step={50}
                   value={area}
                   onChange={(e) => setArea(Math.max(10, parseInt(e.target.value) || 0))}
-                  className="flex-1 p-3 bg-[#FFF8F2] border border-[#E7D6C7] rounded-xl text-sm font-semibold text-[#1C1917] focus:ring-2 focus:ring-[#EA580C] outline-none"
+                  className="lg-input flex-1 p-3 rounded-[14px] text-sm font-semibold text-[#1C1917]"
                 />
-                <span className="p-3 bg-gray-100 border border-gray-200 rounded-xl text-xs font-semibold text-[#44403C] flex items-center">
+                <span className="lg-pill px-3 py-3 rounded-[14px] text-xs font-semibold text-[#44403C] flex items-center">
                   m² ({Math.round(area * 10.764)} sq ft)
                 </span>
               </div>
@@ -324,7 +292,7 @@ Calculate live at: ${SITE_CONFIG.SITE_URL}/tools/extinguisher-calculator
                 max={100}
                 value={floors}
                 onChange={(e) => setFloors(Math.max(1, parseInt(e.target.value) || 1))}
-                className="w-full p-3 bg-[#FFF8F2] border border-[#E7D6C7] rounded-xl text-sm font-semibold text-[#1C1917] focus:ring-2 focus:ring-[#EA580C] outline-none"
+                className="lg-input w-full p-3 rounded-[14px] text-sm font-semibold text-[#1C1917]"
               />
               <p className="text-[11px] text-[#78716C]">
                 IS 2190 requires a minimum of {minPerFloor} units per floor regardless of area.
@@ -336,16 +304,16 @@ Calculate live at: ${SITE_CONFIG.SITE_URL}/tools/extinguisher-calculator
               <label className="block text-xs font-bold uppercase tracking-wider text-[#1C1917]">
                 Hazard / Risk Level
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="lg-segmented grid grid-cols-3 gap-1 p-1 rounded-2xl">
                 {(['low', 'ordinary', 'high'] as RiskLevel[]).map((r) => (
                   <button
                     key={r}
                     type="button"
                     onClick={() => setRisk(r)}
-                    className={`p-2.5 rounded-xl border text-xs font-bold capitalize transition-all ${
+                    className={`p-2 rounded-xl text-xs font-bold capitalize transition-all duration-300 cursor-pointer ${
                       risk === r
-                        ? 'bg-[#EA580C] text-white border-[#EA580C] shadow-sm'
-                        : 'bg-[#FFF8F2] text-[#44403C] border-[#E7D6C7] hover:bg-orange-50'
+                        ? 'lg-segment-active text-white'
+                        : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/80'
                     }`}
                   >
                     {r} Hazard
@@ -365,7 +333,7 @@ Calculate live at: ${SITE_CONFIG.SITE_URL}/tools/extinguisher-calculator
               <select
                 value={buildingType}
                 onChange={(e) => setBuildingType(e.target.value as BuildingType)}
-                className="w-full p-3 bg-[#FFF8F2] border border-[#E7D6C7] rounded-xl text-xs font-semibold text-[#1C1917] focus:ring-2 focus:ring-[#EA580C] outline-none"
+                className="lg-input w-full p-3 rounded-[14px] text-xs font-semibold text-[#1C1917]"
               >
                 <option value="office">Commercial Office / IT ITES</option>
                 <option value="warehouse">Storage Warehouse / Logistics Hub</option>
@@ -382,15 +350,15 @@ Calculate live at: ${SITE_CONFIG.SITE_URL}/tools/extinguisher-calculator
           <div className="lg:col-span-7 space-y-5">
             <div
               data-testid="calculator-output-card"
-              className="bg-white p-6 sm:p-7 rounded-3xl border border-[#F0E4D8] shadow-md space-y-5"
+              className="lg-card p-6 sm:p-7 rounded-3xl space-y-5"
             >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#F0E4D8] pb-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#FED7AA]/50 pb-4">
                 <div>
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[#EA580C] block">
                     IS 2190 Coverage Recommendation
                   </span>
                   <div className="flex items-baseline gap-2 mt-1">
-                    <span className="text-4xl font-extrabold text-[#1C1917] tracking-tight">
+                    <span className="text-4xl font-extrabold text-[#1C1917] tracking-tight tabular-nums">
                       {totalRecommended}
                     </span>
                     <span className="text-sm font-bold text-[#44403C]">Extinguishers Recommended</span>
@@ -401,7 +369,7 @@ Calculate live at: ${SITE_CONFIG.SITE_URL}/tools/extinguisher-calculator
                   type="button"
                   data-testid="copy-calculation-summary-btn"
                   onClick={handleCopySummary}
-                  className="px-3.5 py-2 bg-[#FFF8F2] hover:bg-orange-100 border border-[#FED7AA] text-[#C2410C] text-xs font-bold rounded-xl flex items-center gap-1.5 self-start sm:self-auto transition-colors"
+                  className="btn-liquid-secondary px-4 py-2 text-xs font-bold rounded-[15px] flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
                 >
                   {copied ? <Check className="w-3.5 h-3.5 text-[#059669]" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copied ? 'Summary Copied!' : 'Copy Summary'}</span>
@@ -422,22 +390,22 @@ Calculate live at: ${SITE_CONFIG.SITE_URL}/tools/extinguisher-calculator
               {/* Agency Next Step directly after the count */}
               <div
                 data-testid="calculator-agency-cta"
-                className="p-4 bg-[#FFF8F2] border border-[#FED7AA] rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                className="p-4 sm:p-5 bg-[#FFF8F2] border border-[#FED7AA] rounded-2xl flex flex-col gap-3.5"
               >
                 <p className="text-xs sm:text-sm font-semibold text-[#1C1917] leading-snug">
                   This society needs {totalRecommended} extinguishers. Track each tag, pressure, and next due date in VigilAMC.
                 </p>
-                <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <Link
                     href="/contact"
-                    className="btn-flame py-2.5 px-4 text-white font-bold text-xs rounded-xl shadow-sm inline-flex items-center gap-1.5 whitespace-nowrap"
+                    className="btn-flame py-2.5 px-4 text-white font-bold text-xs rounded-[15px] inline-flex items-center gap-1.5 whitespace-nowrap"
                   >
                     <span>Book a 15-min walkthrough</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                   <Link
                     href="/login?mode=signup"
-                    className="text-xs font-semibold text-[#C2410C] hover:text-[#9A3412] underline underline-offset-4 whitespace-nowrap"
+                    className="btn-liquid-secondary py-2 px-3.5 text-xs font-semibold rounded-[15px] whitespace-nowrap"
                   >
                     Start free testing
                   </Link>
@@ -487,17 +455,7 @@ Calculate live at: ${SITE_CONFIG.SITE_URL}/tools/extinguisher-calculator
             </div>
           </div>
         </div>
-      </main>
-
-      {/* Footer link */}
-      <footer className="mt-auto border-t border-[#F0E4D8] bg-white py-4 px-4 text-center text-xs text-[#78716C]">
-        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>IS 2190 Code of Practice Selection, Installation and Maintenance of Portable First-Aid Fire Appliances</span>
-          <Link href="/privacy" className="hover:text-[#EA580C] underline">
-            Privacy Policy
-          </Link>
-        </div>
-      </footer>
+      </div>
     </div>
   );
 }

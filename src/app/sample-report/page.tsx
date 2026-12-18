@@ -193,7 +193,7 @@ export default function SampleReportPage() {
       <div className="max-w-4xl mx-auto mb-6 no-print space-y-4">
         <div
           data-testid="sample-report-glass-bar"
-          className="glass-panel-dense flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl"
+          className="lg-card flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl"
         >
           <Link
             href="/"
@@ -204,7 +204,7 @@ export default function SampleReportPage() {
           </Link>
 
           {/* Unified Format Badge matching the PDF title */}
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#FFF8F2] border border-[#FED7AA] text-xs font-bold text-[#9A3412]">
+          <div className="lg-pill inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold text-[#9A3412]">
             <FileText className="w-3.5 h-3.5 text-[#C2410C]" aria-hidden="true" />
             <span>NBC 2016 Part 4 &amp; IS 2190:2024 Sample Report</span>
           </div>
@@ -215,7 +215,7 @@ export default function SampleReportPage() {
               onClick={handlePrint}
               disabled={downloading}
               data-testid="sample-report-print-btn"
-              className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-bold shadow-md transition-all active:scale-[0.98] cursor-pointer"
+              className="btn-flame inline-flex items-center gap-2 px-5 py-2.5 rounded-[15px] text-white text-xs font-bold cursor-pointer"
             >
               <Printer className="w-4 h-4" />
               <span>{downloading ? 'Preparing PDF...' : 'Download / Save as A4 PDF'}</span>
@@ -697,7 +697,7 @@ export default function SampleReportPage() {
       </div>
 
       {/* Bottom Agency CTA (Hidden when printing) */}
-      <div className="max-w-4xl mx-auto mt-6 no-print flex flex-col sm:flex-row items-center justify-between gap-4 p-5 rounded-2xl bg-white border border-[#FED7AA] shadow-sm">
+      <div className="lg-card max-w-4xl mx-auto mt-6 no-print flex flex-col sm:flex-row items-center justify-between gap-4 p-5 sm:p-6 rounded-3xl">
         <div>
           <p className="text-sm font-bold text-[#1C1917]">
             Want this report generated on your agency letterhead?
@@ -706,16 +706,16 @@ export default function SampleReportPage() {
             Bring one building&apos;s Excel register to a 15-minute walkthrough. We map the columns on the call.
           </p>
         </div>
-        <div className="flex items-center gap-4 shrink-0">
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
           <Link
             href="/contact"
-            className="btn-flame min-h-[44px] px-5 py-2.5 rounded-xl text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
+            className="btn-flame min-h-[44px] px-5 py-2.5 rounded-[15px] text-white text-xs font-bold inline-flex items-center gap-1.5"
           >
             <span>Book a 15-min walkthrough</span>
           </Link>
           <Link
             href="/login?mode=signup"
-            className="text-xs font-semibold text-[#C2410C] hover:text-[#9A3412] underline underline-offset-4"
+            className="btn-liquid-secondary min-h-[44px] px-4 py-2.5 rounded-[15px] text-xs font-semibold inline-flex items-center"
           >
             Start free testing
           </Link>

@@ -185,7 +185,7 @@ export default function FeaturesPage() {
         }}
       >
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFF8F2] border border-[#FED7AA] mb-5">
+          <div className="lg-pill inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full mb-5">
             <Flame className="w-4 h-4 text-[#EA580C]" aria-hidden="true" />
             <span className="text-xs sm:text-[13px] font-semibold text-[#C2410C]">
               17 capabilities across 4 pillars
@@ -208,30 +208,30 @@ export default function FeaturesPage() {
               <a
                 key={cluster.id}
                 href={`#${cluster.id}`}
-                className="px-4 py-2 rounded-full bg-white border border-[#FED7AA] text-xs font-bold text-[#1C1917] hover:border-[#C2410C] hover:text-[#C2410C] transition-colors"
+                className="lg-pill px-4 py-2 rounded-full text-xs font-bold text-[#1C1917] hover:border-[#C2410C]/45 hover:text-[#C2410C] transition-all duration-300"
               >
                 {cluster.title}
               </a>
             ))}
             <a
               href="#how-it-works"
-              className="px-4 py-2 rounded-full bg-[#FFF0E6] border border-[#EA580C]/40 text-xs font-bold text-[#C2410C] hover:bg-[#EA580C] hover:text-white transition-colors"
+              className="lg-pill px-4 py-2 rounded-full text-xs font-bold text-[#C2410C] hover:border-[#C2410C]/55 transition-all duration-300"
             >
               How It Works
             </a>
           </div>
 
-          <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-4">
+          <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3.5">
             <Link
               href="/contact"
-              className="btn-flame w-full sm:w-auto min-h-[48px] px-7 py-3 rounded-2xl text-white font-bold text-[15px] inline-flex items-center justify-center gap-2 shadow-[0_12px_28px_-8px_rgba(194,65,12,0.45)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
+              className="btn-flame w-full sm:w-auto min-h-[50px] px-7 py-3.5 rounded-[15px] text-white font-semibold text-[15px] inline-flex items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
             >
               <span>Book a 15-min walkthrough</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
             <Link
               href="/login?mode=signup"
-              className="min-h-[44px] px-2 py-2 font-semibold text-[15px] text-[#C2410C] hover:text-[#9A3412] underline underline-offset-4 inline-flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
+              className="btn-liquid-secondary w-full sm:w-auto min-h-[50px] px-6 py-3.5 rounded-[15px] font-semibold text-[15px] inline-flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
             >
               Start free testing
             </Link>
@@ -258,17 +258,17 @@ export default function FeaturesPage() {
               Bring one building register to a 15-minute walkthrough. We import the sheet, show an offline basement check, and print a sample inspection report on your letterhead.
             </p>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-4 shrink-0">
+          <div className="flex flex-wrap items-center justify-center gap-3.5 shrink-0">
             <Link
               href="/contact"
-              className="min-h-[48px] px-6 py-3 rounded-2xl bg-white text-[#9A3412] hover:bg-[#FFF8F2] font-bold text-sm inline-flex items-center gap-2 shadow-lg transition-colors"
+              className="btn-liquid-on-orange min-h-[48px] px-6 py-3 rounded-[15px] text-[#9A3412] font-bold text-sm inline-flex items-center gap-2"
             >
               <span>Book a 15-min walkthrough</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
             <Link
               href="/sample-report"
-              className="min-h-[44px] px-2 py-2 text-white hover:text-orange-100 font-semibold text-sm inline-flex items-center gap-1.5 underline underline-offset-4 transition-colors"
+              className="btn-liquid-ghost-on-orange min-h-[48px] px-5 py-3 rounded-[15px] text-white font-semibold text-sm inline-flex items-center gap-1.5"
             >
               <FileCheck2 className="w-4 h-4" aria-hidden="true" />
               <span>Open the sample report</span>
@@ -288,7 +288,7 @@ export default function FeaturesPage() {
       {/* Field App Availability & Statutory Scope Clarification */}
       <section className="py-14 sm:py-16 bg-white border-t border-[#E7E5E4]">
         <div className="max-w-[1000px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="rounded-3xl bg-[#FFF8F2] border border-[#FED7AA] p-6 sm:p-7 flex flex-col justify-between gap-4">
+          <div className="lg-card-warm lg-card-interactive rounded-3xl p-6 sm:p-7 flex flex-col justify-between gap-4">
             <div>
               <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#C2410C] mb-2">
                 <ShieldCheck className="w-4 h-4" aria-hidden="true" />
@@ -307,7 +307,7 @@ export default function FeaturesPage() {
             </div>
           </div>
 
-          <div className="rounded-3xl bg-[#FFF8F2] border border-[#FED7AA] p-6 sm:p-7 flex flex-col justify-between gap-4">
+          <div className="lg-card-warm lg-card-interactive rounded-3xl p-6 sm:p-7 flex flex-col justify-between gap-4">
             <div>
               <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#C2410C] mb-2">
                 <Lock className="w-4 h-4" aria-hidden="true" />
@@ -370,14 +370,12 @@ function ClusterSection({ cluster }: { cluster: FeatureCluster }) {
             return (
               <AppleReveal key={tile.label} delayMs={(idx % 4) * 50}>
                 <div
-                  className={`h-full rounded-2xl border p-6 flex flex-col justify-between transition-all duration-150 hover:-translate-y-0.5 ${
-                    isTint
-                      ? 'bg-white border-[#FED7AA]/80 shadow-[0_12px_30px_-20px_rgba(28,25,23,0.12)]'
-                      : 'bg-[#FFF8F2]/75 border-[#FED7AA]/80 hover:bg-[#FFF8F2]'
+                  className={`h-full rounded-2xl p-6 flex flex-col justify-between lg-card-interactive ${
+                    isTint ? 'lg-card' : 'lg-card-warm'
                   }`}
                 >
                   <div>
-                    <div className="w-10 h-10 rounded-xl bg-white border border-[#FED7AA] flex items-center justify-center mb-4 shadow-xs">
+                    <div className="lg-icon-well w-10 h-10 rounded-xl flex items-center justify-center mb-4">
                       <Icon className="w-5 h-5 text-[#C2410C]" aria-hidden="true" />
                     </div>
                     <h3 className="font-sans font-bold text-[16px] text-[#1C1917]">

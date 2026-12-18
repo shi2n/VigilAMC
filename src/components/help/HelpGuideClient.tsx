@@ -374,7 +374,7 @@ export function HelpGuideClient() {
                 <div className="lg:col-span-5">
                   <figure
                     data-testid={`help-screenshot-${item.id}`}
-                    className="rounded-2xl bg-[#FFF8F2] border border-[#FED7AA] overflow-hidden shadow-xs group"
+                    className="lg-image-frame rounded-2xl overflow-hidden group"
                   >
                     <div className="px-3 py-2 border-b border-[#FED7AA]/70 bg-white/80 flex items-center justify-between gap-2 text-[11px] font-bold text-[#57534E]">
                       <span className="inline-flex items-center gap-1.5 truncate">
@@ -500,7 +500,7 @@ export function HelpGuideClient() {
         />
 
         <div className="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFF4EC] border border-[#FED7AA] mb-5">
+          <div className="lg-pill inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full mb-5">
             <BookOpen className="w-4 h-4 text-[#EA580C]" aria-hidden="true" />
             <span className="text-xs font-bold text-[#C2410C]">
               Agency Admin &amp; Technician Documentation
@@ -536,7 +536,7 @@ export function HelpGuideClient() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search settings, skill tags, SLAs, notifications, or errors..."
                 aria-label="Search Help & Settings Guide"
-                className="glass-input w-full pl-12 pr-11 py-3.5 rounded-2xl text-sm sm:text-base text-[#1C1917] placeholder:text-[#78716C] shadow-[0_14px_34px_-18px_rgba(28,25,23,0.18)]"
+                className="lg-input w-full pl-12 pr-11 py-3.5 rounded-2xl text-sm sm:text-base text-[#1C1917] placeholder:text-[#78716C]"
               />
               {searchQuery && (
                 <button
@@ -575,10 +575,10 @@ export function HelpGuideClient() {
                   type="button"
                   data-testid={`quick-jump-${pill.id}`}
                   onClick={() => handleQuickJump(pill.id)}
-                  className={`inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-full text-xs sm:text-sm font-bold border transition-all ${
+                  className={`inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all duration-300 cursor-pointer ${
                     isCurrent
-                      ? 'bg-[#C2410C] text-white border-[#C2410C] shadow-sm'
-                      : 'bg-white/90 text-[#44403C] border-[#FED7AA] hover:border-[#EA580C] hover:bg-[#FFF4EC] hover:text-[#9A3412]'
+                      ? 'lg-segment-active text-white'
+                      : 'lg-pill text-[#44403C] hover:text-[#9A3412]'
                   }`}
                 >
                   <PillIcon
@@ -939,7 +939,7 @@ export function HelpGuideClient() {
         {/* Still Need Help / Quick Navigation Card */}
         <section
           aria-label="Direct support and settings links"
-          className="rounded-3xl bg-white border border-[#FED7AA] p-6 sm:p-8 shadow-[0_18px_45px_-24px_rgba(234,88,12,0.18)] flex flex-col md:flex-row items-start md:items-center justify-between gap-6"
+          className="lg-card rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6"
         >
           <div className="space-y-1.5 max-w-xl">
             <h2 className="font-display text-xl font-bold text-[#1C1917]">
