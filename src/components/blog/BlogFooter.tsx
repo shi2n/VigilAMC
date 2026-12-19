@@ -26,11 +26,11 @@ export function BlogFooter({ blogHomeHref, rssHref }: BlogFooterProps) {
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/logo.svg"
-                alt="VigilAMC Brand Logo"
+                src="/brand/logo-tile-192.png"
+                alt="VigilAMC Logo"
                 width={40}
                 height={40}
-                className="w-10 h-10 rounded-xl shadow-sm shrink-0 transition-transform duration-200 group-hover:scale-105"
+                className="w-10 h-10 rounded-xl object-cover shadow-sm shrink-0 transition-transform duration-200 group-hover:scale-105"
               />
               <span className="font-display text-2xl font-bold tracking-tight text-[#1C1917]">
                 Vigil<span className="text-[#C2410C]">AMC</span>{' '}
