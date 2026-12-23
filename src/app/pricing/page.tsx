@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import type { Session, User } from '@supabase/supabase-js';
 import {
   AlertCircle,
@@ -27,7 +28,6 @@ import {
 import { toast } from 'sonner';
 import { supabase as otpSupabase } from '@/lib/supabase';
 import { createClient as createSsrBrowserClient } from '@/lib/supabase/client';
-import { EmailOtpAuth } from '@/components/EmailOtpAuth';
 import {
   Dialog,
   DialogContent,
@@ -173,6 +173,7 @@ function readPendingCheckout(): PendingCheckoutPayload | null {
 }
 
 export default function PricingPage() {
+  const router = useRouter();
   const ssrSupabase = useMemo(() => createSsrBrowserClient(), []);
 
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('yearly');
@@ -197,11 +198,6 @@ export default function PricingPage() {
   const [preparedCheckout, setPreparedCheckout] =
     useState<PrepareCheckoutSuccessResponse | null>(null);
   const [checkoutSummaryOpen, setCheckoutSummaryOpen] = useState<boolean>(false);
-
-  // OTP Modal state
-  const [otpModalOpen, setOtpModalOpen] = useState<boolean>(false);
-  const [pendingCheckout, setPendingCheckout] =
-    useState<PendingCheckoutPayload | null>(null);
 
   /**
    * Checks active Supabase session across both the Email OTP client (`@/lib/supabase`)
@@ -315,7 +311,7 @@ export default function PricingPage() {
           .catch(() => null)) as PrepareCheckoutResponse | null;
 
         if (res.status === 401) {
-          // Session expired or invalid -> prompt Email OTP cleanly without silent loops
+          // Session expired or invalid -> redirect to /login cleanly without silent loops
           setSessionUser(null);
           const pending: PendingCheckoutPayload = {
             planId: params.planId,
@@ -323,14 +319,13 @@ export default function PricingPage() {
             couponCode: normalizedCode,
             intent: params.intent,
           };
-          setPendingCheckout(pending);
           savePendingCheckout(pending);
-          setOtpModalOpen(true);
           const authMsg =
             data && !data.valid && data.message
               ? data.message
-              : 'Your session expired. Please verify your email with a 6-digit OTP.';
+              : 'Your session expired. Please sign in to continue.';
           toast.error(authMsg);
+          router.push('/login');
           return;
         }
 
@@ -385,7 +380,6 @@ export default function PricingPage() {
         }
 
         savePendingCheckout(null);
-        setPendingCheckout(null);
 
         if (params.intent === 'checkout') {
           setPreparedCheckout(data);
@@ -408,7 +402,7 @@ export default function PricingPage() {
         setCheckoutLoadingPlan(null);
       }
     },
-    []
+    [router]
   );
 
   /**
@@ -432,9 +426,8 @@ export default function PricingPage() {
           couponCode: effectiveCouponCode,
           intent: 'checkout',
         };
-        setPendingCheckout(pending);
         savePendingCheckout(pending);
-        setOtpModalOpen(true);
+        router.push('/login');
         return;
       }
 
@@ -455,6 +448,7 @@ export default function PricingPage() {
       couponInput,
       executePrepareCheckout,
       getActiveSession,
+      router,
     ]
   );
 
@@ -484,12 +478,8 @@ export default function PricingPage() {
         couponCode: normalizedCode,
         intent: 'apply-coupon',
       };
-      setPendingCheckout(pending);
       savePendingCheckout(pending);
-      setOtpModalOpen(true);
-      toast.info(
-        `Verify your email with a 6-digit OTP to validate coupon ${normalizedCode}.`
-      );
+      router.push('/login');
       return;
     }
 
@@ -516,31 +506,6 @@ export default function PricingPage() {
     toast.success(
       removedCode ? `Coupon ${removedCode} removed.` : 'Coupon removed.'
     );
-  };
-
-  /**
-   * Called automatically when EmailOtpAuth verifies the 6-digit OTP inside the modal.
-   */
-  const handleOtpVerified = async (session: Session, user: User | null) => {
-    const activeUser = user ?? session.user ?? null;
-    setSessionUser(activeUser);
-
-    // Non-blocking sync to SSR cookie client so /dashboard stays signed in too
-    try {
-      await ssrSupabase.auth.setSession({
-        access_token: session.access_token,
-        refresh_token: session.refresh_token,
-      });
-    } catch {
-      // Non-blocking: Bearer JWT continues directly below
-    }
-
-    const toResume = pendingCheckout ?? readPendingCheckout();
-    setOtpModalOpen(false);
-
-    if (toResume) {
-      await executePrepareCheckout(toResume, session.access_token);
-    }
   };
 
   const handleSignOut = async () => {
@@ -972,7 +937,7 @@ export default function PricingPage() {
                     <span>
                       {sessionUser
                         ? 'Instant server-verified checkout'
-                        : 'Secured by 6-digit Email OTP login'}
+                        : 'Sign in to continue to checkout'}
                     </span>
                   </p>
                 </div>
@@ -1312,74 +1277,6 @@ export default function PricingPage() {
           </p>
         </div>
       </section>
-
-      {/* ============================================================
-          6-DIGIT EMAIL OTP LOGIN MODAL (GATED CHECKOUT)
-      ============================================================ */}
-      <Dialog
-        open={otpModalOpen}
-        onOpenChange={(open) => {
-          setOtpModalOpen(open);
-        }}
-      >
-        <DialogContent
-          data-testid="pricing-otp-modal"
-          className="max-w-md bg-white border border-[#FED7AA] rounded-3xl p-6"
-        >
-          <DialogHeader>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FFF0E6] border border-[#FED7AA] text-[#C2410C] text-[10px] font-bold uppercase tracking-wider w-fit">
-              <Lock className="w-3 h-3" aria-hidden="true" />
-              <span>6-Digit Email OTP</span>
-            </div>
-            <DialogTitle className="font-display text-xl font-extrabold text-[#1C1917] pt-1">
-              Verify your email to continue
-            </DialogTitle>
-            <DialogDescription className="text-xs sm:text-sm text-[#44403C]">
-              {pendingCheckout?.intent === 'apply-coupon'
-                ? `Sign in with a 6-digit Email OTP to validate coupon ${pendingCheckout.couponCode} and see your live discounted price.`
-                : `Sign in with a 6-digit Email OTP to lock in your ${getSubscriptionPlan(
-                    pendingCheckout?.planId ?? selectedPlanId
-                  ).name} (${
-                    (pendingCheckout?.billingCycle ?? billingCycle) === 'yearly'
-                      ? 'Yearly'
-                      : 'Monthly'
-                  }) checkout quote.`}
-            </DialogDescription>
-          </DialogHeader>
-
-          {/* Selected Plan Recap Banner */}
-          {pendingCheckout && (
-            <div className="p-3 rounded-2xl bg-[#FFF8F2] border border-[#FED7AA] flex items-center justify-between gap-2 text-xs">
-              <div>
-                <p className="font-bold text-[#1C1917]">
-                  {getSubscriptionPlan(pendingCheckout.planId).name} Plan ·{' '}
-                  {pendingCheckout.billingCycle === 'yearly' ? 'Yearly' : 'Monthly'}
-                </p>
-                {pendingCheckout.couponCode && (
-                  <p className="text-[11px] text-[#C2410C] font-mono font-bold mt-0.5">
-                    Coupon: {pendingCheckout.couponCode}
-                  </p>
-                )}
-              </div>
-              <span className="font-display font-extrabold text-sm text-[#1C1917] tabular-nums">
-                {formatInr(
-                  getAuthoritativeBaseAmount(
-                    pendingCheckout.planId,
-                    pendingCheckout.billingCycle
-                  )
-                )}
-              </span>
-            </div>
-          )}
-
-          <EmailOtpAuth
-            embedded
-            shouldCreateUser={true}
-            successMessage="Email verified! Preparing your checkout..."
-            onSuccess={handleOtpVerified}
-          />
-        </DialogContent>
-      </Dialog>
 
       {/* ============================================================
           SERVER-VERIFIED CHECKOUT READY MODAL
