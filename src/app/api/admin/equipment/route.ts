@@ -163,7 +163,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Building not found or access denied' }, { status: 404 });
     }
 
-    const intervalMos = Number(serviceIntervalMonths) || 12;
+    const parsedInterval = Number(serviceIntervalMonths);
+    const intervalMos =
+      Number.isFinite(parsedInterval) && parsedInterval >= 1
+        ? Math.min(120, Math.trunc(parsedInterval))
+        : 12;
     const serviceDateObj =
       (lastServiceDate ? parseCalendarDateToUtc(lastServiceDate) : null) ||
       parseCalendarDateToUtc(new Date())!;

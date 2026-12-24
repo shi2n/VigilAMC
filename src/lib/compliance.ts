@@ -1,10 +1,51 @@
-import { calendarDayDiff } from './dates';
+import { addCalendarMonths, calendarDayDiff, parseCalendarDate, toDateInputString } from './dates';
+
+export const SERVICE_CYCLE_OPTIONS = [
+  { value: 1, label: 'Monthly (1 month)', shortLabel: 'Monthly', badgeLabel: 'Monthly service' },
+  { value: 3, label: '3-month (Quarterly)', shortLabel: '3 Months', badgeLabel: '3-month service' },
+  { value: 6, label: '6-month (Half-Yearly)', shortLabel: '6 Months', badgeLabel: '6-month service' },
+  { value: 12, label: '1-year (Annual)', shortLabel: '1 Year', badgeLabel: '1-year service' },
+] as const;
 
 export function getServiceCycleLabel(months?: number | null): string {
   const m = Number(months) || 12;
+  if (m === 1) return 'Monthly service';
+  if (m === 3) return '3-month service';
   if (m === 6) return '6-month service';
   if (m === 12) return '1-year service';
   return `${m}-month service`;
+}
+
+/**
+ * Resolves the effective service interval in months for an equipment record.
+ * Handles legacy records saved when quick presets (+6 Months, etc.) updated
+ * nextDueDate without updating the defaulted serviceIntervalMonths (12).
+ */
+export function resolveServiceIntervalMonths(eq: {
+  serviceIntervalMonths?: number | null;
+  lastServiceDate?: string | Date | null;
+  nextDueDate?: string | Date | null;
+}): number {
+  const stored = Number(eq.serviceIntervalMonths);
+  const effectiveStored = Number.isFinite(stored) && stored >= 1 ? Math.trunc(stored) : 12;
+
+  if (effectiveStored === 12 && eq.lastServiceDate && eq.nextDueDate) {
+    const lastCal = parseCalendarDate(eq.lastServiceDate);
+    const nextCal = parseCalendarDate(eq.nextDueDate);
+    if (lastCal && nextCal) {
+      const lastIso = toDateInputString(lastCal);
+      const nextIso = toDateInputString(nextCal);
+      if (addCalendarMonths(lastIso, 12) !== nextIso) {
+        for (const candidate of [1, 3, 6]) {
+          if (addCalendarMonths(lastIso, candidate) === nextIso) {
+            return candidate;
+          }
+        }
+      }
+    }
+  }
+
+  return effectiveStored;
 }
 
 export type ComplianceStatus = 'NOT_INSPECTED' | 'DUE_SOON' | 'OVERDUE' | 'VERIFIED';

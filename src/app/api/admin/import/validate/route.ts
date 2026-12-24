@@ -238,7 +238,7 @@ export async function POST(request: Request) {
           const num = Number(interval);
           if (isNaN(num) || num <= 0) {
             validation.isValid = false;
-            validation.errors.push('Service Interval must be a positive number of months (e.g. 6 or 12)');
+            validation.errors.push('Service Interval must be a positive number of months (e.g. 1, 3, 6, or 12)');
           }
         }
       }

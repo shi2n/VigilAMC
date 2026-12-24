@@ -3,7 +3,7 @@
 import React from 'react';
 import { formatCalendarDate, getCalendarDayDiff, getCalendarMonthDiff } from '@/lib/dateUtils';
 import { dueChip, tallyDueChips } from '@/lib/dates';
-import { getServiceCycleLabel } from '@/lib/compliance';
+import { getServiceCycleLabel, resolveServiceIntervalMonths } from '@/lib/compliance';
 import Link from 'next/link';
 import {
   Building2,
@@ -617,7 +617,7 @@ export function BuildingsView({
                                           data-testid={`cycle-chip-${eq.id || eq.qrCode}`}
                                           className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold text-[#44403C] bg-[#FFF8F2] border border-[#FED7AA]"
                                         >
-                                          {getServiceCycleLabel(eq.serviceIntervalMonths)}
+                                          {getServiceCycleLabel(resolveServiceIntervalMonths(eq))}
                                         </span>
                                       </div>
                                     </td>
@@ -641,7 +641,7 @@ export function BuildingsView({
                                     </td>
                                     <td className="py-3 px-4 text-[#1C1917] font-semibold">
                                       <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold text-[#44403C] bg-[#FFF8F2] border border-[#FED7AA]">
-                                        {getServiceCycleLabel(eq.serviceIntervalMonths)}
+                                        {getServiceCycleLabel(resolveServiceIntervalMonths(eq))}
                                       </span>
                                     </td>
                                     <td className="py-3 px-4">

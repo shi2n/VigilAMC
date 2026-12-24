@@ -361,12 +361,12 @@ export const IMPORT_CONFIGS: Record<ImportType, ImportConfig> = {
       },
       {
         key: 'serviceIntervalMonths',
-        label: 'Service Interval (6 or 12)',
+        label: 'Service Interval (Months)',
         required: false,
         type: 'number',
-        aliases: ['service interval (6 or 12)', 'service interval', 'interval', 'cycle', 'refill interval', 'service cycle'],
-        description: '6 for 6-month service, 12 for 1-year service. Defaults to 12 if left blank.',
-        acceptedFormat: '6 | 12 (months)',
+        aliases: ['service interval (months)', 'service interval (6 or 12)', 'service interval', 'interval', 'cycle', 'refill interval', 'service cycle'],
+        description: '1 for Monthly, 3 for 3-month (Quarterly), 6 for 6-month, 12 for 1-year service. Defaults to 12 if left blank.',
+        acceptedFormat: '1 | 3 | 6 | 12 (months, or Monthly / Quarterly / Half-Yearly / Yearly)',
         example: 12,
       },
       {
@@ -390,7 +390,7 @@ export const IMPORT_CONFIGS: Record<ImportType, ImportConfig> = {
         'Location': 'Near Lift Lobby 2',
         'Make / Model / Serial': 'Ceasefire ABC-6KG-2024',
         'Last Service Date': '2025-10-15',
-        'Service Interval (6 or 12)': 12,
+        'Service Interval (Months)': 12,
         'Notes': 'Pressure gauge in green zone',
       },
       {
@@ -402,7 +402,7 @@ export const IMPORT_CONFIGS: Record<ImportType, ImportConfig> = {
         'Location': 'Server Room Entrance',
         'Make / Model / Serial': 'Minimax CO2-4.5KG',
         'Last Service Date': '2025-09-01',
-        'Service Interval (6 or 12)': 6,
+        'Service Interval (Months)': 6,
         'Notes': 'High-sensitivity electrical area',
       },
       {
@@ -414,14 +414,14 @@ export const IMPORT_CONFIGS: Record<ImportType, ImportConfig> = {
         'Location': 'Main Fire Staircase Landing',
         'Make / Model / Serial': 'Newage Gunmetal IS:5290',
         'Last Service Date': '2025-08-20',
-        'Service Interval (6 or 12)': 12,
+        'Service Interval (Months)': 3,
         'Notes': 'Flange gasket tested without leak',
       },
     ],
     guidelines: [
-      '10-Column Standard: Asset Tag, Building Name, Unit/Floor/Zone, Equipment Type, Capacity, Location, Make/Model/Serial, Last Service Date, Service Interval (6 or 12), Notes.',
+      '10-Column Standard: Asset Tag, Building Name, Unit/Floor/Zone, Equipment Type, Capacity, Location, Make/Model/Serial, Last Service Date, Service Interval (Months), Notes.',
       'Building Name must match an existing building in your VigilAMC database.',
-      'Service Interval should be 6 or 12 (months). Next service due date is calculated automatically from Last Service Date + Service Interval.',
+      'Service Interval can be 1 (Monthly), 3 (3-month / Quarterly), 6 (6-month), or 12 (1-year). Next service due date is calculated automatically from Last Service Date + Service Interval.',
       'Asset Tag is the unique identifier. Duplicate tags will be flagged.',
     ],
   },
@@ -961,7 +961,14 @@ export function validateRow(
         parsedData[field.key] = matchedEnum;
       }
     } else if (field.type === 'number') {
-      const num = Number(rawVal);
+      let num = Number(rawVal);
+      if (isNaN(num) && field.key === 'serviceIntervalMonths') {
+        const lower = String(rawVal).trim().toLowerCase();
+        if (lower === 'monthly' || lower === '1 month' || lower === '1-month' || lower === '1m') num = 1;
+        else if (lower === 'quarterly' || lower === '3 month' || lower === '3 months' || lower === '3-month' || lower === '3m') num = 3;
+        else if (lower === 'half-yearly' || lower === 'half yearly' || lower === 'semi-annual' || lower === '6 month' || lower === '6 months' || lower === '6-month' || lower === '6m') num = 6;
+        else if (lower === 'yearly' || lower === 'annual' || lower === 'annually' || lower === '1 year' || lower === '1-year' || lower === '12 month' || lower === '12 months' || lower === '12m') num = 12;
+      }
       if (isNaN(num)) {
         errors.push(`"${field.label}" must be a number: "${rawVal}"`);
         suggestedCorrections.push(`Enter a numeric value`);
