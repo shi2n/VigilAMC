@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import React, { useState, useEffect } from 'react';
 import { FileSpreadsheet, X, Check, Calendar, Filter, Download, Minus } from 'lucide-react';
 import { EXPORT_CONFIGS, exportToExcel } from '@/lib/excelExport';
+import { DashboardModalPortal } from './DashboardModalPortal';
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -102,9 +103,10 @@ export function ExportModal({
   };
 
   return (
+    <DashboardModalPortal>
     <div
       data-testid="export-excel-modal"
-      className={`fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 ${
+      className={`fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 ${
         isMinimized ? 'hidden' : ''
       }`}
     >
@@ -274,5 +276,6 @@ export function ExportModal({
         </div>
       </div>
     </div>
+    </DashboardModalPortal>
   );
 }

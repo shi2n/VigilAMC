@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { DashboardModalPortal } from './DashboardModalPortal';
 import {
   Users,
   Plus,
@@ -976,8 +977,9 @@ export function TechnicianManagement({
       {/* =========================================================================
           MODAL: ADD TECHNICIAN (INDIAN MOBILE + 1-CLICK PIN + OPTIONAL EMAIL)
       ========================================================================= */}
+      <DashboardModalPortal>
       {addModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
           <div className="glass-dialog rounded-2xl max-w-lg w-full p-6 space-y-5 my-8 text-slate-900">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <div className="flex items-center gap-2.5">
@@ -1152,7 +1154,7 @@ export function TechnicianManagement({
           MODAL: CREATED SUCCESS SCREEN (WITH 1-CLICK WHATSAPP ONBOARDING)
       ========================================================================= */}
       {createdSuccessTech && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="glass-dialog rounded-2xl max-w-md w-full p-6 space-y-5 text-center text-slate-900">
             <div className="w-14 h-14 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center justify-center mx-auto shadow-lg">
               <CheckCircle2 className="w-8 h-8" />
@@ -1236,7 +1238,7 @@ export function TechnicianManagement({
           MODAL: EDIT TECHNICIAN
       ========================================================================= */}
       {editModalTech && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
           <div className="glass-dialog rounded-2xl max-w-lg w-full p-6 space-y-5 my-8 text-[#1C1917]">
             <div className="flex items-center justify-between pb-3 border-b border-[#FED7AA]">
               <div className="flex items-center gap-2.5">
@@ -1374,7 +1376,7 @@ export function TechnicianManagement({
           MODAL: RESET PASSWORD / PIN
       ========================================================================= */}
       {resetPasswordTech && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="glass-dialog rounded-2xl max-w-sm w-full p-6 space-y-4 text-[#1C1917]">
             <div className="flex items-center justify-between pb-3 border-b border-[#FED7AA]">
               <div className="flex items-center gap-2">
@@ -1449,7 +1451,7 @@ export function TechnicianManagement({
           MODAL: VIEW TECHNICIAN DETAILS & ACTIVITY
       ========================================================================= */}
       {viewDetailTech && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
           <div className="glass-dialog rounded-2xl max-w-2xl w-full p-6 space-y-5 my-8 text-[#1C1917]">
             <div className="flex items-center justify-between pb-3 border-b border-[#FED7AA]">
               <div className="flex items-center gap-3">
@@ -1606,7 +1608,7 @@ export function TechnicianManagement({
           MODAL: CONFIRM DELETION / SAFE DEACTIVATION
       ========================================================================= */}
       {deleteConfirmTech && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="glass-dialog rounded-2xl max-w-md w-full p-6 space-y-4 text-[#1C1917]">
             <div className="flex items-center gap-3 text-[#DC2626]">
               <AlertTriangle className="w-6 h-6 shrink-0" />
@@ -1646,7 +1648,7 @@ export function TechnicianManagement({
       )}
       {/* Permanent Anonymization Confirmation Modal (Danger #DC2626) */}
       {confirmApproveModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="glass-dialog rounded-3xl max-w-md w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center gap-3 text-[#DC2626]">
               <div className="w-12 h-12 rounded-2xl bg-rose-100 flex items-center justify-center shrink-0">
@@ -1689,6 +1691,7 @@ export function TechnicianManagement({
           </div>
         </div>
       )}
+      </DashboardModalPortal>
     </div>
   );
 }

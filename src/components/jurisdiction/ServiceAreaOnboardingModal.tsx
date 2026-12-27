@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { MapPin, RefreshCw, X } from 'lucide-react';
+import { DashboardModalPortal } from '@/components/admin/DashboardModalPortal';
 import { ServiceAreaPicker } from '@/components/jurisdiction/ServiceAreaPicker';
 import type { ServiceAreaInput } from '@/lib/jurisdiction/service-areas';
 
@@ -62,8 +63,9 @@ export function ServiceAreaOnboardingModal({
   };
 
   return (
+    <DashboardModalPortal>
     <div
-      className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-[60] bg-black/55 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="service-area-onboarding-title"
@@ -143,5 +145,6 @@ export function ServiceAreaOnboardingModal({
         </div>
       </div>
     </div>
+    </DashboardModalPortal>
   );
 }

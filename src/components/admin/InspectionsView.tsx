@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { HelpCircle, X, Info } from 'lucide-react';
 import { isDuplicateSubmission } from '@/lib/submissionGuard';
+import { DashboardModalPortal } from './DashboardModalPortal';
 import {
   Search,
   RefreshCw,
@@ -448,8 +449,9 @@ export function InspectionsView({
       </div>
 
       {/* Record Inspection Modal with R2 WebP Photo Upload */}
+      <DashboardModalPortal>
       {recordModalOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
           <div className="glass-dialog rounded-2xl max-w-md w-full p-6 space-y-4 text-slate-900 text-xs">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <h3 className="font-bold text-base">Record Field Inspection</h3>
@@ -606,7 +608,7 @@ export function InspectionsView({
       {showHelpModal && (
         <div
           data-testid="inspections-help-modal"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs"
           onClick={() => setShowHelpModal(false)}
         >
           <div
@@ -703,6 +705,7 @@ export function InspectionsView({
           </div>
         </div>
       )}
+      </DashboardModalPortal>
       {/* Full-size Evidence Photo Lightbox */}
       <EvidencePhotoLightbox
         photo={lightboxPhoto}

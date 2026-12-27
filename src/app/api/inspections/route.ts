@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { logAuditActivity } from '@/lib/auth';
 import { getAuthenticatedActor } from '@/lib/techSession';
+import { checkActiveSubscriptionForWrite } from '@/lib/plans';
 import { addCalendarMonths, addCalendarDays, todayCalendarDateString, toDbDate } from '@/lib/dates';
 import {
   EVIDENCE_NO_STORE_HEADERS,
@@ -80,6 +81,22 @@ export async function POST(request: Request) {
     const auth = await getAuthenticatedActor(request);
     if (!auth || !auth.organization) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const activeCheck = await checkActiveSubscriptionForWrite(
+      auth.organization.id,
+      'submit field inspections'
+    );
+    if (!activeCheck.allowed) {
+      return NextResponse.json(
+        {
+          error: activeCheck.message,
+          code: activeCheck.code,
+          effectiveStatus: activeCheck.effectiveStatus,
+          planName: activeCheck.planName,
+        },
+        { status: 403 }
+      );
     }
 
     const body = await request.json();

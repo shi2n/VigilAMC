@@ -5,6 +5,7 @@ import { Mail, CheckCircle2, AlertCircle, Loader2, X, FileText } from 'lucide-re
 import { toast } from 'sonner';
 import { fetchWithAuth } from '@/lib/clientAuth';
 import { formatCalendarDate, toCalendarDateInput } from '@/lib/dateUtils';
+import { DashboardModalPortal } from './DashboardModalPortal';
 
 interface EmailReportModalProps {
   isOpen: boolean;
@@ -105,11 +106,12 @@ export function EmailReportModal({
   };
 
   return (
+    <DashboardModalPortal>
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="email-report-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
     >
       <div className="glass-dialog relative w-full max-w-lg rounded-2xl overflow-hidden text-[#1C1917]">
         {/* Header */}
@@ -265,5 +267,6 @@ export function EmailReportModal({
         </form>
       </div>
     </div>
+    </DashboardModalPortal>
   );
 }

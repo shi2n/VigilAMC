@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { formatCalendarDate } from '@/lib/dateUtils';
+import { DashboardModalPortal } from './DashboardModalPortal';
 import { toDateInputString, todayCalendarDateString, dueChip } from '@/lib/dates';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { toast } from 'sonner';
@@ -798,11 +799,12 @@ export function WorkOrdersView({
       />
 
       {/* Work Order Task Detail Modal */}
+      <DashboardModalPortal>
       <AnimatePresence>
         {detailModalWO && (
           <div
             data-testid="workorder-detail-modal"
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs"
+            className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs"
             onClick={() => setDetailModalWO(null)}
           >
             <motion.div
@@ -932,7 +934,7 @@ export function WorkOrdersView({
         {rescheduleModalWO && (
           <div
             data-testid="reschedule-workorder-modal"
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs"
+            className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs"
             onClick={() => !rescheduling && setRescheduleModalWO(null)}
           >
             <motion.div
@@ -1018,7 +1020,7 @@ export function WorkOrdersView({
         {showHelpModal && (
           <div
             data-testid="workorders-help-modal"
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs"
+            className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs"
             onClick={() => setShowHelpModal(false)}
           >
             <motion.div
@@ -1144,6 +1146,7 @@ export function WorkOrdersView({
           </div>
         )}
       </AnimatePresence>
+      </DashboardModalPortal>
       {/* Full-size Evidence Photo Lightbox */}
       <EvidencePhotoLightbox
         photo={lightboxPhoto}

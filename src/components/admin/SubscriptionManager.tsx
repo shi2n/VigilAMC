@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { DashboardModalPortal } from './DashboardModalPortal';
 import {
   Check,
   ShieldCheck,
@@ -468,7 +469,8 @@ export function SubscriptionManager({ showToast, onPlanChanged }: SubscriptionMa
           CONFIRM DOWNGRADE MODAL
       ========================================================================= */}
       {confirmDowngradePlan && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <DashboardModalPortal>
+        <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="glass-dialog rounded-2xl max-w-md w-full p-6 space-y-4">
             <div className="flex items-center gap-3 text-amber-500">
               <AlertTriangle className="w-6 h-6 shrink-0" />
@@ -507,6 +509,7 @@ export function SubscriptionManager({ showToast, onPlanChanged }: SubscriptionMa
             </div>
           </div>
         </div>
+        </DashboardModalPortal>
       )}
     </div>
   );

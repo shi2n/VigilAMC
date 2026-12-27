@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { DashboardModalPortal } from './DashboardModalPortal';
 import {
   AlertTriangle,
   Plus,
@@ -483,10 +484,11 @@ export function CorrectiveActionsBoard({
       </div>
 
       {/* Create Corrective Action Modal */}
+      <DashboardModalPortal>
       {createModalOpen && (
         <div
           data-testid="create-finding-modal"
-          className="fixed inset-0 z-50 bg-[#1C1917]/50 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[60] bg-[#1C1917]/50 backdrop-blur-xs flex items-center justify-center p-4"
         >
           <div className="glass-dialog rounded-2xl max-w-md w-full p-6 space-y-4 text-xs text-[#1C1917]">
             <div className="flex items-center justify-between pb-3 border-b border-[#FED7AA]">
@@ -628,7 +630,7 @@ export function CorrectiveActionsBoard({
       {dispatchTarget && (
         <div
           data-testid="send-workshop-modal"
-          className="fixed inset-0 z-50 bg-[#1C1917]/50 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[60] bg-[#1C1917]/50 backdrop-blur-xs flex items-center justify-center p-4"
         >
           <div className="glass-dialog rounded-2xl max-w-md w-full p-6 space-y-4 text-xs text-[#1C1917]">
             <div className="flex items-center justify-between pb-3 border-b border-[#FED7AA]">
@@ -686,7 +688,7 @@ export function CorrectiveActionsBoard({
       {closeTarget && (
         <div
           data-testid="close-finding-modal"
-          className="fixed inset-0 z-50 bg-[#1C1917]/50 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[60] bg-[#1C1917]/50 backdrop-blur-xs flex items-center justify-center p-4"
         >
           <div className="glass-dialog rounded-2xl max-w-md w-full p-6 space-y-4 text-xs text-[#1C1917]">
             <div className="flex items-center justify-between pb-3 border-b border-[#FED7AA]">
@@ -747,6 +749,7 @@ export function CorrectiveActionsBoard({
           </div>
         </div>
       )}
+      </DashboardModalPortal>
     </div>
   );
 }

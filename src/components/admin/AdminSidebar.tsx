@@ -196,7 +196,7 @@ export function AdminSidebar({
   const renderNavList = (layoutGroupId: string, collapsed: boolean) => (
     <div
       data-testid="admin-glass-sidebar"
-      className={`relative z-20 flex flex-col h-full lg-sidebar text-[#1C1917] select-none ${
+      className={`relative z-10 flex flex-col h-full lg-sidebar text-[#1C1917] select-none ${
         prefersReducedMotion ? '' : 'transition-[width] duration-200 ease-out'
       } ${collapsed ? 'w-[72px]' : 'w-64'}`}
     >
@@ -416,7 +416,7 @@ export function AdminSidebar({
   return (
     <>
       {/* Desktop Permanent Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col shrink-0 h-full z-30">
+      <aside className="hidden lg:flex lg:flex-col shrink-0 h-full z-20">
         {renderNavList('sidebar-active-pill-desktop', isCollapsed)}
       </aside>
 

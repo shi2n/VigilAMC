@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useReducedMotion } from 'motion/react';
 import * as XLSX from 'xlsx';
+import { DashboardModalPortal } from './DashboardModalPortal';
 import {
   Upload,
   FileSpreadsheet,
@@ -697,9 +698,10 @@ export function ImportModal({
   );
 
   return (
+    <DashboardModalPortal>
     <div
       data-testid="import-excel-modal"
-      className={`fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-200 ${
+      className={`fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-200 ${
         isMinimized ? 'hidden' : ''
       }`}
     >
@@ -1811,5 +1813,6 @@ export function ImportModal({
         </div>
       </div>
     </div>
+    </DashboardModalPortal>
   );
 }

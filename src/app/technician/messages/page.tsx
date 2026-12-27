@@ -121,6 +121,12 @@ export default function TechnicianMessagesPage() {
   const [contacts, setContacts] = useState<TechContactItem[]>([]);
   const [contactsLoading, setContactsLoading] = useState<boolean>(true);
   const [contactsError, setContactsError] = useState<string | null>(null);
+  const [messagingLockedInfo, setMessagingLockedInfo] = useState<{
+    code: string;
+    message: string;
+    planName?: string;
+    effectiveStatus?: string;
+  } | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [pendingSyncTotal, setPendingSyncTotal] = useState<number>(0);
   const [failedSyncTotal, setFailedSyncTotal] = useState<number>(0);
@@ -263,9 +269,23 @@ export default function TechnicianMessagesPage() {
           return;
         }
         const json = await res.json().catch(() => ({}));
+        if (res.status === 403) {
+          setMessagingLockedInfo({
+            code: json?.code || 'PLAN_FEATURE_LOCKED',
+            message:
+              json?.error ||
+              'In-App Messaging requires an active Pro or Max plan. Please contact your agency administrator.',
+            planName: json?.planName,
+            effectiveStatus: json?.effectiveStatus,
+          });
+          setContacts([]);
+          setContactsError(null);
+          return;
+        }
         if (!res.ok) {
           throw new Error(json?.error || msgT.loadFailed);
         }
+        setMessagingLockedInfo(null);
 
         const resolvedOrg = json.organizationName || '';
         const resolvedTechId = json.technicianId || '';
@@ -354,9 +374,23 @@ export default function TechnicianMessagesPage() {
           return;
         }
         const json = await res.json().catch(() => ({}));
+        if (res.status === 403) {
+          setMessagingLockedInfo({
+            code: json?.code || 'PLAN_FEATURE_LOCKED',
+            message:
+              json?.error ||
+              'In-App Messaging requires an active Pro or Max plan. Please contact your agency administrator.',
+            planName: json?.planName,
+            effectiveStatus: json?.effectiveStatus,
+          });
+          setContacts([]);
+          setContactsError(null);
+          return;
+        }
         if (!res.ok) {
           throw new Error(json?.error || msgT.loadFailed);
         }
+        setMessagingLockedInfo(null);
 
         const incoming: ChatMessageItem[] = Array.isArray(json.messages) ? json.messages : [];
         if (cursor) {
@@ -979,6 +1013,32 @@ export default function TechnicianMessagesPage() {
                     </div>
                   </div>
                 </div>
+              ) : messagingLockedInfo ? (
+                <div
+                  data-testid="tech-messages-plan-locked"
+                  className="p-6 rounded-2xl bg-white border border-[#FED7AA] text-center space-y-4 shadow-xs"
+                >
+                  <div className="w-12 h-12 rounded-2xl bg-[#FFF0E6] border border-[#FED7AA] text-[#C2410C] mx-auto flex items-center justify-center">
+                    <Lock className="w-6 h-6" aria-hidden="true" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <h2 className="text-lg font-extrabold text-[#1F1916]">
+                      {messagingLockedInfo.code === 'SUBSCRIPTION_INACTIVE'
+                        ? 'Agency Subscription Inactive'
+                        : 'In-App Messaging Requires Pro or Max'}
+                    </h2>
+                    <p className="text-sm text-[#5C524B] leading-relaxed">
+                      {messagingLockedInfo.message}
+                    </p>
+                  </div>
+                  <Link
+                    href="/technician?tab=SITES"
+                    className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#D94E1F] hover:bg-[#B83E14] text-white text-sm font-bold transition-colors"
+                  >
+                    <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                    <span>Back to My Sites</span>
+                  </Link>
+                </div>
               ) : contactsError && contacts.length === 0 ? (
                 <div className="p-6 rounded-2xl bg-white border border-[#E8D5C8] text-center space-y-3">
                   <p className="text-base font-bold text-[#DC2626]">{contactsError}</p>
@@ -1328,8 +1388,12 @@ export default function TechnicianMessagesPage() {
       {/* Persistent 4-Tab Bottom Navigation Bar (Messages active) */}
       <TechnicianBottomNav
         activeTab="MESSAGES"
-        unreadMessagesCount={totalUnreadMessages}
+        unreadMessagesCount={messagingLockedInfo ? 0 : totalUnreadMessages}
         pendingSyncCount={pendingSyncTotal}
+        messagingLocked={Boolean(messagingLockedInfo)}
+        messagingLockLabel={
+          messagingLockedInfo?.code === 'SUBSCRIPTION_INACTIVE' ? 'Locked' : 'Pro'
+        }
       />
 
       {/* Refined Notification Center */}

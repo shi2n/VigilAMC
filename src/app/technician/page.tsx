@@ -665,7 +665,22 @@ export default function TechnicianPWA() {
     setQueuedPhotos(photos.filter((p) => p.status !== 'UPLOADED'));
   }, []);
 
+  const agencySubscriptionActive = dashboardData?.subscription
+    ? dashboardData.subscription.isActive !== false
+    : true;
+  const agencySubscriptionStatus: string =
+    dashboardData?.subscription?.effectiveStatus || 'ACTIVE';
+  const agencyPlanName: string = dashboardData?.subscription?.planName || 'Basic';
+  const messagingAllowed = dashboardData?.permissions
+    ? Boolean(dashboardData.permissions.messagingIncluded)
+    : false;
+  const messagingLocked = Boolean(dashboardData?.permissions) && !messagingAllowed;
+
   const refreshUnreadMessages = useCallback(async () => {
+    if (!messagingAllowed) {
+      setUnreadMessagesCount(0);
+      return;
+    }
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('vigil_tech_token') : null;
@@ -681,11 +696,14 @@ export default function TechnicianPWA() {
     } catch {
       // Non-fatal badge poll
     }
-  }, []);
+  }, [messagingAllowed]);
 
   useEffect(() => {
     const techId = userProfile?.id;
-    if (!techId) return;
+    if (!techId || !messagingAllowed) {
+      setUnreadMessagesCount(0);
+      return;
+    }
     refreshUnreadMessages();
     const handle = subscribeToTechnicianThread({
       supabase,
@@ -725,7 +743,7 @@ export default function TechnicianPWA() {
     return () => {
       handle.unsubscribe().catch(() => null);
     };
-  }, [userProfile?.id, dashboardData?.organization?.name, supabase, refreshUnreadMessages, msgT.agencyOffice, msgT.photoLabel]);
+  }, [userProfile?.id, messagingAllowed, dashboardData?.organization?.name, supabase, refreshUnreadMessages, msgT.agencyOffice, msgT.photoLabel]);
 
   useEffect(() => {
     if (!incomingMsgBanner) return;
@@ -1938,6 +1956,10 @@ export default function TechnicianPWA() {
   // ----------------------------------------------------------------------------------
   const handleSubmitChecksheet = async () => {
     if (!selectedBuilding || !activeAssetInspection || submittingInspection) return;
+    if (!agencySubscriptionActive) {
+      triggerToast('Your agency subscription is currently inactive. Ask your agency admin to renew before submitting inspections.');
+      return;
+    }
     if (isProcessingPhoto) {
       triggerToast('Processing photo evidence, please wait a moment...');
       return;
@@ -2188,6 +2210,10 @@ export default function TechnicianPWA() {
   // 10. TASK STATUS ACTION HANDLER (Offline-First Outbox -> Automatic Background Sync)
   // ----------------------------------------------------------------------------------
   const handleTaskStatusChange = async (task: any, newStatus: string) => {
+    if (!agencySubscriptionActive) {
+      triggerToast('Your agency subscription is currently inactive. Ask your agency admin to renew before updating tasks.');
+      return;
+    }
     const prevTasks = taskList;
     try {
       const nextTasks = prevTasks.map((item) =>
@@ -2256,6 +2282,10 @@ export default function TechnicianPWA() {
   const handleSubmitTaskCompletion = useCallback(
     async (payload: TaskSubmitPayload): Promise<boolean> => {
       if (!activeTaskDetail || submittingTaskCompletion) return false;
+      if (!agencySubscriptionActive) {
+        triggerToast('Your agency subscription is currently inactive. Ask your agency admin to renew before completing tasks.');
+        return false;
+      }
       if (payload.actionTaken === 'OTHER' && payload.notes.trim().length < 4) {
         triggerToast(taskT.actionOtherRemarksRequired);
         return false;
@@ -2500,6 +2530,7 @@ export default function TechnicianPWA() {
     },
     [
       activeTaskDetail,
+      agencySubscriptionActive,
       submittingTaskCompletion,
       taskList,
       historyList,
@@ -3295,6 +3326,25 @@ export default function TechnicianPWA() {
             </div>
           )}
 
+          {/* Agency Subscription Inactive / Paused Banner */}
+          {!agencySubscriptionActive && (
+            <div
+              data-testid="tech-subscription-inactive-banner"
+              role="alert"
+              className="px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 flex items-start gap-2.5 shadow-xs text-xs"
+            >
+              <AlertTriangle className="w-4 h-4 text-[#DC2626] shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <p className="font-bold text-[#991B1B]">
+                  Agency subscription {agencySubscriptionStatus.toLowerCase().replace(/_/g, ' ')} ({agencyPlanName} plan)
+                </p>
+                <p className="text-[11px] text-rose-800 mt-0.5 leading-snug">
+                  New field inspections, photo uploads, and task updates are paused until your agency administrator renews the VigilAMC plan.
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Visible Tasks Load Failure Retry Banner */}
           {tasksFetchError && (
             <div data-testid="tasks-fetch-error-banner" className="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 flex items-center justify-between gap-2 shadow-xs text-xs">
@@ -3835,6 +3885,8 @@ export default function TechnicianPWA() {
           overdueCount={overdueTasksCount}
           unreadMessagesCount={unreadMessagesCount}
           pendingSyncCount={pendingSyncCount + pendingPhotoCount}
+          messagingLocked={messagingLocked}
+          messagingLockLabel={!agencySubscriptionActive ? 'Locked' : 'Pro'}
           onSelectTab={(tab) => {
             setActiveTab(tab);
             if (tab === 'SITES') {

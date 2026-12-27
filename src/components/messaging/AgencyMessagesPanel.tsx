@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import { DashboardModalPortal } from '@/components/admin/DashboardModalPortal';
 import { Menu, Search, ArrowLeft, X, WifiOff, RefreshCw, Volume2, VolumeX } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { getMessagingDictionary, getMessagingSoundDictionary, formatMsgTemplate } from '@/lib/i18n/messaging';
@@ -1271,8 +1272,9 @@ export function AgencyMessagesPanel({
 
       {/* Photo Lightbox */}
       {lightbox && (
+        <DashboardModalPortal>
         <div
-          className="fixed inset-0 z-50 bg-[#1C1917]/80 flex items-center justify-center p-4"
+          className="fixed inset-0 z-[70] bg-[#1C1917]/80 flex items-center justify-center p-4"
           onClick={() => setLightbox(null)}
         >
           <div
@@ -1298,6 +1300,7 @@ export function AgencyMessagesPanel({
             )}
           </div>
         </div>
+        </DashboardModalPortal>
       )}
     </div>
   );

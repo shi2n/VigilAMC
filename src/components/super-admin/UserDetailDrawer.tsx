@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
+import { DashboardModalPortal } from '@/components/admin/DashboardModalPortal';
 import {
   X,
   User,
@@ -295,8 +296,9 @@ export function UserDetailDrawer({
   };
 
   return (
+    <DashboardModalPortal>
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-[#1C1917]/35 backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex justify-end bg-[#1C1917]/35 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="User Profile & Subscription Manager"
@@ -1194,5 +1196,6 @@ export function UserDetailDrawer({
         </div>
       </div>
     </div>
+    </DashboardModalPortal>
   );
 }

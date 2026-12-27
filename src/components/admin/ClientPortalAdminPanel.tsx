@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { DashboardModalPortal } from './DashboardModalPortal';
 import {
   Users,
   Mail,
@@ -371,9 +372,10 @@ export function ClientPortalAdminPanel({ clients = [], buildings = [] }: ClientP
 
             {/* Manual Copy Popover Modal when clipboard access is blocked */}
             {showManualCopyModal && (
+              <DashboardModalPortal>
               <div
                 data-testid="manual-copy-modal"
-                className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs"
+                className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs"
                 onClick={() => setShowManualCopyModal(null)}
               >
                 <div
@@ -414,6 +416,7 @@ export function ClientPortalAdminPanel({ clients = [], buildings = [] }: ClientP
                   </div>
                 </div>
               </div>
+              </DashboardModalPortal>
             )}
           </div>
 
@@ -521,9 +524,10 @@ export function ClientPortalAdminPanel({ clients = [], buildings = [] }: ClientP
 
             {/* Manual Copy Popover Modal when clipboard access is blocked */}
             {showManualCopyModal && (
+              <DashboardModalPortal>
               <div
                 data-testid="manual-copy-modal"
-                className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs"
+                className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs"
                 onClick={() => setShowManualCopyModal(null)}
               >
                 <div
@@ -564,6 +568,7 @@ export function ClientPortalAdminPanel({ clients = [], buildings = [] }: ClientP
                   </div>
                 </div>
               </div>
+              </DashboardModalPortal>
             )}
           </div>
         </div>

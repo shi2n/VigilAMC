@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import { DashboardModalPortal } from '@/components/admin/DashboardModalPortal';
 import {
   MessageSquare,
   Mail,
@@ -553,8 +554,9 @@ export function ContactsLeadsView({
 
       {/* View Full Contact Message Modal */}
       {viewedLead && (
+        <DashboardModalPortal>
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1917]/35 backdrop-blur-sm"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[#1C1917]/35 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-label="Contact Submission Details"
@@ -685,6 +687,7 @@ export function ContactsLeadsView({
             </div>
           </div>
         </div>
+        </DashboardModalPortal>
       )}
 
       <ConfirmActionDialog

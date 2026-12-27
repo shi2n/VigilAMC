@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Camera, CameraOff, Clock, ExternalLink, MapPin, X, ZoomIn } from 'lucide-react';
 import { getPhotoEvidenceDictionary, formatPhotoTemplate } from '@/lib/i18n/photoEvidence';
+import { DashboardModalPortal } from './DashboardModalPortal';
 
 export interface EvidencePhotoItem {
   id?: string;
@@ -302,6 +303,7 @@ export function EvidencePhotoLightbox({
   if (!photo) return null;
 
   return (
+    <DashboardModalPortal>
     <div
       data-testid="evidence-photo-lightbox"
       role="dialog"
@@ -388,6 +390,7 @@ export function EvidencePhotoLightbox({
         </div>
       </div>
     </div>
+    </DashboardModalPortal>
   );
 }
 

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
+import { DashboardModalPortal } from './DashboardModalPortal';
 import {
   CheckCircle2,
   RotateCcw,
@@ -586,9 +587,10 @@ export function ApprovalsQueueView({
 
       {/* Return with Note Modal (#DC2626 confirm button per A2) */}
       {returnTarget && (
+        <DashboardModalPortal>
         <div
           data-testid="return-inspection-modal"
-          className="fixed inset-0 z-50 bg-[#1C1917]/50 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[60] bg-[#1C1917]/50 backdrop-blur-xs flex items-center justify-center p-4"
         >
           <div className="glass-dialog rounded-2xl max-w-md w-full p-6 space-y-4 text-xs text-[#1C1917]">
             <div className="flex items-center justify-between pb-3 border-b border-[#FED7AA]">
@@ -658,6 +660,7 @@ export function ApprovalsQueueView({
             </form>
           </div>
         </div>
+        </DashboardModalPortal>
       )}
       {/* Full-size Evidence Photo Lightbox */}
       <EvidencePhotoLightbox

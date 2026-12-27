@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getAuthenticatedActor } from '@/lib/techSession';
+import { checkActiveSubscriptionForWrite } from '@/lib/plans';
 import { logAuditActivity } from '@/lib/auth';
 import { toDbDate, addCalendarMonths, toDateInputString } from '@/lib/dates';
 import { validateTaskCompletionAction } from '@/lib/i18n/taskAction';
@@ -184,6 +185,38 @@ export async function POST(request: Request) {
       );
       return NextResponse.json(
         { error: 'No associated organization found', requestId },
+        { status: 403, headers: responseHeaders }
+      );
+    }
+
+    // Enforce agency subscription status before applying field sync mutations
+    const activeCheck = await checkActiveSubscriptionForWrite(
+      organizationId,
+      'sync field inspections and tasks'
+    );
+    if (!activeCheck.allowed) {
+      console.warn(
+        '[SYNC_TX_REJECT]',
+        JSON.stringify({
+          requestId,
+          userId,
+          organizationId,
+          status: 403,
+          code: 'SUBSCRIPTION_INACTIVE',
+          effectiveStatus: activeCheck.effectiveStatus,
+          durationMs: Date.now() - startedAt,
+        })
+      );
+      return NextResponse.json(
+        {
+          status: 'FAILED',
+          code: 'SUBSCRIPTION_INACTIVE',
+          retryable: false,
+          effectiveStatus: activeCheck.effectiveStatus,
+          planName: activeCheck.planName,
+          error: activeCheck.message,
+          requestId,
+        },
         { status: 403, headers: responseHeaders }
       );
     }

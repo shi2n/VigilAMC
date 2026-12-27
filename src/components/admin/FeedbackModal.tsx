@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 
 import React, { useState } from 'react';
 import { X, MessageSquare, Star, Send, CheckCircle2, Loader2 } from 'lucide-react';
+import { DashboardModalPortal } from './DashboardModalPortal';
 
 interface FeedbackModalProps {
   isOpen: boolean;
@@ -51,7 +52,8 @@ export function FeedbackModal({ isOpen, onClose, userEmail }: FeedbackModalProps
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+    <DashboardModalPortal>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="glass-dialog rounded-2xl max-w-lg w-full p-6 text-slate-800 relative">
         <button
           onClick={onClose}
@@ -169,5 +171,6 @@ export function FeedbackModal({ isOpen, onClose, userEmail }: FeedbackModalProps
         )}
       </div>
     </div>
+    </DashboardModalPortal>
   );
 }

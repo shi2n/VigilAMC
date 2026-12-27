@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getCurrentUser, logAuditActivity } from '@/lib/auth';
+import { checkActiveSubscriptionForWrite } from '@/lib/plans';
 import { calendarDayDiff, addCalendarMonths, fromDbDate, toDbDate, todayCalendarDateString, formatDisplay } from '@/lib/dates';
 import { logEquipmentHistory } from '@/lib/equipmentHistory';
 
@@ -112,6 +113,22 @@ export async function POST(request: Request) {
     const auth = await getCurrentUser(request);
     if (!auth || !auth.organization) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const activeCheck = await checkActiveSubscriptionForWrite(
+      auth.organization.id,
+      'record asset inspections'
+    );
+    if (!activeCheck.allowed) {
+      return NextResponse.json(
+        {
+          error: activeCheck.message,
+          code: activeCheck.code,
+          effectiveStatus: activeCheck.effectiveStatus,
+          planName: activeCheck.planName,
+        },
+        { status: 403 }
+      );
     }
 
     const body = await request.json();

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Mail, CheckCircle2, AlertTriangle, Clock, Layers, Loader2, X, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { fetchWithAuth } from '@/lib/clientAuth';
+import { DashboardModalPortal } from './DashboardModalPortal';
 
 interface EmailOverdueModalProps {
   isOpen: boolean;
@@ -179,11 +180,12 @@ export function EmailOverdueModal({
   };
 
   return (
+    <DashboardModalPortal>
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="email-overdue-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
     >
       <div className="glass-dialog relative w-full max-w-lg rounded-2xl overflow-hidden text-[#1C1917]">
         {/* Header */}
@@ -396,5 +398,6 @@ export function EmailOverdueModal({
         </form>
       </div>
     </div>
+    </DashboardModalPortal>
   );
 }

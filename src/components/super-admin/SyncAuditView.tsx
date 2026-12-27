@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import { DashboardModalPortal } from '@/components/admin/DashboardModalPortal';
 import {
   Cloud,
   AlertCircle,
@@ -387,8 +388,9 @@ export function SyncAuditView({
 
       {/* Event Inspector Modal */}
       {inspected && (
+        <DashboardModalPortal>
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1917]/35 backdrop-blur-sm"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[#1C1917]/35 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-label="Inspect event payload"
@@ -420,6 +422,7 @@ export function SyncAuditView({
             </div>
           </div>
         </div>
+        </DashboardModalPortal>
       )}
     </div>
   );
