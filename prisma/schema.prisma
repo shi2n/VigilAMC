@@ -1231,3 +1231,18 @@ model ReportSequence {
 
 
 
+
+// Existing RLS-protected Supabase table. The dashboard reads Subscription above.
+model RazorpaySubscription {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String    @unique @map("user_id") @db.Uuid
+  subscriptionId  String?   @unique @map("razorpay_subscription_id")
+  customerId      String?   @map("razorpay_customer_id")
+  tier            String    @default("basic") @map("plan_tier")
+  status          String    @default("inactive") @map("subscription_status")
+  periodEnd       DateTime? @map("current_period_end") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("subscriptions")
+}
