@@ -323,7 +323,7 @@ export function CorporateFooter() {
                   <span className="block text-[11px] font-bold uppercase tracking-wider text-[#C2410C]">
                     Direct Phone / WhatsApp
                   </span>
-                  <div className="flex flex-col items-start">
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
                     <a
                       href={SITE_CONFIG.PHONE_TEL}
                       className="inline-flex items-center min-h-[36px] text-sm font-semibold text-[#1C1917] hover:text-[#EA580C] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C] rounded"
@@ -331,12 +331,12 @@ export function CorporateFooter() {
                       <Phone className="w-3.5 h-3.5 mr-1.5 text-[#C2410C] shrink-0" aria-hidden="true" />
                       <span>{SITE_CONFIG.PHONE_DISPLAY}</span>
                     </a>
+                    <span className="text-sm font-semibold text-[#A8A29E]" aria-hidden="true">/</span>
                     <a
-                      href={SITE_CONFIG.SALES_PHONE_TEL}
+                      href={SITE_CONFIG.SECONDARY_PHONE_TEL}
                       className="inline-flex items-center min-h-[36px] text-sm font-semibold text-[#1C1917] hover:text-[#EA580C] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EA580C] rounded"
                     >
-                      <Phone className="w-3.5 h-3.5 mr-1.5 text-[#C2410C] shrink-0" aria-hidden="true" />
-                      <span>Sales &amp; Demos: {SITE_CONFIG.SALES_PHONE_DISPLAY}</span>
+                      <span>{SITE_CONFIG.SECONDARY_PHONE_DISPLAY}</span>
                     </a>
                   </div>
                 </div>
