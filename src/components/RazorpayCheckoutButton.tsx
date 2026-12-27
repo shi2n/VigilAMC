@@ -21,6 +21,7 @@ export interface RazorpayCheckoutButtonProps {
   accessToken?: string;
   className?: string;
   disabled?: boolean;
+  onOpen?: () => void;
   onSuccess: (result: {
     verified: boolean;
     order_id: string;
@@ -46,6 +47,7 @@ export function RazorpayCheckoutButton({
   accessToken,
   className = '',
   disabled = false,
+  onOpen,
   onSuccess,
   onError,
   onDismiss,
@@ -73,6 +75,7 @@ export function RazorpayCheckoutButton({
         prefillPhone,
         prefillName,
         accessToken,
+        onOpen,
         onSuccess: (result) => {
           setProcessing(false);
           onSuccess({
@@ -103,6 +106,7 @@ export function RazorpayCheckoutButton({
       prefillEmail,
       prefillName,
       accessToken,
+      onOpen,
       onSuccess: (result) => {
         setProcessing(false);
         onSuccess(result);

@@ -1301,12 +1301,16 @@ export default function PricingPage() {
                           : undefined
                       }
                       accessToken={checkoutAccessToken}
+                      onOpen={() => {
+                        setCheckoutSummaryOpen(false);
+                      }}
                       onSuccess={(result) => {
                         setPaymentModalError(null);
                         setVerifiedPayment({
                           order_id: result.subscription_id || result.order_id,
                           payment_id: result.payment_id,
                         });
+                        setCheckoutSummaryOpen(true);
                         toast.success(
                           `Payment verified (${result.payment_id}). Redirecting to dashboard...`
                         );
@@ -1314,11 +1318,13 @@ export default function PricingPage() {
                       }}
                       onError={(msg) => {
                         setPaymentModalError(msg);
+                        setCheckoutSummaryOpen(true);
                         toast.error(msg);
                       }}
                       onDismiss={() => {
                         const msg = 'Payment cancelled. You can retry whenever you are ready.';
                         setPaymentModalError(msg);
+                        setCheckoutSummaryOpen(true);
                         toast.info(msg);
                       }}
                     />

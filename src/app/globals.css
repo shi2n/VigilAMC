@@ -1343,3 +1343,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     text-align: center !important;
   }
 }
+
+/* Ensure Razorpay Checkout modal remains interactive even when launched from Radix Dialog */
+.razorpay-container,
+.razorpay-checkout-frame {
+  pointer-events: auto !important;
+}
