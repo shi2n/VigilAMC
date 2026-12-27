@@ -19,7 +19,7 @@ export interface PrepareCheckoutEnv {
   ALLOWED_ORIGINS?: string;
 }
 
-interface CouponRow {
+export interface CouponRow {
   id: string;
   code: string;
   discount_type: string;
@@ -114,7 +114,8 @@ export function handlePrepareCheckoutOptions(
 export async function handlePrepareCheckout(
   request: Request,
   env: PrepareCheckoutEnv,
-  resolveAdminId?: (request: Request) => Promise<string | null>
+  resolveAdminId?: (request: Request) => Promise<string | null>,
+  lookupCoupon?: (code: string) => Promise<CouponRow | null>
 ): Promise<Response> {
   if (request.method === 'OPTIONS') {
     return handlePrepareCheckoutOptions(request, env);
@@ -129,8 +130,9 @@ export async function handlePrepareCheckout(
     );
   }
 
+  const needsSupabaseAdmin = !resolveAdminId || !lookupCoupon;
   const { supabaseUrl, serviceRoleKey } = resolveSupabaseConfig(env);
-  if (!supabaseUrl || !serviceRoleKey) {
+  if (needsSupabaseAdmin && (!supabaseUrl || !serviceRoleKey)) {
     return jsonResponse(
       {
         valid: false,
@@ -176,20 +178,21 @@ export async function handlePrepareCheckout(
     );
   }
 
-  // Server-only Supabase admin client (supports both legacy service_role JWT & sb_secret_* keys,
-  // and runs cleanly on both Cloudflare Workers and Node/Edge runtimes).
-  const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
-    },
-  });
+  // Server-only Supabase admin client (used only when callbacks are not supplied, e.g. Cloudflare Worker).
+  const supabaseAdmin = needsSupabaseAdmin
+    ? createClient(supabaseUrl, serviceRoleKey, {
+        auth: {
+          autoRefreshToken: false,
+          persistSession: false,
+        },
+      })
+    : null;
 
   let verifiedUserId: string | null = null;
   try {
     if (resolveAdminId) {
       verifiedUserId = await resolveAdminId(request);
-    } else {
+    } else if (supabaseAdmin) {
       const { data, error } = await supabaseAdmin.auth.getUser(accessToken);
       if (!error && data?.user?.id) verifiedUserId = data.user.id;
     }
@@ -211,7 +214,7 @@ export async function handlePrepareCheckout(
         valid: false,
         error: 'Unauthorized',
         message: resolveAdminId
-          ? 'Sign in with an approved agency admin account to continue.'
+          ? 'Sign in with your agency admin account to continue.'
           : 'Your session is invalid or has expired. Please sign in again.',
       },
       401,
@@ -297,28 +300,34 @@ export async function handlePrepareCheckout(
 
   let coupon: CouponRow | null = null;
   try {
-    const { data, error } = await supabaseAdmin
-      .from('coupons')
-      .select(
-        'id, code, discount_type, discount_value, max_uses, times_used, expires_at, is_active'
-      )
-      .eq('code', normalizedCouponCode)
-      .maybeSingle<CouponRow>();
+    if (lookupCoupon) {
+      coupon = await lookupCoupon(normalizedCouponCode);
+    } else if (supabaseAdmin) {
+      const { data, error } = await supabaseAdmin
+        .from('coupons')
+        .select(
+          'id, code, discount_type, discount_value, max_uses, times_used, expires_at, is_active'
+        )
+        .eq('code', normalizedCouponCode)
+        .maybeSingle<CouponRow>();
 
-    if (error) {
-      return jsonResponse(
-        {
-          valid: false,
-          message: 'Coupon validation is temporarily unavailable. Please try again.',
-        },
-        500,
-        request,
-        env
-      );
+      if (error) {
+        console.error('[prepare-checkout] Supabase coupon lookup failed:', error.message || error);
+        return jsonResponse(
+          {
+            valid: false,
+            message: 'Coupon validation is temporarily unavailable. Please try again.',
+          },
+          500,
+          request,
+          env
+        );
+      }
+
+      coupon = data;
     }
-
-    coupon = data;
-  } catch {
+  } catch (lookupErr: any) {
+    console.error('[prepare-checkout] Coupon lookup exception:', lookupErr?.message || lookupErr);
     return jsonResponse(
       {
         valid: false,
