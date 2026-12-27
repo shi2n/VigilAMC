@@ -965,7 +965,7 @@ export default function PricingPage() {
               Full Feature &amp; Limit Comparison
             </h2>
             <p className="text-sm text-[#44403C] mt-2">
-              Compare every quota across Basic, Pro, and Advanced. Monthly email and WhatsApp report limits reset each month.
+              Compare every quota across Basic, Pro, and Max. Monthly email and WhatsApp report limits reset each month.
             </p>
           </div>
 
@@ -991,7 +991,7 @@ export default function PricingPage() {
                     </span>
                   </th>
                   <th className="py-4 px-5 sm:px-6 font-display font-bold text-[#1C1917]">
-                    Advanced
+                    Max
                   </th>
                 </tr>
               </thead>

@@ -90,9 +90,9 @@ export const SUBSCRIPTION_PLANS: readonly SubscriptionPlanSpec[] = [
   },
   {
     id: 'advanced',
-    name: 'Advanced',
+    name: 'Max',
     tagline: 'For large portfolios',
-    ctaLabel: 'Choose Advanced',
+    ctaLabel: 'Choose Max',
     monthlyPrice: 4000,
     yearlyMonthlyRate: 3799,
     yearlyTotalPrice: 45588, // 3799 * 12

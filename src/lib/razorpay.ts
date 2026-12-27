@@ -137,9 +137,12 @@ export function getSupabaseAdminClient() {
     ''
   ).trim();
 
-  if (!supabaseUrl || !serviceRoleKey) {
+  const missing: string[] = [];
+  if (!supabaseUrl) missing.push('SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL)');
+  if (!serviceRoleKey) missing.push('SUPABASE_SERVICE_ROLE_KEY');
+  if (missing.length > 0) {
     throw new Error(
-      'SUPABASE_ADMIN_CONFIG_MISSING: Supabase URL or service role key is not configured.'
+      `SUPABASE_ADMIN_CONFIG_MISSING: Missing required environment variable(s): ${missing.join(', ')}.`
     );
   }
 
@@ -160,8 +163,13 @@ export function getRazorpayConfig(): RazorpayConfig {
     ''
   ).trim();
 
-  if (!keyId || !keySecret) {
-    throw new Error('RAZORPAY_CONFIG_MISSING: Razorpay credentials are not configured on the server.');
+  const missing: string[] = [];
+  if (!keyId) missing.push('RAZORPAY_KEY_ID');
+  if (!keySecret) missing.push('RAZORPAY_KEY_SECRET');
+  if (missing.length > 0) {
+    throw new Error(
+      `RAZORPAY_CONFIG_MISSING: Missing required environment variable(s): ${missing.join(', ')}.`
+    );
   }
 
   return { keyId, keySecret, publicKeyId };
