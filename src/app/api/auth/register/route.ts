@@ -77,17 +77,16 @@ export async function POST(request: Request) {
     const isProfileCompletion = Boolean(completeProfile);
 
     let validatedAreas: ValidatedServiceAreasResult | null = null;
-    if (serviceAreas !== undefined) {
+    if (
+      serviceAreas !== undefined &&
+      serviceAreas !== null &&
+      !(Array.isArray(serviceAreas) && serviceAreas.length === 0)
+    ) {
       const check = validateServiceAreas(serviceAreas);
       if (!check.ok) {
         return NextResponse.json({ error: check.error }, { status: 400 });
       }
       validatedAreas = check.data;
-    } else if (isProfileCompletion) {
-      return NextResponse.json(
-        { error: 'Please select at least 1 supported state and 1 city.' },
-        { status: 400 }
-      );
     }
 
     const normalizedEmail = (authUser.email || '').trim().toLowerCase();
