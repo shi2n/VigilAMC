@@ -12,6 +12,7 @@ export interface RazorpayCheckoutButtonProps {
   planId: string;
   billingCycle: 'monthly' | 'yearly';
   couponCode?: string;
+  expectedAmount?: number;
   label: string;
   description: string;
   prefillEmail?: string;
@@ -36,6 +37,7 @@ export function RazorpayCheckoutButton({
   planId,
   billingCycle,
   couponCode,
+  expectedAmount,
   label,
   description,
   prefillEmail,
@@ -55,10 +57,12 @@ export function RazorpayCheckoutButton({
     setProcessing(true);
 
     if (mode === 'subscription') {
-      const tier =
-        planId === 'basic' || planId === 'pro' || planId === 'max' || planId === 'advanced'
-          ? planId
-          : 'basic';
+      if (planId !== 'basic' && planId !== 'pro' && planId !== 'max' && planId !== 'advanced') {
+        setProcessing(false);
+        onError('Please select a valid subscription plan.');
+        return;
+      }
+      const tier = planId;
 
       await startRazorpaySubscriptionCheckout({
         tier,
@@ -94,6 +98,7 @@ export function RazorpayCheckoutButton({
       planId,
       billingCycle,
       couponCode,
+      expectedAmount,
       description,
       prefillEmail,
       prefillName,

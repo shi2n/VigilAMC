@@ -91,69 +91,6 @@ export function getRazorpayPlanIdForTier(
   return entry.value;
 }
 
-export function resolveTierFromPlanId(
-  planId: unknown
-): RazorpaySubscriptionTier | null {
-  const id = String(planId || '').trim();
-  if (!id) return null;
-  if (
-    id === (process.env.RAZORPAY_PLAN_BASIC || '').trim() ||
-    id === (process.env.RAZORPAY_PLAN_BASIC_YEARLY || '').trim()
-  ) {
-    return 'basic';
-  }
-  if (
-    id === (process.env.RAZORPAY_PLAN_PRO || '').trim() ||
-    id === (process.env.RAZORPAY_PLAN_PRO_YEARLY || '').trim()
-  ) {
-    return 'pro';
-  }
-  if (
-    id === (process.env.RAZORPAY_PLAN_MAX || '').trim() ||
-    id === (process.env.RAZORPAY_PLAN_MAX_YEARLY || '').trim()
-  ) {
-    return 'max';
-  }
-  return null;
-}
-
-export function unixSecondsToIso(value: unknown): string | null {
-  const num = Number(value);
-  if (!Number.isFinite(num) || num <= 0) return null;
-  return new Date(num * 1000).toISOString();
-}
-
-export function getSupabaseAdminClient() {
-  const supabaseUrl = (
-    process.env.SUPABASE_URL ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    ''
-  )
-    .trim()
-    .replace(/\/+$/, '');
-  const serviceRoleKey = (
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.SUPABASE_SECRET_KEY ||
-    ''
-  ).trim();
-
-  const missing: string[] = [];
-  if (!supabaseUrl) missing.push('SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL)');
-  if (!serviceRoleKey) missing.push('SUPABASE_SERVICE_ROLE_KEY');
-  if (missing.length > 0) {
-    throw new Error(
-      `SUPABASE_ADMIN_CONFIG_MISSING: Missing required environment variable(s): ${missing.join(', ')}.`
-    );
-  }
-
-  return createClient(supabaseUrl, serviceRoleKey, {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
-    },
-  });
-}
-
 export function getRazorpayConfig(): RazorpayConfig {
   const keyId = (process.env.RAZORPAY_KEY_ID || '').trim();
   const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
@@ -172,6 +109,7 @@ export function getRazorpayConfig(): RazorpayConfig {
     );
   }
 
+  if (keyId !== publicKeyId) throw new Error('Razorpay key IDs do not match.');
   return { keyId, keySecret, publicKeyId };
 }
 
@@ -241,7 +179,7 @@ export function verifyRazorpaySubscriptionSignature(params: {
  * Algorithm: HMAC-SHA256(rawBody, RAZORPAY_WEBHOOK_SECRET)
  */
 export function verifyRazorpayWebhookSignature(
-  rawBody: string,
+  rawBody: string | Buffer,
   signature: string
 ): boolean {
   const webhookSecret = (process.env.RAZORPAY_WEBHOOK_SECRET || '').trim();

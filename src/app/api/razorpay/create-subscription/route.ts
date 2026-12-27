@@ -1,137 +1,76 @@
 import { NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/auth';
+import { db } from '@/lib/db';
+import { matchesPlan } from '@/lib/subscriptionBilling';
 import {
-  createRazorpayClient,
-  getRazorpayPlanIdForTier,
-  getSupabaseAdminClient,
-  normalizeSubscriptionBillingCycle,
-  normalizeSubscriptionTier,
-  resolveCheckoutActor,
+  createRazorpayClient, getRazorpayPlanIdForTier,
+  normalizeSubscriptionBillingCycle, normalizeSubscriptionTier,
 } from '@/lib/razorpay';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-interface CreateSubscriptionBody {
-  tier?: string;
-  billingCycle?: string;
-  couponCode?: string | null;
-}
-
 export async function POST(request: Request) {
+  const actor = await requireAdmin(request).catch(() => null);
+  if (!actor) {
+    return NextResponse.json({ error: 'Sign in as an approved agency admin.' }, { status: 401 });
+  }
+  const body = await request.json().catch(() => null);
+  const tier = normalizeSubscriptionTier(body?.tier);
+  const billingCycle = normalizeSubscriptionBillingCycle(body?.billingCycle);
+  if (!tier || !billingCycle || body?.couponCode) {
+    return NextResponse.json({ error: 'Select a valid recurring plan without a coupon.' }, { status: 400 });
+  }
+
   try {
-    // 1. Verify authenticated Supabase user
-    const actor = await resolveCheckoutActor(request);
-    if (!actor) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    // 2. Parse request body
-    let body: CreateSubscriptionBody;
-    try {
-      const parsed = await request.json();
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        throw new Error('Invalid JSON payload');
-      }
-      body = parsed as CreateSubscriptionBody;
-    } catch {
-      return NextResponse.json(
-        { error: 'Invalid JSON request payload.' },
-        { status: 400 }
-      );
-    }
-
-    // 3. Validate tier ('basic' | 'pro' | 'max'; also accepts 'advanced' -> 'max')
-    const tier = normalizeSubscriptionTier(body.tier);
-    if (!tier) {
-      return NextResponse.json(
-        { error: 'Invalid subscription tier. Expected basic, pro, or max.' },
-        { status: 400 }
-      );
-    }
-
-    // 3b. Validate billingCycle ('monthly' | 'yearly', defaulting to 'monthly')
-    const billingCycle = normalizeSubscriptionBillingCycle(body.billingCycle);
-    if (!billingCycle) {
-      return NextResponse.json(
-        { error: 'Invalid billing cycle. Expected monthly or yearly.' },
-        { status: 400 }
-      );
-    }
-
-    const couponCode = String(body.couponCode || '').trim().toUpperCase() || null;
-
-    // 4. Map (tier, billingCycle) -> RAZORPAY_PLAN_* env var
+    const userId = actor.user.id;
+    const organizationId = actor.organization.id;
     const planId = getRazorpayPlanIdForTier(tier, billingCycle);
-
-    // 5. Create Razorpay Subscription
     const { client, config } = createRazorpayClient();
-    const notes: Record<string, string> = {
-      user_id: actor.userId,
-      tier,
-      billingCycle,
-    };
-    if (actor.email) {
-      notes.user_email = actor.email;
+    // Check the actual provider price before opening a mandate, even if env IDs were swapped.
+    if (!matchesPlan(await client.plans.fetch(planId), tier, billingCycle)) {
+      return NextResponse.json({ error: 'Plan price or frequency mismatch. Contact support.' }, { status: 503 });
     }
-    if (actor.organizationId) {
-      notes.organization_id = actor.organizationId;
-    }
-    if (couponCode) {
-      notes.coupon_code = couponCode;
+
+    const current = await db.razorpaySubscription.findUnique({ where: { userId } });
+    if (current?.subscriptionId && current.status !== 'cancelled') {
+      const prior = await client.subscriptions.fetch(current.subscriptionId);
+      if (prior.status === 'created' && prior.plan_id === planId &&
+          prior.notes?.organization_id === organizationId && prior.notes?.user_id === userId) {
+        return NextResponse.json({ subscriptionId: prior.id, keyId: config.publicKeyId });
+      }
+      if (prior.status === 'created') {
+        return NextResponse.json({ error: 'Another checkout is open. Complete it or wait up to 30 minutes before switching plans.' }, { status: 409 });
+      }
+      if (!['cancelled', 'expired', 'completed'].includes(prior.status)) {
+        return NextResponse.json({ error: 'You already have a subscription. Contact support to change it.' }, { status: 409 });
+      }
     }
 
     const subscription = await client.subscriptions.create({
-      plan_id: planId,
-      total_count: billingCycle === 'yearly' ? 10 : 120,
-      quantity: 1,
-      customer_notify: 1,
-      notes,
+      plan_id: planId, total_count: billingCycle === 'yearly' ? 10 : 120,
+      quantity: 1, customer_notify: 1, expire_by: Math.floor(Date.now() / 1000) + 1800,
+      notes: { user_id: userId, organization_id: organizationId, tier, billingCycle },
     });
-
-    // 6. Best-effort pre-record in Supabase `subscriptions` so webhooks can resolve user_id
-    try {
-      const supabaseAdmin = getSupabaseAdminClient();
-      await supabaseAdmin.from('subscriptions').upsert(
-        {
-          user_id: actor.userId,
-          razorpay_subscription_id: subscription.id,
-          razorpay_customer_id: (subscription as any).customer_id || null,
-          plan_tier: tier,
-          subscription_status: 'inactive',
-        },
-        { onConflict: 'user_id' }
-      );
-    } catch (dbErr) {
-      console.error('Non-fatal Supabase subscription pre-record error:', dbErr);
+    const record = {
+      subscriptionId: subscription.id, customerId: null, tier, status: 'inactive', periodEnd: null,
+    };
+    // Never return a checkout ID without a durable server-side binding.
+    if (current) {
+      const saved = await db.razorpaySubscription.updateMany({
+        where: { userId, subscriptionId: current.subscriptionId, status: current.status },
+        data: record,
+      });
+      if (!saved.count) return NextResponse.json({ error: 'Checkout changed. Refresh and retry.' }, { status: 409 });
+    } else {
+      await db.razorpaySubscription.create({ data: { userId, ...record } });
     }
-
+    return NextResponse.json({ subscriptionId: subscription.id, keyId: config.publicKeyId });
+  } catch (error) {
+    const missing = error instanceof Error && /^RAZORPAY_(PLAN|CONFIG)_MISSING/.test(error.message);
+    console.error('Razorpay subscription creation failed', missing ? 'configuration missing' : 'provider or database error');
     return NextResponse.json({
-      subscriptionId: subscription.id,
-      keyId: config.publicKeyId,
-    });
-  } catch (error: any) {
-    console.error('Razorpay create-subscription error:', error);
-
-    if (
-      typeof error?.message === 'string' &&
-      (error.message.startsWith('RAZORPAY_CONFIG_MISSING') ||
-        error.message.startsWith('RAZORPAY_PLAN_MISSING'))
-    ) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-
-    const statusCode = Number(error?.statusCode || error?.error?.statusCode || 0);
-    if (statusCode === 401) {
-      return NextResponse.json(
-        { error: 'Razorpay authentication failed. Verify your API keys.' },
-        { status: 401 }
-      );
-    }
-
-    const message =
-      error?.error?.description ||
-      error?.message ||
-      'Failed to create Razorpay subscription.';
-    return NextResponse.json({ error: message }, { status: 500 });
+      error: missing ? error.message : 'Unable to start a subscription. Please contact support.',
+    }, { status: 503 });
   }
 }

@@ -80,6 +80,7 @@ export interface StartRazorpayCheckoutParams {
   planId: string;
   billingCycle: 'monthly' | 'yearly';
   couponCode?: string;
+  expectedAmount?: number;
   description: string;
   prefillEmail?: string;
   prefillName?: string;
@@ -150,6 +151,12 @@ export async function startRazorpayCheckout(
     params.onError(
       'Network error while creating payment order. Please check your connection and retry.'
     );
+    return;
+  }
+
+  if (params.expectedAmount !== undefined &&
+      (Number(orderData.amount) !== Math.round(params.expectedAmount * 100) || orderData.currency !== 'INR')) {
+    params.onError('The amount changed. Reopen checkout to review the current price.');
     return;
   }
 
@@ -321,7 +328,7 @@ export async function startRazorpaySubscriptionCheckout(
   }
 
   const keyId =
-    process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || subData.keyId || '';
+    subData.keyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '';
   if (!keyId) {
     params.onError(
       'Razorpay public key is missing. Contact support to complete checkout.'
@@ -364,7 +371,6 @@ export async function startRazorpaySubscriptionCheckout(
             razorpay_payment_id: response.razorpay_payment_id,
             razorpay_subscription_id: response.razorpay_subscription_id,
             razorpay_signature: response.razorpay_signature,
-            tier: normalizedTier,
           }),
         });
 

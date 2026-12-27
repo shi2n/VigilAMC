@@ -687,10 +687,6 @@ export default function PricingPage() {
             const isSelected = selectedPlanId === plan.id;
             const isLoadingThisPlan = checkoutLoadingPlan === plan.id;
 
-            const displayMonthlyRate =
-              billingCycle === 'yearly'
-                ? plan.yearlyMonthlyRate
-                : plan.monthlyPrice;
             const planBaseAmount = getAuthoritativeBaseAmount(
               plan.id,
               billingCycle
@@ -745,14 +741,14 @@ export default function PricingPage() {
                   <div className="mt-6 pb-6 border-b border-[#FED7AA]/50">
                     <div className="flex items-baseline gap-2 flex-wrap">
                       <span className="font-display text-4xl font-black text-[#1C1917] tabular-nums tracking-tight">
-                        {formatInr(displayMonthlyRate)}
+                        {formatInr(planBaseAmount)}
                       </span>
                       <span className="text-xs sm:text-sm text-[#44403C] font-medium">
-                        / month
+                        / {billingCycle === 'yearly' ? 'year' : 'month'}
                       </span>
                       {billingCycle === 'yearly' && (
                         <span className="text-sm text-[#64748B] line-through tabular-nums ml-1">
-                          {formatInr(plan.monthlyPrice)}
+                          {formatInr(plan.monthlyPrice * 12)}
                         </span>
                       )}
                     </div>
@@ -760,7 +756,7 @@ export default function PricingPage() {
                     {billingCycle === 'yearly' ? (
                       <div className="mt-2.5 space-y-1.5">
                         <p className="text-xs font-semibold text-[#1C1917] tabular-nums">
-                          {formatInr(plan.yearlyTotalPrice)} billed yearly
+                          {formatInr(plan.yearlyMonthlyRate)}/month equivalent, billed yearly
                         </p>
                         <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#ECFDF5] border border-[#A7F3D0] text-[#047857] text-[11px] font-bold tabular-nums">
                           <Check className="w-3.5 h-3.5 text-[#059669]" />
@@ -1245,6 +1241,14 @@ export default function PricingPage() {
                 </div>
               )}
 
+              {!verifiedPayment && preparedCheckout.finalAmount > 0 && (
+                <p className="text-sm text-[#44403C]">
+                  {preparedCheckout.appliedCoupon
+                    ? 'Coupon checkout is a one-time payment with no automatic renewal.'
+                    : `Razorpay will charge ${formatInr(preparedCheckout.finalAmount)} ${preparedCheckout.billingCycle} until cancelled, for up to 10 years.`}
+                </p>
+              )}
+
               {verifiedPayment ? (
                 <div className="space-y-3 pt-1">
                   <div className="rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0] p-4 text-xs text-[#047857] space-y-1">
@@ -1271,11 +1275,15 @@ export default function PricingPage() {
                 <div className="flex flex-col sm:flex-row gap-3 pt-1">
                   {preparedCheckout.finalAmount > 0 ? (
                     <RazorpayCheckoutButton
-                      mode="subscription"
+                      mode={preparedCheckout.appliedCoupon ? 'order' : 'subscription'}
+                      disabled={couponLoading}
+                      expectedAmount={preparedCheckout.finalAmount}
                       planId={preparedCheckout.planId}
                       billingCycle={preparedCheckout.billingCycle}
                       couponCode={preparedCheckout.appliedCoupon?.code}
-                      label={`Pay ${formatInr(preparedCheckout.finalAmount)} with Razorpay`}
+                      label={preparedCheckout.appliedCoupon
+                        ? `Pay ${formatInr(preparedCheckout.finalAmount)} once`
+                        : `Subscribe for ${formatInr(preparedCheckout.finalAmount)}/${preparedCheckout.billingCycle === 'yearly' ? 'year' : 'month'}`}
                       description={`VigilAMC ${getSubscriptionPlan(preparedCheckout.planId).name} (${
                         preparedCheckout.billingCycle === 'yearly' ? 'Yearly' : 'Monthly'
                       })`}
@@ -1299,7 +1307,7 @@ export default function PricingPage() {
                           payment_id: result.payment_id,
                         });
                         toast.success(
-                          `Subscription verified (${result.payment_id}). Redirecting to dashboard...`
+                          `Payment verified (${result.payment_id}). Redirecting to dashboard...`
                         );
                         window.location.href = 'https://dashboard.vigilamc.com';
                       }}
