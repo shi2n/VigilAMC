@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { extractSupabaseTokenFromCookies } from '@/lib/techSession';
+import { isFounderOwner } from '@/lib/founderAuth';
 import {
   validateServiceAreas,
   type ValidatedServiceAreasResult,
@@ -115,13 +116,13 @@ export async function POST(request: Request) {
     // Check if user profile already exists
     let profile = await (db as any).userProfile.findUnique({
       where: { id: resolvedUserId },
-      include: { organization: true },
+      include: { organization: { include: { subscription: true } } },
     });
 
     if (!profile && normalizedEmail) {
       profile = await (db as any).userProfile.findUnique({
         where: { email: normalizedEmail },
-        include: { organization: true },
+        include: { organization: { include: { subscription: true } } },
       });
     }
 
@@ -139,24 +140,14 @@ export async function POST(request: Request) {
       }
 
       const isAdminRole = profile.role === 'ORG_ADMIN' || profile.role === 'SUPER_ADMIN';
-      const isPendingUser = profile.status === 'PENDING' && profile.role !== 'SUPER_ADMIN';
 
-      // Block normal sign-in attempts for PENDING accounts unless finishing initial profile completion
-      if (isPendingUser && !isProfileCompletion) {
-        return NextResponse.json(
-          {
-            error: 'Your account is awaiting admin approval. You will be able to access your workspace once approved.',
-            code: 'ACCOUNT_PENDING',
-            status: 'PENDING',
-            pendingApproval: true,
-          },
-          { status: 403 }
-        );
-      }
-
-      const updateData: Record<string, any> = {};
-      if (!isPendingUser) {
-        updateData.lastLoginAt = new Date();
+      const updateData: Record<string, any> = {
+        lastLoginAt: new Date(),
+      };
+      // Self-serve onboarding: automatically activate any legacy PENDING profile
+      if (profile.status === 'PENDING') {
+        updateData.status = 'ACTIVE';
+        updateData.approvedAt = new Date();
       }
       if (isProfileCompletion && fullName && String(fullName).trim()) {
         updateData.fullName = String(fullName).trim();
@@ -194,6 +185,19 @@ export async function POST(request: Request) {
               state: cleanState || null,
               licenseNumber: cleanLicense || null,
               jurisdictionV2Enabled: true,
+              plan: 'NONE',
+              monthlyPrice: 0,
+              subscriptionStatus: 'INACTIVE',
+            },
+          });
+          await tx.subscription.create({
+            data: {
+              organizationId: createdOrg.id,
+              plan: 'FREE',
+              status: 'INACTIVE',
+              billingCycle: 'MONTHLY',
+              amount: 0,
+              currency: 'INR',
             },
           });
           if (validatedAreas) {
@@ -249,27 +253,39 @@ export async function POST(request: Request) {
         profile = await (db as any).userProfile.update({
           where: { id: profile.id },
           data: updateData,
-          include: { organization: true },
+          include: { organization: { include: { subscription: true } } },
         });
         organization = profile.organization;
       }
+
+      const isSuperOrFounder =
+        profile.role === 'SUPER_ADMIN' || isFounderOwner(normalizedEmail);
+      const subStatus = String(
+        organization?.subscription?.status ||
+          organization?.subscriptionStatus ||
+          'INACTIVE'
+      ).toUpperCase();
+      const requiresPayment = !isSuperOrFounder && subStatus === 'INACTIVE';
 
       const { passwordHash: _ph, ...safeProfile } = profile;
       return NextResponse.json({
         success: true,
         alreadyExists: true,
-        pendingApproval: isPendingUser,
-        message: isPendingUser
-          ? 'Your registration details were saved. Your account is awaiting admin approval.'
-          : undefined,
+        pendingApproval: false,
+        requiresPayment,
+        subscriptionStatus: subStatus,
         profile: safeProfile,
         organization,
         userId: profile.id,
       });
     }
 
-    // 1. Create a dedicated Organization (+ AgencyServiceArea rows if provided) in one transaction
+    // 1. Create a dedicated Organization (+ INACTIVE Subscription + AgencyServiceArea rows) in one transaction
     const orgName = cleanOrgName || `${cleanFullName || 'My'}'s Fire Safety AMC`;
+    const isFounderAccount = isFounderOwner(normalizedEmail);
+    const initialSubStatus = isFounderAccount ? 'ACTIVE' : 'INACTIVE';
+    const initialPlan = isFounderAccount ? 'ENTERPRISE' : 'NONE';
+
     const org = await (db as any).$transaction(async (tx: any) => {
       const createdOrg = await tx.organization.create({
         data: {
@@ -284,9 +300,19 @@ export async function POST(request: Request) {
             : (state || '').trim() || null,
           licenseNumber: (licenseNumber || '').trim() || null,
           jurisdictionV2Enabled: true,
-          plan: 'FREE',
+          plan: initialPlan,
           monthlyPrice: 0,
-          subscriptionStatus: 'TRIAL',
+          subscriptionStatus: initialSubStatus,
+        },
+      });
+      await tx.subscription.create({
+        data: {
+          organizationId: createdOrg.id,
+          plan: isFounderAccount ? 'ENTERPRISE' : 'FREE',
+          status: initialSubStatus,
+          billingCycle: 'MONTHLY',
+          amount: 0,
+          currency: 'INR',
         },
       });
       if (validatedAreas) {
@@ -302,33 +328,21 @@ export async function POST(request: Request) {
       return createdOrg;
     });
 
-    // 1b. Provision initial FREE subscription record so Super Admin can manage/override immediately
-    await (db as any).subscription
-      .create({
-        data: {
-          organizationId: org.id,
-          plan: 'FREE',
-          status: 'TRIAL',
-          billingCycle: 'MONTHLY',
-          amount: 0,
-          currency: 'INR',
-        },
-      })
-      .catch(() => {});
-
-    // 2. Create the UserProfile linked to the Organization — defaults to PENDING until Super Admin approves
+    // 2. Create the UserProfile immediately ACTIVE (self-serve onboarding, no admin approval needed)
     profile = await (db as any).userProfile.create({
       data: {
         id: resolvedUserId,
         email: normalizedEmail,
         fullName: cleanFullName,
         phone: cleanPhone || null,
-        role: 'ORG_ADMIN',
-        status: 'PENDING',
+        role: isFounderAccount ? 'SUPER_ADMIN' : 'ORG_ADMIN',
+        status: 'ACTIVE',
+        approvedAt: new Date(),
+        lastLoginAt: new Date(),
         organizationId: org.id,
       },
       include: {
-        organization: true,
+        organization: { include: { subscription: true } },
       },
     });
 
@@ -341,7 +355,7 @@ export async function POST(request: Request) {
         action: 'ORGANIZATION_CREATED',
         entityType: 'Organization',
         entityId: org.id,
-        details: `Organization "${org.name}" registered by verified email ${profile.email} (status: PENDING approval)`,
+        details: `Organization "${org.name}" registered by verified email ${profile.email} (self-serve ACTIVE; subscription: ${initialSubStatus})`,
       },
     });
 
@@ -349,8 +363,12 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       alreadyExists: false,
-      pendingApproval: true,
-      message: 'Your account has been created and is awaiting admin approval.',
+      pendingApproval: false,
+      requiresPayment: !isFounderAccount,
+      subscriptionStatus: initialSubStatus,
+      message: isFounderAccount
+        ? 'Founder account initialized.'
+        : 'Account created! Choose a plan or apply a coupon code to activate your workspace.',
       profile: safeNewProfile,
       organization: org,
       userId: resolvedUserId,

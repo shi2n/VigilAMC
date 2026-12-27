@@ -81,6 +81,48 @@ export async function GET(request: Request) {
     const organization = auth.organization;
     const organizationId = organization?.id;
 
+    // Pay-First Onboarding Gate: brand-new unpaid agencies (status === 'INACTIVE') must
+    // select a plan or redeem a valid coupon on /pricing before entering /dashboard.
+    // Lapsed accounts (HALTED / CANCELLED / EXPIRED / PAST_DUE) still load read-only with upgrade banner.
+    const isSuperOrFounder = isPlatformOwner(auth) || auth.profile?.role === 'SUPER_ADMIN';
+    const rawSubStatus = String(
+      auth.subscription?.status || organization?.subscriptionStatus || ''
+    ).toUpperCase();
+    if (!isSuperOrFounder && organizationId && rawSubStatus === 'INACTIVE') {
+      return NextResponse.json(
+        {
+          authenticated: true,
+          paymentRequired: true,
+          redirectTo: '/pricing?payment_required=1',
+          user: auth.user,
+          profile: auth.profile,
+          company: organization,
+          isPlatformOwner: false,
+          subscription: {
+            subscription: auth.subscription
+              ? {
+                  ...auth.subscription,
+                  effectiveStatus: 'INACTIVE',
+                  isActive: false,
+                  expiredByDate: false,
+                }
+              : null,
+            plan: getPlanConfig(auth.subscription?.plan),
+            permissions: {
+              messagingIncluded: false,
+              clientPortalIncluded: false,
+              emailReportsPerMonth: 0,
+              whatsappReportsPerMonth: 0,
+              bulkExcelImport: false,
+              customBranding: false,
+            },
+            availablePlans: Object.values(PLAN_CONFIGS),
+          },
+        },
+        { headers: EVIDENCE_NO_STORE_HEADERS }
+      );
+    }
+
     if (!organizationId) {
       return NextResponse.json({
         authenticated: true,

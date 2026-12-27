@@ -29,12 +29,21 @@ export async function GET(request: Request) {
       return NextResponse.json({ authenticated: false, user: null, profile: null, organization: null, isPlatformOwner: false });
     }
 
+    const owner = isPlatformOwner(auth);
+    const isSuperOrFounder = owner || auth.profile?.role === 'SUPER_ADMIN';
+    const subscriptionStatus = String(
+      auth.subscription?.status || auth.organization?.subscriptionStatus || 'INACTIVE'
+    ).toUpperCase();
+    const requiresPayment = !isSuperOrFounder && subscriptionStatus === 'INACTIVE';
+
     return NextResponse.json({
       authenticated: true,
       user: auth.user,
       profile: auth.profile,
       organization: auth.organization,
-      isPlatformOwner: isPlatformOwner(auth),
+      subscriptionStatus,
+      requiresPayment,
+      isPlatformOwner: owner,
     });
   } catch (error: any) {
     console.error('Error fetching current user profile:', error);

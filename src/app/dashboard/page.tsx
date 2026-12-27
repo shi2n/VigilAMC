@@ -791,11 +791,7 @@ export default function AdminDashboardPage() {
               sessionStorage.removeItem(LAST_ORG_CACHE_KEY);
             } catch {}
             await supabase.auth.signOut().catch(() => {});
-            const errParam =
-              forbiddenJson.code === 'ACCOUNT_PENDING'
-                ? 'account_pending'
-                : 'account_suspended';
-            window.location.href = `/login?error=${errParam}`;
+            window.location.href = '/login?error=account_suspended';
             return;
           }
         }
@@ -833,6 +829,22 @@ export default function AdminDashboardPage() {
             // Ignore storage errors
           }
           window.location.href = '/login?mode=complete-profile';
+          return;
+        }
+
+        // Pay-first onboarding gate for new unpaid agencies (status === INACTIVE)
+        if (json.paymentRequired) {
+          try {
+            const lastOrg = sessionStorage.getItem(LAST_ORG_CACHE_KEY);
+            if (lastOrg) {
+              sessionStorage.removeItem(`vigilamc_dash_cache_${lastOrg}`);
+              sessionStorage.removeItem(`vigilamc_dash_cache_ts_${lastOrg}`);
+            }
+            sessionStorage.removeItem(LAST_ORG_CACHE_KEY);
+          } catch {
+            // Ignore storage errors
+          }
+          window.location.href = json.redirectTo || '/pricing?payment_required=1';
           return;
         }
 

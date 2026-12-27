@@ -62,12 +62,15 @@ export async function POST(request: Request) {
     const calculatedAmount =
       billingCycle === 'ANNUAL' ? targetConfig.priceAnnualMonthly : targetConfig.priceMonthly;
 
-    // SECURITY: Direct client-initiated upgrades to paid plans require verified payment confirmation
-    // (only downgrades, zero-cost plans, or platform owner overrides may mutate subscription directly here).
-    if (!isDowngrade && calculatedAmount > 0 && !isPlatformOwner(auth)) {
+    // SECURITY: Non-founder accounts cannot self-activate an INACTIVE subscription, switch to FREE,
+    // or upgrade to a paid plan without verified Razorpay checkout or server-verified coupon redemption.
+    if (
+      !isPlatformOwner(auth) &&
+      (!currentSub.isActive || normalizedPlan === 'FREE' || (!isDowngrade && calculatedAmount > 0))
+    ) {
       return NextResponse.json(
         {
-          error: 'Paid plan upgrades require verified checkout payment confirmation.',
+          error: 'Plan activation and upgrades require verified checkout payment or a valid coupon code on /pricing.',
           code: 'PAYMENT_REQUIRED',
         },
         { status: 402 }
