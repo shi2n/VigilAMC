@@ -85,7 +85,7 @@ export function AlertsSettingsView({ company, showToast }: AlertsSettingsViewPro
 
   return (
     <div className="space-y-6">
-      <div className="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-6">
+      <div className="glass-panel-dense p-5 sm:p-6 rounded-2xl space-y-6">
         <div>
           <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
             <Bell className="w-4 h-4 text-[#C2410C]" />
@@ -109,7 +109,7 @@ export function AlertsSettingsView({ company, showToast }: AlertsSettingsViewPro
                 value={recipientEmails}
                 onChange={(e) => setRecipientEmails(e.target.value)}
                 placeholder="service@agency.in, manager@agency.in"
-                className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-white  text-slate-900 outline-none focus:border-[#C2410C]"
+                className="lg-input w-full pl-9 pr-3 py-2 text-xs rounded-xl text-slate-900"
               />
             </div>
             <p className="text-[11px] text-slate-400 mt-1">
@@ -123,7 +123,7 @@ export function AlertsSettingsView({ company, showToast }: AlertsSettingsViewPro
               Send Automated Alerts Before Due Date:
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-[#FFF0E6] cursor-pointer">
+              <label className="lg-tile flex items-center gap-2.5 p-3 rounded-xl cursor-pointer">
                 <input
                   type="checkbox"
                   checked={alert60Days}
@@ -136,7 +136,7 @@ export function AlertsSettingsView({ company, showToast }: AlertsSettingsViewPro
                 </div>
               </label>
 
-              <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-[#FFF0E6] cursor-pointer">
+              <label className="lg-tile flex items-center gap-2.5 p-3 rounded-xl cursor-pointer">
                 <input
                   type="checkbox"
                   checked={alert30Days}
@@ -149,7 +149,7 @@ export function AlertsSettingsView({ company, showToast }: AlertsSettingsViewPro
                 </div>
               </label>
 
-              <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-[#FFF0E6] cursor-pointer">
+              <label className="lg-tile flex items-center gap-2.5 p-3 rounded-xl cursor-pointer">
                 <input
                   type="checkbox"
                   checked={alert7Days}
@@ -169,7 +169,7 @@ export function AlertsSettingsView({ company, showToast }: AlertsSettingsViewPro
               type="button"
               onClick={handleSendTestEmail}
               disabled={sendingTest}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all disabled:opacity-50"
+              className="btn-liquid-secondary flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold disabled:opacity-50 cursor-pointer"
             >
               {sendingTest ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -182,7 +182,7 @@ export function AlertsSettingsView({ company, showToast }: AlertsSettingsViewPro
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 rounded-xl bg-[#C2410C] hover:bg-[#1C1917] text-white text-xs font-bold shadow-sm transition-all"
+              className="btn-flame px-5 py-2 rounded-xl text-white text-xs font-bold cursor-pointer"
             >
               {saving ? 'Saving...' : 'Save alert settings'}
             </button>
@@ -198,7 +198,7 @@ export function AlertsSettingsView({ company, showToast }: AlertsSettingsViewPro
       </div>
 
       {/* DNS Configuration Guidance Box */}
-      <div className="p-5 rounded-2xl bg-[#FFF0E6]/70 border border-[#FED7AA] space-y-3 text-xs">
+      <div className="lg-card-warm p-5 rounded-2xl space-y-3 text-xs">
         <div className="flex items-center gap-2 text-sm font-bold text-[#1C1917]">
           <Info className="w-4 h-4 text-[#C2410C]" />
           <span>Domain Verification &amp; Transactional Email (DNS Records)</span>
@@ -208,7 +208,7 @@ export function AlertsSettingsView({ company, showToast }: AlertsSettingsViewPro
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
-          <div className="p-3 rounded-xl bg-white border border-blue-100">
+          <div className="lg-card p-3 rounded-xl">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">1. SPF Record</span>
             <span className="font-mono text-[11px] font-bold text-slate-800 block mt-1">TXT @</span>
             <code className="text-[10px] text-slate-500 break-all block mt-0.5">
@@ -216,7 +216,7 @@ export function AlertsSettingsView({ company, showToast }: AlertsSettingsViewPro
             </code>
           </div>
 
-          <div className="p-3 rounded-xl bg-white border border-blue-100">
+          <div className="lg-card p-3 rounded-xl">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">2. DKIM Record</span>
             <span className="font-mono text-[11px] font-bold text-slate-800 block mt-1">CNAME k1._domainkey</span>
             <code className="text-[10px] text-slate-500 break-all block mt-0.5">
@@ -224,7 +224,7 @@ export function AlertsSettingsView({ company, showToast }: AlertsSettingsViewPro
             </code>
           </div>
 
-          <div className="p-3 rounded-xl bg-white border border-blue-100">
+          <div className="lg-card p-3 rounded-xl">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">3. DMARC Policy</span>
             <span className="font-mono text-[11px] font-bold text-slate-800 block mt-1">TXT _dmarc</span>
             <code className="text-[10px] text-slate-500 break-all block mt-0.5">
@@ -235,7 +235,7 @@ export function AlertsSettingsView({ company, showToast }: AlertsSettingsViewPro
       </div>
 
       {/* Log of Emails Sent */}
-      <div className="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-4">
+      <div className="glass-panel-dense p-5 sm:p-6 rounded-2xl space-y-4">
         <div className="flex items-center justify-between">
           <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
             <Clock className="w-4 h-4 text-slate-400" />

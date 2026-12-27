@@ -312,9 +312,9 @@ export function EvidencePhotoLightbox({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-3xl bg-white border border-[#FED7AA] rounded-2xl shadow-2xl overflow-hidden text-[#1C1917]"
+        className="glass-dialog w-full max-w-3xl rounded-2xl overflow-hidden text-[#1C1917]"
       >
-        <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-[#FED7AA] bg-[#FFF8F2]">
+        <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-[#FED7AA]/70 bg-white/50">
           <div className="flex items-center gap-2 min-w-0">
             <Camera className="w-4 h-4 text-[#C2410C] shrink-0" aria-hidden="true" />
             <h3 className="text-sm font-black text-[#1C1917] truncate">
@@ -328,7 +328,7 @@ export function EvidencePhotoLightbox({
                 href={photo.photoUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-[#FED7AA] text-[#9A3412] hover:bg-[#FFF0E6] text-xs font-bold"
+                className="btn-liquid-secondary inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold"
               >
                 <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">{photoT.viewFullSize}</span>
@@ -339,14 +339,14 @@ export function EvidencePhotoLightbox({
               data-testid="close-evidence-lightbox-btn"
               onClick={onClose}
               aria-label={photoT.closeViewer}
-              className="p-2 rounded-lg bg-white border border-[#FED7AA] text-[#1C1917] hover:bg-[#FFF0E6]"
+              className="lg-icon-btn p-2 rounded-lg text-[#1C1917] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        <div className="p-4 bg-[#FFF8F2]/50 flex items-center justify-center">
+        <div className="p-4 bg-white/30 flex items-center justify-center">
           {photo.photoUrl && !broken ? (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
@@ -361,7 +361,7 @@ export function EvidencePhotoLightbox({
           )}
         </div>
 
-        <div className="px-4 py-3 border-t border-[#FED7AA] bg-white flex flex-wrap items-center justify-between gap-3 text-xs text-[#44403C]">
+        <div className="px-4 py-3 border-t border-[#FED7AA]/70 bg-white/50 flex flex-wrap items-center justify-between gap-3 text-xs text-[#44403C]">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1.5 font-semibold text-[#1C1917]">
               <Clock className="w-3.5 h-3.5 text-[#C2410C]" aria-hidden="true" />

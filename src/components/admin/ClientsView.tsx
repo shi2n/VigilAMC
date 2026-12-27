@@ -84,13 +84,13 @@ export function ClientsView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#FED7AA] pb-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#FFF0E6] border border-[#C2410C]/30 flex items-center justify-center text-[#C2410C]">
+            <div className="lg-icon-well w-9 h-9 rounded-xl flex items-center justify-center text-[#C2410C]">
               <UserCheck className="w-4 h-4" />
             </div>
             <h2 className="text-base sm:text-lg font-bold text-[#1C1917] tracking-tight">
               {t?.portfolioTitle || 'Client Portfolio Compliance Rollup'}
             </h2>
-            <span className="px-2.5 py-0.5 rounded-full bg-[#FFF0E6] text-[#C2410C] border border-[#C2410C]/30 text-xs font-semibold">
+            <span className="lg-pill px-2.5 py-0.5 rounded-full text-[#C2410C] text-xs font-semibold">
               {clientsList.length} Active Accounts
             </span>
           </div>
@@ -105,7 +105,7 @@ export function ClientsView({
             <button
               type="button"
               onClick={() => onOpenClientPortal()}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 text-[#C2410C] border border-[#FED7AA] text-xs font-bold transition-all shadow-xs"
+              className="btn-liquid-secondary flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
               title="Manage Client Portal Users & Magic Links"
             >
               <ShieldCheck className="w-4 h-4 text-[#C2410C]" />
@@ -116,7 +116,7 @@ export function ClientsView({
           {onOpenImport && (
             <button
               onClick={onOpenImport}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FFF0E6] hover:bg-[#FED7AA] text-[#C2410C] border border-[#C2410C]/30 text-xs font-bold transition-all shadow-sm"
+              className="btn-liquid-secondary flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
               title="Import Clients from Excel (.xlsx)"
             >
               <FileSpreadsheet className="w-4 h-4" />
@@ -126,7 +126,7 @@ export function ClientsView({
 
           <button
             onClick={onOpenExport}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100/80 text-[#059669] border border-emerald-300 text-xs font-bold transition-all shadow-sm"
+            className="btn-glass-emerald flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
             title="Export Clients to Excel (.xlsx)"
           >
             <FileSpreadsheet className="w-4 h-4" />
@@ -135,7 +135,7 @@ export function ClientsView({
 
           <button
             onClick={onAddClient}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-bold text-xs shadow-sm transition-colors"
+            className="btn-flame flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs cursor-pointer"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
             <span>Add client</span>
@@ -153,7 +153,7 @@ export function ClientsView({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search client organization, contact person, or phone..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#FFF8F2] border border-[#FED7AA] text-xs text-[#1C1917] placeholder-[#44403C]/60 focus:outline-none focus:border-[#C2410C]"
+            className="lg-input w-full pl-9 pr-3 py-2 rounded-xl text-xs text-[#1C1917] placeholder-[#44403C]/60"
           />
         </div>
 
@@ -164,7 +164,7 @@ export function ClientsView({
             data-testid="portfolio-sort-select"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as any)}
-            className="px-3 py-2 rounded-xl bg-white border border-[#FED7AA] text-xs font-bold text-[#1C1917] focus:outline-none focus:border-[#C2410C]"
+            className="lg-input px-3 py-2 rounded-xl text-xs font-bold text-[#1C1917]"
           >
             <option value="COMPLIANCE_ASC">Compliance % (Lowest First)</option>
             <option value="COMPLIANCE_DESC">Compliance % (Highest First)</option>

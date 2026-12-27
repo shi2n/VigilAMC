@@ -268,14 +268,14 @@ export function CorrectiveActionsBoard({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 p-1 bg-[#FFF8F2] rounded-xl border border-[#FED7AA] text-xs overflow-x-auto">
+          <div className="lg-segmented flex items-center gap-1 p-1 rounded-xl text-xs overflow-x-auto">
             <button
               type="button"
               onClick={() => setStatusFilter('ALL')}
-              className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
+              className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
                 statusFilter === 'ALL'
-                  ? 'bg-[#C2410C] text-white shadow-xs'
-                  : 'text-[#44403C] hover:text-[#1C1917]'
+                  ? 'lg-segment-active text-white'
+                  : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/70'
               }`}
             >
               All ({actions.length})
@@ -285,10 +285,10 @@ export function CorrectiveActionsBoard({
                 key={st}
                 type="button"
                 onClick={() => setStatusFilter(st)}
-                className={`px-2.5 py-1 rounded-lg font-bold transition-all whitespace-nowrap ${
+                className={`px-2.5 py-1 rounded-lg font-bold transition-all whitespace-nowrap cursor-pointer ${
                   statusFilter === st
-                    ? 'bg-[#1C1917] text-white shadow-xs'
-                    : 'text-[#44403C] hover:text-[#1C1917]'
+                    ? 'lg-segment-active text-white'
+                    : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/70'
                 }`}
               >
                 {st} ({actions.filter((a) => a.status === st).length})
@@ -312,7 +312,7 @@ export function CorrectiveActionsBoard({
               });
               setCreateModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
+            className="btn-flame inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs font-bold cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>{t.findingsNewBtn}</span>
@@ -606,7 +606,7 @@ export function CorrectiveActionsBoard({
                 <button
                   type="button"
                   onClick={() => setCreateModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-[#FFF8F2] text-[#44403C] hover:text-[#1C1917] font-bold border border-[#FED7AA]"
+                  className="btn-liquid-secondary px-4 py-2 rounded-xl font-bold cursor-pointer"
                 >
                   {t.actionCancel}
                 </button>
@@ -614,7 +614,7 @@ export function CorrectiveActionsBoard({
                   type="submit"
                   disabled={submitting}
                   data-testid="submit-finding-btn"
-                  className="px-4 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-bold shadow-xs"
+                  className="btn-flame px-4 py-2 rounded-xl text-white font-bold cursor-pointer"
                 >
                   {submitting ? 'Creating...' : 'Create Finding'}
                 </button>
@@ -658,7 +658,7 @@ export function CorrectiveActionsBoard({
                 <button
                   type="button"
                   onClick={() => setDispatchTarget(null)}
-                  className="px-4 py-2 rounded-xl bg-[#FFF8F2] text-[#44403C] font-bold border border-[#FED7AA]"
+                  className="btn-liquid-secondary px-4 py-2 rounded-xl font-bold cursor-pointer"
                 >
                   {t.actionCancel}
                 </button>
@@ -671,7 +671,7 @@ export function CorrectiveActionsBoard({
                       workshopNote: workshopNote.trim(),
                     })
                   }
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-bold shadow-xs"
+                  className="btn-flame inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold cursor-pointer"
                 >
                   <span>Dispatch Now</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -721,7 +721,7 @@ export function CorrectiveActionsBoard({
                 <button
                   type="button"
                   onClick={() => setCloseTarget(null)}
-                  className="px-4 py-2 rounded-xl bg-[#FFF8F2] text-[#44403C] font-bold border border-[#FED7AA]"
+                  className="btn-liquid-secondary px-4 py-2 rounded-xl font-bold cursor-pointer"
                 >
                   {t.actionCancel}
                 </button>

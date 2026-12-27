@@ -240,13 +240,13 @@ export function WelcomeTestingModal({
             }
             transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease: 'easeOut' }}
             onClick={(e: React.MouseEvent) => e.stopPropagation()}
-            className="relative w-full max-w-[480px] rounded-2xl bg-[#FFFFFF] border border-[#FED7AA] p-6 sm:p-7 text-[#1C1917] shadow-[0_24px_60px_-24px_rgba(28,25,23,0.28),0_0_60px_rgba(232,89,12,0.12)]"
+            className="glass-dialog relative w-full max-w-[480px] rounded-2xl p-6 sm:p-7 text-[#1C1917]"
           >
             {/* Top row: Eyebrow chip + Close button */}
             <div className="flex items-start justify-between gap-3">
               <div
                 data-testid="welcome-testing-eyebrow"
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF8F2] border border-[#FED7AA] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#EA580C]"
+                className="lg-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#EA580C]"
               >
                 <span>{t.welcomeEyebrow}</span>
               </div>
@@ -256,7 +256,7 @@ export function WelcomeTestingModal({
                 data-testid="welcome-testing-close-btn"
                 onClick={() => handleDismiss('close')}
                 aria-label={t.welcomeCloseAria}
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#44403C] hover:bg-[#FFF8F2] hover:text-[#EA580C] hover:border-[#FED7AA] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C] focus-visible:ring-offset-2"
+                className="lg-icon-btn inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#44403C] hover:text-[#EA580C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C] focus-visible:ring-offset-2 cursor-pointer"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -283,13 +283,13 @@ export function WelcomeTestingModal({
             {/* 3 Quick-Start Bullets */}
             <ul
               data-testid="welcome-testing-bullets"
-              className="mt-5 space-y-2.5 rounded-xl bg-[#FFF8F2] border border-[#FED7AA]/80 p-4"
+              className="lg-card-warm mt-5 space-y-2.5 rounded-xl p-4"
             >
               {bullets.map((item, idx) => {
                 const Icon = item.icon;
                 return (
                   <li key={idx} className="flex items-start gap-2.5 text-xs sm:text-[13px] font-semibold text-[#1C1917]">
-                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-white border border-[#FED7AA] text-[#EA580C] mt-0.5">
+                    <span className="lg-icon-well inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[#EA580C] mt-0.5">
                       <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                     </span>
                     <span className="leading-snug">
@@ -318,7 +318,7 @@ export function WelcomeTestingModal({
                 type="button"
                 data-testid="welcome-testing-cta-btn"
                 onClick={() => handleDismiss('cta')}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] active:bg-[#9A3412] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C] focus-visible:ring-offset-2"
+                className="btn-flame w-full inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-extrabold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C] focus-visible:ring-offset-2 cursor-pointer"
               >
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 <span>{t.welcomeCta}</span>

@@ -345,7 +345,7 @@ export function ReportsView({
             data-testid="export-monthly-register-btn"
             onClick={handleExportMonthlyRegister}
             disabled={exportingRegister}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-[#FFF0E6] text-[#1C1917] border border-[#FED7AA] text-xs font-bold shadow-xs transition-all disabled:opacity-50"
+            className="btn-liquid-secondary inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold disabled:opacity-50 cursor-pointer"
             title="Download Monthly Equipment Register (.xlsx)"
           >
             <FileSpreadsheet className="w-4 h-4 text-[#059669]" />
@@ -584,7 +584,7 @@ export function ReportsView({
                         type="button"
                         disabled={downloadingBuildingId === b.id}
                         onClick={() => handleDownloadPdf(b)}
-                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-[#FFF0E6] text-[#1C1917] border border-[#FED7AA] text-xs font-bold transition-all shadow-xs disabled:opacity-60"
+                        className="btn-liquid-secondary inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold disabled:opacity-60 cursor-pointer"
                         title="Download Form-B PDF directly"
                       >
                         {downloadingBuildingId === b.id ? (
@@ -605,7 +605,7 @@ export function ReportsView({
                             clientName: b.client?.name || null,
                           });
                         }}
-                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-[#EA580C] to-[#C2410C] hover:from-[#C2410C] hover:to-[#9A3412] text-white text-xs font-bold transition-all shadow-xs"
+                        className="btn-flame inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-white text-xs font-bold cursor-pointer"
                         title="Directly email Form B PDF report to client"
                       >
                         <Mail className="w-3.5 h-3.5" />
@@ -622,7 +622,7 @@ export function ReportsView({
                           }));
                           setDesignerOpen(true);
                         }}
-                        className="btn-ghost-flame inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold"
+                        className="btn-ghost-flame inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold cursor-pointer"
                       >
                         <Sliders className="w-3.5 h-3.5" />
                         <span>Configure</span>
@@ -632,7 +632,7 @@ export function ReportsView({
                         type="button"
                         disabled={sharingBuildingId === b.id}
                         onClick={() => handleShareWhatsApp(b)}
-                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#059669] border border-emerald-200 text-xs font-bold transition-all disabled:opacity-60"
+                        className="btn-glass-emerald inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold disabled:opacity-60 cursor-pointer"
                         title="Send client-accessible report link on WhatsApp"
                       >
                         {sharingBuildingId === b.id ? (
@@ -661,7 +661,7 @@ export function ReportsView({
             <div className="space-y-5">
               <div className="flex items-center justify-between pb-4 border-b border-[#1C1917]/10">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-[#FFF0E6] border border-[#FED7AA] flex items-center justify-center text-[#C2410C]">
+                  <div className="lg-icon-well w-9 h-9 rounded-xl flex items-center justify-center text-[#C2410C]">
                     <Sliders className="w-4 h-4" />
                   </div>
                   <div>
@@ -776,7 +776,7 @@ export function ReportsView({
                   </select>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-[#FFF0E6] border border-[#FED7AA] text-[#44403C] space-y-1">
+                <div className="lg-card-warm p-3.5 rounded-xl text-[#44403C] space-y-1">
                   <div className="font-bold text-[#C2410C]">
                     Agency Header: {company?.name || 'Service Agency'}
                   </div>
@@ -797,7 +797,7 @@ export function ReportsView({
               <button
                 type="button"
                 onClick={() => setDesignerOpen(false)}
-                className="px-4 py-2.5 rounded-xl bg-white/80 border border-[#FED7AA] text-xs font-bold text-[#44403C] hover:text-[#1C1917]"
+                className="btn-liquid-secondary px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer"
               >
                 Cancel
               </button>

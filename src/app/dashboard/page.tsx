@@ -88,12 +88,12 @@ const DashboardOverview = dynamic(
   {
     loading: () => (
       <div className="space-y-6 animate-pulse">
-        <div className="h-44 bg-slate-100 rounded-2xl" />
+        <div className="h-44 glass-panel rounded-2xl" />
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="h-28 bg-slate-100 rounded-2xl" />
-          <div className="h-28 bg-slate-100 rounded-2xl" />
-          <div className="h-28 bg-slate-100 rounded-2xl" />
-          <div className="h-28 bg-slate-100 rounded-2xl" />
+          <div className="h-28 glass-panel rounded-2xl" />
+          <div className="h-28 glass-panel rounded-2xl" />
+          <div className="h-28 glass-panel rounded-2xl" />
+          <div className="h-28 glass-panel rounded-2xl" />
         </div>
       </div>
     ),
@@ -103,17 +103,17 @@ const DashboardOverview = dynamic(
 
 const WorkOrdersView = dynamic(
   () => import('@/components/admin/WorkOrdersView').then((m) => m.WorkOrdersView),
-  { loading: () => <div className="h-96 bg-slate-100 rounded-2xl animate-pulse" />, ssr: false }
+  { loading: () => <div className="h-96 glass-panel rounded-2xl animate-pulse" />, ssr: false }
 );
 
 const InspectionsView = dynamic(
   () => import('@/components/admin/InspectionsView').then((m) => m.InspectionsView),
-  { loading: () => <div className="h-96 bg-slate-100 rounded-2xl animate-pulse" />, ssr: false }
+  { loading: () => <div className="h-96 glass-panel rounded-2xl animate-pulse" />, ssr: false }
 );
 
 const ApprovalsQueueView = dynamic(
   () => import('@/components/admin/ApprovalsQueueView').then((m) => m.ApprovalsQueueView),
-  { loading: () => <div className="h-96 bg-slate-100 rounded-2xl animate-pulse" />, ssr: false }
+  { loading: () => <div className="h-96 glass-panel rounded-2xl animate-pulse" />, ssr: false }
 );
 
 const FloorPlansModal = dynamic(
@@ -123,47 +123,47 @@ const FloorPlansModal = dynamic(
 
 const ReportsView = dynamic(
   () => import('@/components/admin/ReportsView').then((m) => m.ReportsView),
-  { loading: () => <div className="h-96 bg-slate-100 rounded-2xl animate-pulse" />, ssr: false }
+  { loading: () => <div className="h-96 glass-panel rounded-2xl animate-pulse" />, ssr: false }
 );
 
 const ClientsView = dynamic(
   () => import('@/components/admin/ClientsView').then((m) => m.ClientsView),
-  { loading: () => <div className="h-96 bg-slate-100 rounded-2xl animate-pulse" />, ssr: false }
+  { loading: () => <div className="h-96 glass-panel rounded-2xl animate-pulse" />, ssr: false }
 );
 
 const BuildingsView = dynamic(
   () => import('@/components/admin/BuildingsView').then((m) => m.BuildingsView),
-  { loading: () => <div className="h-96 bg-slate-100 rounded-2xl animate-pulse" />, ssr: false }
+  { loading: () => <div className="h-96 glass-panel rounded-2xl animate-pulse" />, ssr: false }
 );
 
 const FireAssetsView = dynamic(
   () => import('@/components/admin/FireAssetsView').then((m) => m.FireAssetsView),
-  { loading: () => <div className="h-96 bg-slate-100 rounded-2xl animate-pulse" />, ssr: false }
+  { loading: () => <div className="h-96 glass-panel rounded-2xl animate-pulse" />, ssr: false }
 );
 
 const SettingsView = dynamic(
   () => import('@/components/admin/SettingsView').then((m) => m.SettingsView),
-  { loading: () => <div className="h-96 bg-slate-100 rounded-2xl animate-pulse" />, ssr: false }
+  { loading: () => <div className="h-96 glass-panel rounded-2xl animate-pulse" />, ssr: false }
 );
 
 const ClientPortalAdminPanel = dynamic(
   () => import('@/components/admin/ClientPortalAdminPanel').then((m) => m.ClientPortalAdminPanel),
-  { loading: () => <div className="h-96 bg-slate-100 rounded-2xl animate-pulse" />, ssr: false }
+  { loading: () => <div className="h-96 glass-panel rounded-2xl animate-pulse" />, ssr: false }
 );
 
 const TechnicianManagement = dynamic(
   () => import('@/components/admin/TechnicianManagement').then((m) => m.TechnicianManagement),
-  { loading: () => <div className="h-96 bg-slate-100 rounded-2xl animate-pulse" />, ssr: false }
+  { loading: () => <div className="h-96 glass-panel rounded-2xl animate-pulse" />, ssr: false }
 );
 
 const TechnicianAssignments = dynamic(
   () => import('@/components/admin/TechnicianAssignments').then((m) => m.TechnicianAssignments),
-  { loading: () => <div className="h-96 bg-slate-100 rounded-2xl animate-pulse" />, ssr: false }
+  { loading: () => <div className="h-96 glass-panel rounded-2xl animate-pulse" />, ssr: false }
 );
 
 const TechnicianActivityLog = dynamic(
   () => import('@/components/admin/TechnicianActivityLog').then((m) => m.TechnicianActivityLog),
-  { loading: () => <div className="h-96 bg-slate-100 rounded-2xl animate-pulse" />, ssr: false }
+  { loading: () => <div className="h-96 glass-panel rounded-2xl animate-pulse" />, ssr: false }
 );
 
 const ExportModal = dynamic(
@@ -2387,7 +2387,7 @@ export default function AdminDashboardPage() {
                       if (buildings.length > 0) handleOpenSingleAddEquip(buildings[0]);
                       else handleOpenAddBuilding();
                     }}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-bold shadow-xs transition-all"
+                    className="btn-flame flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-white text-xs font-bold cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                     <span>Add Fire Equipment</span>
@@ -2492,7 +2492,7 @@ export default function AdminDashboardPage() {
                               : 'WORK_ORDERS'
                           )
                         }
-                        className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-bold transition-all shadow-xs"
+                        className="btn-glass-emerald flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
                         title="Export to Excel (.xlsx)"
                       >
                         <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
@@ -2502,16 +2502,16 @@ export default function AdminDashboardPage() {
                   </div>
 
                   {/* Secondary Navigation Pills */}
-                  <div className="flex items-center gap-1.5 pt-2 border-t border-slate-100 text-xs flex-wrap">
+                  <div className="flex items-center gap-1.5 pt-2 border-t border-[#FED7AA]/40 text-xs flex-wrap">
                     {inspectionsMainTab === 'INSPECTIONS' ? (
                       <>
                         <button
                           data-testid="subtab-inspections"
                           onClick={() => setInspectionsWorkSubTab('INSPECTIONS')}
-                          className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+                          className={`px-3 py-1.5 rounded-xl text-xs transition-all cursor-pointer ${
                             inspectionsWorkSubTab === 'INSPECTIONS'
-                              ? 'bg-[#FFF0E6] text-[#C2410C] border border-[#EA580C]/30 font-bold'
-                              : 'text-slate-600 hover:text-slate-900 bg-slate-50'
+                              ? 'lg-chip-active font-bold'
+                              : 'lg-chip font-semibold'
                           }`}
                         >
                           Field Inspections ({inspectionsList.filter((i) => i.approvalStatus === 'APPROVED').length})
@@ -2519,10 +2519,10 @@ export default function AdminDashboardPage() {
                         <button
                           data-testid="subtab-approvals"
                           onClick={() => setInspectionsWorkSubTab('APPROVALS')}
-                          className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                          className={`px-3 py-1.5 rounded-xl text-xs transition-all flex items-center gap-1.5 cursor-pointer ${
                             inspectionsWorkSubTab === 'APPROVALS'
-                              ? 'bg-[#FFF0E6] text-[#C2410C] border border-[#EA580C]/30 font-bold'
-                              : 'text-slate-600 hover:text-slate-900 bg-slate-50'
+                              ? 'lg-chip-active font-bold'
+                              : 'lg-chip font-semibold'
                           }`}
                         >
                           <span>Approvals</span>
@@ -2538,10 +2538,10 @@ export default function AdminDashboardPage() {
                         <button
                           data-testid="subtab-repairs"
                           onClick={() => setInspectionsWorkSubTab('REPAIRS')}
-                          className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                          className={`px-3 py-1.5 rounded-xl text-xs transition-all flex items-center gap-1.5 cursor-pointer ${
                             inspectionsWorkSubTab === 'REPAIRS'
-                              ? 'bg-[#FFF0E6] text-[#C2410C] border border-[#EA580C]/30 font-bold'
-                              : 'text-slate-600 hover:text-slate-900 bg-slate-50'
+                              ? 'lg-chip-active font-bold'
+                              : 'lg-chip font-semibold'
                           }`}
                         >
                           <span>Repairs &amp; Work Orders</span>
@@ -2677,7 +2677,7 @@ export default function AdminDashboardPage() {
                 <div className="flex justify-end">
                   <button
                     onClick={() => handleOpenExport('REPORTS')}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-bold transition-all shadow-xs"
+                    className="btn-glass-emerald flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
                     title="Export Report Data to Excel (.xlsx)"
                   >
                     <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
@@ -2836,7 +2836,7 @@ export default function AdminDashboardPage() {
             >
               <div className="flex items-center justify-between border-b border-[#FED7AA] pb-3.5">
                 <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-xl bg-[#FFF0E6] text-[#C2410C] border border-[#FED7AA]">
+                  <div className="lg-icon-well p-2 rounded-xl text-[#C2410C]">
                     <Building2 className="w-5 h-5" />
                   </div>
                   <div>
@@ -2869,7 +2869,7 @@ export default function AdminDashboardPage() {
               <form onSubmit={handleCreateBuilding} className="space-y-5 text-xs">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
                   {/* Left Column: Client & Society Details */}
-                  <div className="p-4 sm:p-5 bg-[#FFF8F2] rounded-2xl space-y-3 border border-[#FED7AA] flex flex-col justify-between">
+                  <div className="lg-card-warm p-4 sm:p-5 rounded-2xl space-y-3 flex flex-col justify-between">
                     <div className="space-y-3">
                       <div className="flex items-center gap-2 pb-2 border-b border-[#FED7AA]/60">
                         <Users className="w-4 h-4 text-[#C2410C]" />
@@ -2926,7 +2926,7 @@ export default function AdminDashboardPage() {
                   </div>
 
                   {/* Right Column: Building Premises Info */}
-                  <div className="p-4 sm:p-5 bg-white/90 rounded-2xl space-y-3 border border-[#FED7AA] flex flex-col justify-between">
+                  <div className="lg-card p-4 sm:p-5 rounded-2xl space-y-3 flex flex-col justify-between">
                     <div className="space-y-3">
                       <div className="flex items-center gap-2 pb-2 border-b border-[#FED7AA]/60">
                         <Building2 className="w-4 h-4 text-[#C2410C]" />
@@ -3042,14 +3042,14 @@ export default function AdminDashboardPage() {
                       type="button"
                       disabled={isSubmittingBuilding}
                       onClick={() => handleCloseModal('ADD_BUILDING')}
-                      className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 font-semibold transition-colors disabled:opacity-50"
+                      className="btn-liquid-secondary px-4 py-2.5 rounded-xl font-semibold disabled:opacity-50 cursor-pointer"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       disabled={isSubmittingBuilding}
-                      className="px-6 py-2.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold shadow-sm transition-all flex items-center gap-2 active:scale-[0.98]"
+                      className="btn-flame px-6 py-2.5 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold flex items-center gap-2 cursor-pointer"
                     >
                       {isSubmittingBuilding && <RefreshCw className="w-4 h-4 animate-spin" />}
                       <span>{isSubmittingBuilding ? 'Registering...' : 'Register Client & Building'}</span>
@@ -3257,13 +3257,13 @@ export default function AdminDashboardPage() {
                   <button
                     type="button"
                     onClick={() => handleCloseModal('BULK_ADD')}
-                    className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 font-semibold transition-colors"
+                    className="btn-liquid-secondary px-4 py-2.5 rounded-xl font-semibold cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-bold shadow-xs transition-all"
+                    className="btn-flame px-5 py-2.5 rounded-xl text-white font-bold cursor-pointer"
                   >
                     Generate {equipmentForm.count} Assets
                   </button>
@@ -3513,14 +3513,14 @@ export default function AdminDashboardPage() {
                   <button
                     type="button"
                     onClick={() => handleCloseModal('ADD_SINGLE_EQUIP')}
-                    className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 font-semibold transition-colors"
+                    className="btn-liquid-secondary px-4 py-2 rounded-xl font-semibold cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={compressingPhoto}
-                    className="px-5 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-50 text-white font-bold shadow-xs transition-all"
+                    className="btn-flame px-5 py-2 rounded-xl disabled:opacity-50 text-white font-bold cursor-pointer"
                   >
                     Add Equipment
                   </button>
@@ -3619,13 +3619,13 @@ export default function AdminDashboardPage() {
                   <button
                     type="button"
                     onClick={() => handleCloseModal('EDIT_CLIENT')}
-                    className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
+                    className="btn-liquid-secondary px-4 py-2 rounded-xl font-semibold cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-bold shadow-xs transition-all"
+                    className="btn-flame px-5 py-2 rounded-xl text-white font-bold cursor-pointer"
                   >
                     Save Changes
                   </button>
@@ -3794,13 +3794,13 @@ export default function AdminDashboardPage() {
                   <button
                     type="button"
                     onClick={() => handleCloseModal('EDIT_BUILDING')}
-                    className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
+                    className="btn-liquid-secondary px-4 py-2 rounded-xl font-semibold cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-bold shadow-xs transition-all"
+                    className="btn-flame px-5 py-2 rounded-xl text-white font-bold cursor-pointer"
                   >
                     Save Building
                   </button>
@@ -3865,15 +3865,15 @@ export default function AdminDashboardPage() {
                     </span>
 
                     {/* Modal Tab Switcher: Details vs History */}
-                    <div className="flex items-center gap-1 p-0.5 bg-[#FFF8F2] border border-[#FED7AA] rounded-lg text-xs ml-2">
+                    <div className="lg-segmented flex items-center gap-1 p-0.5 rounded-lg text-xs ml-2">
                       <button
                         type="button"
                         data-testid="equipment-modal-tab-details"
                         onClick={() => setEquipmentModalTab('DETAILS')}
-                        className={`px-3 py-1 rounded-md font-bold transition-all ${
+                        className={`px-3 py-1 rounded-md font-bold transition-all cursor-pointer ${
                           equipmentModalTab === 'DETAILS'
-                            ? 'bg-[#C2410C] text-white shadow-xs'
-                            : 'text-slate-600 hover:text-[#1C1917]'
+                            ? 'lg-segment-active text-white'
+                            : 'text-slate-600 hover:text-[#1C1917] hover:bg-white/70'
                         }`}
                       >
                         Details
@@ -3885,10 +3885,10 @@ export default function AdminDashboardPage() {
                           setEquipmentModalTab('HISTORY');
                           if (editEquipmentModal?.id) fetchEquipmentHistory(editEquipmentModal.id);
                         }}
-                        className={`px-3 py-1 rounded-md font-bold transition-all flex items-center gap-1.5 ${
+                        className={`px-3 py-1 rounded-md font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                           equipmentModalTab === 'HISTORY'
-                            ? 'bg-[#C2410C] text-white shadow-xs'
-                            : 'text-slate-600 hover:text-[#1C1917]'
+                            ? 'lg-segment-active text-white'
+                            : 'text-slate-600 hover:text-[#1C1917] hover:bg-white/70'
                         }`}
                       >
                         <Clock className="w-3.5 h-3.5" />
@@ -4045,7 +4045,7 @@ export default function AdminDashboardPage() {
                       <button
                         type="button"
                         onClick={() => setEquipmentModalTab('DETAILS')}
-                        className="px-4 py-2 rounded-xl bg-[#C2410C] text-white font-bold text-xs hover:bg-[#9A3412] shadow-xs"
+                        className="btn-flame px-4 py-2 rounded-xl text-white font-bold text-xs cursor-pointer"
                       >
                         Back to Edit Details
                       </button>
@@ -4389,7 +4389,7 @@ export default function AdminDashboardPage() {
                                   type="button"
                                   onClick={handleAssignTaskInsideModal}
                                   disabled={assigningTask || !assignTaskForm.technicianId}
-                                  className="px-4 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-50 text-white font-bold shadow-xs transition-all text-xs flex items-center gap-1.5"
+                                  className="btn-flame px-4 py-2 rounded-xl disabled:opacity-50 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
                                 >
                                   <UserCheck className="w-3.5 h-3.5" />
                                   <span>{assigningTask ? 'Creating...' : 'Create Task'}</span>
@@ -4440,7 +4440,7 @@ export default function AdminDashboardPage() {
                     <button
                       type="button"
                       onClick={() => handleCloseModal('EDIT_EQUIPMENT')}
-                      className="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors font-semibold"
+                      className="btn-liquid-secondary w-full sm:w-auto px-4 py-2 rounded-xl font-semibold cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -4449,10 +4449,10 @@ export default function AdminDashboardPage() {
                       <button
                         type="button"
                         onClick={() => setAssignTaskOpen((prev) => !prev)}
-                        className={`px-4 py-2 rounded-xl border text-xs font-bold transition-all flex items-center gap-1.5 ${
+                        className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                           assignTaskOpen
-                            ? 'bg-[#FFF0E6] text-[#C2410C] border-[#C2410C]/40 shadow-xs'
-                            : 'bg-white text-slate-700 border-[#FED7AA] hover:bg-[#FFF8F2] hover:text-[#C2410C]'
+                            ? 'lg-chip-active'
+                            : 'btn-liquid-secondary'
                         }`}
                       >
                         <Users className="w-3.5 h-3.5 text-[#EA580C]" />
@@ -4462,7 +4462,7 @@ export default function AdminDashboardPage() {
                       <button
                         type="submit"
                         disabled={compressingPhoto}
-                        className="w-full sm:w-auto px-5 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-50 text-white font-bold shadow-xs transition-all"
+                        className="btn-flame w-full sm:w-auto px-5 py-2 rounded-xl disabled:opacity-50 text-white font-bold cursor-pointer"
                       >
                         Save Equipment
                       </button>

@@ -69,10 +69,10 @@ export function ServiceAreaOnboardingModal({
       aria-labelledby="service-area-onboarding-title"
       data-testid="service-area-onboarding-modal"
     >
-      <div className="bg-white border border-[#FED7AA] rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl space-y-4 my-auto">
+      <div className="glass-dialog rounded-3xl max-w-2xl w-full p-5 sm:p-6 space-y-4 my-auto">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-[#FFF0E6] border border-[#FED7AA] flex items-center justify-center text-[#EA580C] shrink-0">
+            <span className="lg-icon-well w-9 h-9 rounded-xl flex items-center justify-center text-[#EA580C] shrink-0">
               <MapPin className="w-5 h-5" />
             </span>
             <div>
@@ -121,7 +121,7 @@ export function ServiceAreaOnboardingModal({
             type="button"
             onClick={onClose}
             disabled={saving}
-            className="px-4 py-2.5 rounded-xl text-xs font-bold text-[#57534E] hover:text-[#1C1917] hover:bg-stone-100 transition-colors cursor-pointer"
+            className="btn-liquid-secondary px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer"
           >
             Set up later
           </button>

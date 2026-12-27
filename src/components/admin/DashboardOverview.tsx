@@ -803,7 +803,7 @@ export function DashboardOverview({
                           onCreateRepairJob();
                         }
                       }}
-                      className="px-3 py-1.5 rounded-lg bg-[#FFF0E6] hover:bg-[#C2410C] hover:text-white text-[#C2410C] border border-[#FED7AA] text-xs font-bold transition-all whitespace-nowrap active:scale-[0.98] cursor-pointer"
+                      className="btn-liquid-secondary px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer"
                     >
                       Create repair job
                     </button>

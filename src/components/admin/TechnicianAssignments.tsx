@@ -123,13 +123,13 @@ export function TechnicianAssignments({ showToast }: TechnicianAssignmentsProps)
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search facility by name, client, address..."
-            className="w-full pl-9 pr-3 py-2 bg-white border border-[#FED7AA] rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#C2410C] shadow-sm"
+            className="lg-input w-full pl-9 pr-3 py-2 rounded-xl text-xs text-slate-800 placeholder-slate-400"
           />
         </div>
 
         <button
           onClick={fetchData}
-          className="p-2 rounded-xl bg-slate-100 border border-slate-200 hover:bg-slate-200 text-slate-600 hover:text-slate-900 transition-colors"
+          className="lg-icon-btn p-2 rounded-xl text-slate-600 hover:text-[#C2410C] cursor-pointer"
           title="Refresh Assignments"
         >
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#C2410C]' : ''}`} />
