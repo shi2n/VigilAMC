@@ -310,10 +310,12 @@ export function EmailOtpAuth({
 
       {/* Status badge strip */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#09090B] border border-[#27272A] text-white text-[11px] font-bold tracking-wide uppercase">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#F97316]" />
-          {step === 'email' ? 'Passwordless Login' : 'Verification Code Sent'}
-        </span>
+        {step !== 'email' && (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#09090B] border border-[#27272A] text-white text-[11px] font-bold tracking-wide uppercase">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#F97316]" />
+            Verification Code Sent
+          </span>
+        )}
         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#09090B] border border-[#EA580C]/40 text-[#F97316] text-[11px] font-semibold">
           <ShieldCheck className="w-3.5 h-3.5" />
           <span>{shouldCreateUser ? 'Email Verified' : 'Registered Accounts Only'}</span>
