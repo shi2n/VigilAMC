@@ -372,7 +372,7 @@ export function ApprovalsQueueView({
       )}
 
       {/* Queue List */}
-      <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden shadow-xs">
+      <div className="lg-table-shell rounded-2xl overflow-hidden">
         {visibleItems.length === 0 ? (
           <div className="p-12 text-center space-y-3 bg-[#FFF8F2]/60" data-testid="approvals-empty-state">
             <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-[#059669] mx-auto">
@@ -590,7 +590,7 @@ export function ApprovalsQueueView({
           data-testid="return-inspection-modal"
           className="fixed inset-0 z-50 bg-[#1C1917]/50 backdrop-blur-xs flex items-center justify-center p-4"
         >
-          <div className="bg-white border border-[#FED7AA] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 text-xs text-[#1C1917]">
+          <div className="glass-dialog rounded-2xl max-w-md w-full p-6 space-y-4 text-xs text-[#1C1917]">
             <div className="flex items-center justify-between pb-3 border-b border-[#FED7AA]">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="w-5 h-5 text-[#DC2626]" />

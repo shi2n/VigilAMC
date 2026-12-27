@@ -300,7 +300,7 @@ export function SettingsView({
     <div className="glass-panel-dense rounded-2xl p-5 sm:p-6 space-y-6 text-[#1C1917]">
       {/* Sub Navigation Bar */}
       <div className="flex items-center justify-between border-b border-[#1C1917]/10 pb-4 flex-wrap gap-3">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 max-w-full">
+        <div className="lg-segmented inline-flex items-center gap-1.5 p-1 rounded-2xl overflow-x-auto max-w-full">
           {agencyTabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeSubTab === tab.id;
@@ -308,13 +308,13 @@ export function SettingsView({
               <button
                 key={tab.id}
                 onClick={() => setActiveSubTab(tab.id as SettingsSubTab)}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                   active
-                    ? 'bg-[#FFF0E6] text-[#C2410C] border border-[#EA580C]/40 font-bold shadow-xs'
-                    : 'bg-white/75 text-[#44403C] hover:text-[#1C1917] border border-[#FED7AA]'
+                    ? 'lg-segment-active text-white'
+                    : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/70'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5 text-[#C2410C]" />
+                <Icon className={`w-3.5 h-3.5 ${active ? 'text-white' : 'text-[#C2410C]'}`} />
                 <span>{tab.label}</span>
               </button>
             );
@@ -326,7 +326,7 @@ export function SettingsView({
           target="_blank"
           rel="noopener noreferrer"
           data-testid="admin-settings-header-help-link"
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-[#C2410C] hover:text-[#9A3412] bg-[#FFF8F2] hover:bg-[#FFF0E6] border border-[#FED7AA] transition-colors whitespace-nowrap shrink-0"
+          className="btn-liquid-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0"
         >
           <HelpCircle className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
           <span>Need help with these settings?</span>
@@ -929,7 +929,7 @@ export function SettingsView({
               </div>
 
               {/* Per-building cycle table */}
-              <div className="bg-white rounded-2xl border border-[#FED7AA] overflow-x-auto shadow-xs">
+              <div className="lg-table-shell rounded-2xl overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[#FFF8F2] text-[#1C1917] uppercase text-[10px] font-bold tracking-wider border-b border-[#FED7AA]">
                     <tr>

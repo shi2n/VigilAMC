@@ -196,7 +196,7 @@ export function AdminSidebar({
   const renderNavList = (layoutGroupId: string, collapsed: boolean) => (
     <div
       data-testid="admin-glass-sidebar"
-      className={`flex flex-col h-full glass-panel-dense border-y-0 border-l-0 text-[#1C1917] select-none ${
+      className={`relative z-20 flex flex-col h-full lg-sidebar text-[#1C1917] select-none ${
         prefersReducedMotion ? '' : 'transition-[width] duration-200 ease-out'
       } ${collapsed ? 'w-[72px]' : 'w-64'}`}
     >
@@ -229,7 +229,7 @@ export function AdminSidebar({
                 <span className="font-display font-bold text-base tracking-tight text-[#1C1917]">
                   Vigil<span className="text-[#C2410C]">AMC</span>
                 </span>
-                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-[#FFF0E6] text-[#C2410C] border border-[#FED7AA]">
+                <span className="lg-pill text-[10px] font-bold px-2 py-0.5 rounded-full text-[#C2410C]">
                   Live
                 </span>
               </div>
@@ -243,7 +243,7 @@ export function AdminSidebar({
         {/* Desktop Collapse / Expand Toggle Button */}
         <button
           onClick={handleToggleCollapse}
-          className={`hidden lg:flex items-center justify-center p-1.5 rounded-lg text-[#44403C] hover:text-[#C2410C] hover:bg-[#FFF0E6] transition-colors ${
+          className={`hidden lg:flex items-center justify-center p-1.5 rounded-xl lg-icon-btn text-[#44403C] hover:text-[#C2410C] cursor-pointer ${
             collapsed ? 'w-full mt-1' : ''
           }`}
           title={collapsed ? 'Expand sidebar' : 'Minimize sidebar'}
@@ -278,8 +278,7 @@ export function AdminSidebar({
                 <motion.div
                   layoutId={prefersReducedMotion ? undefined : layoutGroupId}
                   transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                  className="absolute inset-0 rounded-xl border border-[#EA580C]/25 shadow-xs border-l-[3px] border-l-[#C2410C]"
-                  style={{ backgroundColor: 'rgba(234, 88, 12, 0.10)' }}
+                  className="lg-nav-active absolute inset-0 rounded-xl"
                 />
               )}
 
@@ -381,10 +380,10 @@ export function AdminSidebar({
       </div>
 
       {/* Admin User Profile & Sign Out Footer */}
-      <div className={`border-t border-[#1C1917]/10 bg-white/45 shrink-0 ${collapsed ? 'p-2.5' : 'p-3.5 space-y-2'}`}>
+      <div className={`border-t border-white/70 bg-white/40 backdrop-blur-md shrink-0 ${collapsed ? 'p-2.5' : 'p-3.5 space-y-2'}`}>
         <div className={`flex items-center ${collapsed ? 'flex-col gap-2 justify-center' : 'justify-between gap-2 min-w-0'}`}>
           <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-2.5 min-w-0'}`} title={displayName}>
-            <div className="w-8 h-8 rounded-full bg-[#EA580C] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
+            <div className="lg-step-badge w-8 h-8 !rounded-full text-white flex items-center justify-center font-bold text-xs shrink-0">
               {userInitials}
             </div>
             {!collapsed && (
@@ -402,7 +401,7 @@ export function AdminSidebar({
           <div className="flex items-center gap-1 shrink-0">
             <button
               onClick={onLogout}
-              className="p-1.5 rounded-lg text-[#C2410C] hover:text-[#9A3412] hover:bg-[#FFF0E6] transition-colors"
+              className="lg-icon-btn p-1.5 rounded-xl text-[#C2410C] hover:text-[#9A3412] cursor-pointer"
               title="Sign out of agency dashboard"
               aria-label="Sign out"
             >

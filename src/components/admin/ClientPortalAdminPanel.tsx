@@ -214,16 +214,16 @@ export function ClientPortalAdminPanel({ clients = [], buildings = [] }: ClientP
         </div>
       )}
       {/* Subtab Bar */}
-      <div className="flex items-center justify-between border-b border-[#F0E4D8] pb-3 flex-wrap gap-2">
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between border-b border-[#1C1917]/10 pb-3 flex-wrap gap-2">
+        <div className="lg-segmented inline-flex items-center gap-1.5 p-1 rounded-2xl">
           <button
             type="button"
             data-testid="portal-tab-users"
             onClick={() => setActiveTab('USERS')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'USERS'
-                ? 'bg-[#EA580C] text-white shadow-sm shadow-orange-500/20'
-                : 'bg-white text-[#44403C] hover:bg-orange-50/50 border border-[#F0E4D8]'
+                ? 'lg-segment-active text-white'
+                : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/70'
             }`}
           >
             <Users className="w-3.5 h-3.5" />
@@ -234,10 +234,10 @@ export function ClientPortalAdminPanel({ clients = [], buildings = [] }: ClientP
             type="button"
             data-testid="portal-tab-receipts"
             onClick={() => setActiveTab('RECEIPTS')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'RECEIPTS'
-                ? 'bg-[#EA580C] text-white shadow-sm shadow-orange-500/20'
-                : 'bg-white text-[#44403C] hover:bg-orange-50/50 border border-[#F0E4D8]'
+                ? 'lg-segment-active text-white'
+                : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/70'
             }`}
           >
             <FileCheck2 className="w-3.5 h-3.5" />
@@ -262,7 +262,7 @@ export function ClientPortalAdminPanel({ clients = [], buildings = [] }: ClientP
       {activeTab === 'USERS' && (
         <div className="space-y-6">
           {/* Invite Client Form */}
-          <div className="bg-white p-5 sm:p-6 rounded-2xl border border-[#F0E4D8] shadow-sm space-y-4">
+          <div className="lg-card p-5 sm:p-6 rounded-2xl space-y-4">
             <div className="space-y-0.5">
               <h3 className="text-sm font-bold text-[#1C1917] flex items-center gap-2">
                 <Mail className="w-4 h-4 text-[#EA580C]" />
@@ -418,7 +418,7 @@ export function ClientPortalAdminPanel({ clients = [], buildings = [] }: ClientP
           </div>
 
           {/* Active Portal Users Table */}
-          <div className="bg-white rounded-2xl border border-[#F0E4D8] overflow-hidden shadow-sm">
+          <div className="lg-table-shell rounded-2xl overflow-hidden">
             <div className="p-4 border-b border-[#F0E4D8] bg-[#FFF8F2]/60 flex items-center justify-between">
               <h4 className="text-xs font-bold uppercase tracking-wider text-[#1C1917]">
                 Active Client Portal Users ({portalUsers.length})
@@ -571,7 +571,7 @@ export function ClientPortalAdminPanel({ clients = [], buildings = [] }: ClientP
 
       {/* TAB 2: RECEIPTS */}
       {activeTab === 'RECEIPTS' && (
-        <div className="bg-white rounded-2xl border border-[#F0E4D8] overflow-hidden shadow-sm">
+        <div className="lg-table-shell rounded-2xl overflow-hidden">
           <div className="p-4 border-b border-[#F0E4D8] bg-[#FFF8F2]/60 flex items-center justify-between">
             <div>
               <h4 className="text-xs font-bold uppercase tracking-wider text-[#1C1917]">

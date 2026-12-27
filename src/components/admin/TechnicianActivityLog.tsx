@@ -271,7 +271,7 @@ export function TechnicianActivityLog({ lang = 'en' }: { lang?: string } = {}) {
       </div>
 
       {/* Activity Timeline List */}
-      <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden shadow-sm">
+      <div className="lg-table-shell rounded-2xl overflow-hidden">
         <div className="p-4 border-b border-[#FED7AA] bg-slate-50/80 flex items-center justify-between ">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-[#C2410C]" />

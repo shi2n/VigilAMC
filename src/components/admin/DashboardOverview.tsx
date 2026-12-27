@@ -209,7 +209,7 @@ export function DashboardOverview({
             <h1 className="font-display text-xl sm:text-2xl font-black text-[#1C1917] tracking-tight">
               Overview
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full bg-[#FFF0E6] text-[#C2410C] border border-[#FED7AA] text-xs font-bold">
+            <span className="lg-pill px-2.5 py-0.5 rounded-full text-[#C2410C] text-xs font-bold">
               Live AMC Workspace
             </span>
           </div>
@@ -238,7 +238,7 @@ export function DashboardOverview({
 
           <button
             onClick={onOpenFeedback}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[#1C1917] bg-[#FFF0E6] hover:bg-[#FED7AA]/60 border border-[#FED7AA] text-xs font-semibold transition-all duration-150 active:scale-[0.98]"
+            className="btn-liquid-secondary flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
             title="Give product feedback"
           >
             <MessageSquare className="w-3.5 h-3.5 text-[#C2410C]" />
@@ -261,7 +261,7 @@ export function DashboardOverview({
               type="button"
               data-testid="home-open-radar-btn"
               onClick={onOpenRadar}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#C2410C] bg-[#FFF0E6] hover:bg-[#FED7AA] border border-[#FED7AA] transition-all shadow-xs cursor-pointer active:scale-95"
+              className="btn-liquid-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer"
               title="Open Expiry Radar across 30, 60, and 90-day horizons"
             >
               <Clock className="w-3.5 h-3.5 text-[#C2410C]" />
@@ -287,8 +287,8 @@ export function DashboardOverview({
             <div
               className={`p-2 rounded-xl ${
                 kpis.overdueCount > 0
-                  ? 'bg-rose-50 text-[#DC2626] border border-[#DC2626]/20'
-                  : 'bg-[#FFF0E6] text-[#C2410C] border border-[#FED7AA]'
+                  ? 'bg-rose-50/90 text-[#DC2626] border border-[#DC2626]/25 shadow-xs'
+                  : 'lg-icon-well text-[#C2410C]'
               }`}
             >
               <AlertTriangle className="w-4 h-4" />
@@ -316,7 +316,7 @@ export function DashboardOverview({
         >
           <div className="flex items-center justify-between text-[#44403C] mb-2">
             <span className="text-xs font-semibold">{t.kpiDueSoon || 'Due in 30 days'}</span>
-            <div className="p-2 rounded-xl bg-[#FFF0E6] text-[#D97706] border border-[#FED7AA]">
+            <div className="lg-icon-well p-2 rounded-xl text-[#D97706]">
               <Clock className="w-4 h-4" />
             </div>
           </div>
@@ -338,7 +338,7 @@ export function DashboardOverview({
         >
           <div className="flex items-center justify-between text-[#44403C] mb-2">
             <span className="text-xs font-semibold">{t.kpiOpenRepairs || 'Open repairs'}</span>
-            <div className="p-2 rounded-xl bg-[#FFF0E6] text-[#C2410C] border border-[#FED7AA]">
+            <div className="lg-icon-well p-2 rounded-xl text-[#C2410C]">
               <Wrench className="w-4 h-4" />
             </div>
           </div>
@@ -416,7 +416,7 @@ export function DashboardOverview({
             <div
               role="group"
               aria-label="Select KPI Time Range"
-              className="inline-flex items-center gap-1 p-1 rounded-xl bg-white/70 border border-[#FED7AA]"
+              className="lg-segmented inline-flex items-center gap-1 p-1 rounded-xl"
             >
               {(['7D', '30D', '90D', '12M'] as RangeKey[]).map((rk) => (
                 <button
@@ -424,10 +424,10 @@ export function DashboardOverview({
                   type="button"
                   data-testid={`kpi-range-${rk}`}
                   onClick={() => setSelectedRange(rk)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     selectedRange === rk
-                      ? 'bg-[#C2410C] text-white shadow-xs'
-                      : 'text-[#44403C] hover:text-[#1C1917] hover:bg-[#FFF0E6]'
+                      ? 'lg-segment-active text-white'
+                      : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/75'
                   }`}
                 >
                   {rk === '7D' ? t.range7D || '7D' : rk === '30D' ? t.range30D || '30D' : rk === '90D' ? t.range90D || '90D' : t.range12M || '12M'}
@@ -516,7 +516,7 @@ export function DashboardOverview({
           {/* Empty state notice if no live inspection points exist */}
           {!hasLiveDbData && (
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none pb-6">
-              <div className="px-3 py-1.5 rounded-full bg-white/95 border border-[#FED7AA] text-xs font-medium text-[#44403C] shadow-xs">
+              <div className="lg-pill px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#44403C]">
                 {t.chartEmptyState}
               </div>
             </div>
@@ -543,7 +543,7 @@ export function DashboardOverview({
           className="glass-panel-dense p-4 rounded-xl flex items-center justify-between cursor-pointer hover:border-[#EA580C]/45 transition-all duration-150 group"
         >
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-[#FFF0E6] text-[#C2410C] border border-[#FED7AA]">
+            <div className="lg-icon-well p-2.5 rounded-xl text-[#C2410C]">
               <Flame className="w-4 h-4" />
             </div>
             <div>
@@ -561,7 +561,7 @@ export function DashboardOverview({
           className="glass-panel-dense p-4 rounded-xl flex items-center justify-between cursor-pointer hover:border-[#EA580C]/45 transition-all duration-150 group"
         >
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-[#FFF0E6] text-[#C2410C] border border-[#FED7AA]">
+            <div className="lg-icon-well p-2.5 rounded-xl text-[#C2410C]">
               <Building2 className="w-4 h-4" />
             </div>
             <div>
@@ -579,7 +579,7 @@ export function DashboardOverview({
           className="glass-panel-dense p-4 rounded-xl flex items-center justify-between cursor-pointer hover:border-[#EA580C]/45 transition-all duration-150 group"
         >
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-[#FFF0E6] text-[#C2410C] border border-[#FED7AA]">
+            <div className="lg-icon-well p-2.5 rounded-xl text-[#C2410C]">
               <Users className="w-4 h-4" />
             </div>
             <div>
@@ -628,10 +628,10 @@ export function DashboardOverview({
             {checklistItems.map((item) => (
               <div
                 key={item.id}
-                className={`p-3.5 rounded-xl border transition-all flex flex-col justify-between ${
+                className={`p-3.5 rounded-xl transition-all flex flex-col justify-between ${
                   item.done
-                    ? 'bg-emerald-50/80 border-emerald-200 text-emerald-950'
-                    : 'bg-white/80 border-[#FED7AA] text-[#1C1917]'
+                    ? 'bg-emerald-50/75 backdrop-blur-md border border-emerald-200/80 text-emerald-950 shadow-xs'
+                    : 'lg-card text-[#1C1917]'
                 }`}
               >
                 <div>

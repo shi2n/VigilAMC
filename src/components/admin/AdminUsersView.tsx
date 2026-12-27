@@ -77,7 +77,7 @@ export function AdminUsersView({ currentUser, userProfile, company }: AdminUsers
       </div>
 
       {activeTab === 'USERS' && (
-        <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden shadow-sm">
+        <div className="lg-table-shell rounded-2xl overflow-hidden">
           <div className="p-5 border-b border-[#FED7AA] bg-slate-50/80 flex items-center justify-between ">
             <div>
               <h3 className="text-base font-bold text-[#1C1917]">Agency Administrators</h3>
@@ -124,7 +124,7 @@ export function AdminUsersView({ currentUser, userProfile, company }: AdminUsers
       )}
 
       {activeTab === 'PERMISSIONS' && (
-        <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden shadow-sm">
+        <div className="lg-table-shell rounded-2xl overflow-hidden">
           <div className="p-5 border-b border-[#FED7AA] bg-slate-50/80 ">
             <h3 className="text-base font-bold text-[#1C1917]">Role-Based Access Control Matrix</h3>
             <p className="text-xs text-slate-500 mt-0.5">

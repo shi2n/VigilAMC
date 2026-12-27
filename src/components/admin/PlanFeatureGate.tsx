@@ -28,9 +28,9 @@ export function PlanFeatureGate({
   return (
     <div
       data-testid={`plan-feature-gate-${featureName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
-      className="glass-panel-dense rounded-3xl p-6 sm:p-10 max-w-2xl mx-auto my-6 text-center space-y-5 border border-[#FED7AA]"
+      className="lg-card rounded-3xl p-6 sm:p-10 max-w-2xl mx-auto my-6 text-center space-y-5"
     >
-      <div className="mx-auto w-14 h-14 rounded-2xl bg-[#FFF0E6] border border-[#FED7AA] flex items-center justify-center text-[#EA580C]">
+      <div className="lg-icon-well mx-auto w-14 h-14 rounded-2xl flex items-center justify-center text-[#EA580C]">
         {isSubscriptionInactive ? (
           <AlertTriangle className="w-7 h-7 text-[#DC2626]" aria-hidden="true" />
         ) : (
@@ -82,7 +82,7 @@ export function PlanFeatureGate({
           <button
             type="button"
             onClick={onManageSubscription}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white hover:bg-[#FFF0E6] text-[#1C1917] border border-[#FED7AA] text-xs sm:text-sm font-bold transition-colors w-full sm:w-auto cursor-pointer"
+            className="btn-liquid-secondary inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold w-full sm:w-auto cursor-pointer"
           >
             <span>Open Billing Settings</span>
           </button>
@@ -143,7 +143,7 @@ export function SubscriptionStatusBanner({
       role="alert"
       data-testid="subscription-inactive-banner"
       data-subscription-status={upper}
-      className="rounded-2xl bg-[#FEF2F2] border border-[#FECACA] px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
+      className="rounded-2xl bg-[#FEF2F2]/85 backdrop-blur-xl border border-[#FECACA]/90 px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm"
     >
       <div className="flex items-start gap-3 min-w-0">
         <AlertTriangle className="w-5 h-5 text-[#DC2626] shrink-0 mt-0.5" aria-hidden="true" />

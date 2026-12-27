@@ -157,7 +157,7 @@ export function TechnicianAssignments({ showToast }: TechnicianAssignmentsProps)
             return (
               <div
                 key={building.id}
-                className="bg-white border border-[#FED7AA] rounded-2xl p-5 shadow-sm space-y-4 hover:border-[#C2410C]/40 transition-colors"
+                className="lg-card lg-card-interactive rounded-2xl p-5 space-y-4"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -216,7 +216,7 @@ export function TechnicianAssignments({ showToast }: TechnicianAssignmentsProps)
       {/* MODAL: ASSIGN TECHNICIANS TO FACILITY */}
       {assignModalBuilding && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border border-[#FED7AA] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+          <div className="glass-dialog rounded-2xl max-w-md w-full p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-[#FED7AA]">
               <div>
                 <h3 className="text-base font-bold text-[#1C1917]">Assign Technicians</h3>
