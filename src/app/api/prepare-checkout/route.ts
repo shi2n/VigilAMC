@@ -1,3 +1,4 @@
+import { requireAdmin } from '@/lib/auth';
 import {
   handlePrepareCheckout,
   handlePrepareCheckoutOptions,
@@ -22,5 +23,9 @@ export async function OPTIONS(request: Request): Promise<Response> {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  return handlePrepareCheckout(request, readServerEnv());
+  // Use the same validated agency session as creation and verification.
+  return handlePrepareCheckout(request, readServerEnv(), async (req) => {
+    const actor = await requireAdmin(req).catch(() => null);
+    return actor?.user.id ?? null;
+  });
 }

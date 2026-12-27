@@ -105,7 +105,7 @@ export function handlePrepareCheckoutOptions(
  * Cloudflare Worker & Next.js App Router compatible handler for POST /api/prepare-checkout.
  *
  * Security invariants:
- * - Requires a valid Supabase JWT in `Authorization: Bearer <access_token>`.
+ * - Next validates the agency admin session. Workers require a valid Supabase bearer JWT.
  * - Uses `SUPABASE_SERVICE_ROLE_KEY` (server-only, with `SUPABASE_SECRET_KEY` alias support)
  *   to query `public.coupons` under RLS — never falls back to anon key.
  * - Never trusts client-supplied amounts; computes `baseAmount`, `discountAmount`, and
@@ -113,7 +113,8 @@ export function handlePrepareCheckoutOptions(
  */
 export async function handlePrepareCheckout(
   request: Request,
-  env: PrepareCheckoutEnv
+  env: PrepareCheckoutEnv,
+  resolveAdminId?: (request: Request) => Promise<string | null>
 ): Promise<Response> {
   if (request.method === 'OPTIONS') {
     return handlePrepareCheckoutOptions(request, env);
@@ -142,13 +143,13 @@ export async function handlePrepareCheckout(
     );
   }
 
-  // 1. Extract and verify Supabase Bearer JWT
+  // No client-supplied user ID is accepted. Only the Next.js route supplies a resolver.
   const authHeader =
     request.headers.get('authorization') ||
     request.headers.get('Authorization') ||
     '';
 
-  if (!authHeader.startsWith('Bearer ')) {
+  if (!resolveAdminId && !authHeader.startsWith('Bearer ')) {
     return jsonResponse(
       {
         valid: false,
@@ -162,7 +163,7 @@ export async function handlePrepareCheckout(
   }
 
   const accessToken = authHeader.slice(7).trim();
-  if (!accessToken) {
+  if (!resolveAdminId && !accessToken) {
     return jsonResponse(
       {
         valid: false,
@@ -186,9 +187,11 @@ export async function handlePrepareCheckout(
 
   let verifiedUserId: string | null = null;
   try {
-    const { data, error } = await supabaseAdmin.auth.getUser(accessToken);
-    if (!error && data?.user?.id) {
-      verifiedUserId = data.user.id;
+    if (resolveAdminId) {
+      verifiedUserId = await resolveAdminId(request);
+    } else {
+      const { data, error } = await supabaseAdmin.auth.getUser(accessToken);
+      if (!error && data?.user?.id) verifiedUserId = data.user.id;
     }
   } catch {
     return jsonResponse(
@@ -207,7 +210,9 @@ export async function handlePrepareCheckout(
       {
         valid: false,
         error: 'Unauthorized',
-        message: 'Your session is invalid or has expired. Please sign in again.',
+        message: resolveAdminId
+          ? 'Sign in with an approved agency admin account to continue.'
+          : 'Your session is invalid or has expired. Please sign in again.',
       },
       401,
       request,
