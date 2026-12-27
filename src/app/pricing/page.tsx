@@ -1259,18 +1259,19 @@ export default function PricingPage() {
                       </code>
                     </p>
                   </div>
-                  <Link
-                    href="/dashboard"
+                  <a
+                    href="https://dashboard.vigilamc.com"
                     className="btn-flame w-full min-h-[46px] py-2.5 px-4 rounded-[15px] text-white text-sm font-bold flex items-center justify-center gap-2"
                   >
                     <span>Open Agency Dashboard</span>
                     <ArrowRight className="w-4 h-4" />
-                  </Link>
+                  </a>
                 </div>
               ) : (
                 <div className="flex flex-col sm:flex-row gap-3 pt-1">
                   {preparedCheckout.finalAmount > 0 ? (
                     <RazorpayCheckoutButton
+                      mode="subscription"
                       planId={preparedCheckout.planId}
                       billingCycle={preparedCheckout.billingCycle}
                       couponCode={preparedCheckout.appliedCoupon?.code}
@@ -1279,18 +1280,28 @@ export default function PricingPage() {
                         preparedCheckout.billingCycle === 'yearly' ? 'Yearly' : 'Monthly'
                       })`}
                       prefillEmail={sessionUser?.email || undefined}
+                      prefillPhone={
+                        sessionUser?.phone ||
+                        (typeof sessionUser?.user_metadata?.phone === 'string'
+                          ? sessionUser.user_metadata.phone
+                          : undefined)
+                      }
+                      prefillName={
+                        typeof sessionUser?.user_metadata?.full_name === 'string'
+                          ? sessionUser.user_metadata.full_name
+                          : undefined
+                      }
                       accessToken={checkoutAccessToken}
                       onSuccess={(result) => {
                         setPaymentModalError(null);
                         setVerifiedPayment({
-                          order_id: result.order_id,
+                          order_id: result.subscription_id || result.order_id,
                           payment_id: result.payment_id,
                         });
                         toast.success(
-                          `Payment verified (${result.payment_id}). Your ${
-                            getSubscriptionPlan(preparedCheckout.planId).name
-                          } plan is now active.`
+                          `Subscription verified (${result.payment_id}). Redirecting to dashboard...`
                         );
+                        window.location.href = 'https://dashboard.vigilamc.com';
                       }}
                       onError={(msg) => {
                         setPaymentModalError(msg);

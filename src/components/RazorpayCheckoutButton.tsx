@@ -2,15 +2,20 @@
 
 import React, { useState } from 'react';
 import { CreditCard, Loader2 } from 'lucide-react';
-import { startRazorpayCheckout } from '@/lib/razorpayClient';
+import {
+  startRazorpayCheckout,
+  startRazorpaySubscriptionCheckout,
+} from '@/lib/razorpayClient';
 
 export interface RazorpayCheckoutButtonProps {
+  mode?: 'order' | 'subscription';
   planId: string;
   billingCycle: 'monthly' | 'yearly';
   couponCode?: string;
   label: string;
   description: string;
   prefillEmail?: string;
+  prefillPhone?: string;
   prefillName?: string;
   accessToken?: string;
   className?: string;
@@ -19,6 +24,7 @@ export interface RazorpayCheckoutButtonProps {
     verified: boolean;
     order_id: string;
     payment_id: string;
+    subscription_id?: string;
     subscription?: any;
   }) => void;
   onError: (message: string) => void;
@@ -26,12 +32,14 @@ export interface RazorpayCheckoutButtonProps {
 }
 
 export function RazorpayCheckoutButton({
+  mode = 'order',
   planId,
   billingCycle,
   couponCode,
   label,
   description,
   prefillEmail,
+  prefillPhone,
   prefillName,
   accessToken,
   className = '',
@@ -45,6 +53,41 @@ export function RazorpayCheckoutButton({
   const handleClick = async () => {
     if (processing || disabled) return;
     setProcessing(true);
+
+    if (mode === 'subscription') {
+      const tier =
+        planId === 'basic' || planId === 'pro' || planId === 'max' || planId === 'advanced'
+          ? planId
+          : 'basic';
+
+      await startRazorpaySubscriptionCheckout({
+        tier,
+        couponCode,
+        description,
+        prefillEmail,
+        prefillPhone,
+        prefillName,
+        accessToken,
+        onSuccess: (result) => {
+          setProcessing(false);
+          onSuccess({
+            verified: result.ok,
+            order_id: result.subscription_id,
+            subscription_id: result.subscription_id,
+            payment_id: result.payment_id,
+          });
+        },
+        onError: (msg) => {
+          setProcessing(false);
+          onError(msg);
+        },
+        onDismiss: () => {
+          setProcessing(false);
+          onDismiss?.();
+        },
+      });
+      return;
+    }
 
     await startRazorpayCheckout({
       planId,

@@ -238,3 +238,165 @@ export async function startRazorpayCheckout(
 
   rzp.open();
 }
+
+export interface RazorpaySubscriptionSuccessPayload {
+  razorpay_payment_id: string;
+  razorpay_subscription_id: string;
+  razorpay_signature: string;
+}
+
+export interface StartRazorpaySubscriptionCheckoutParams {
+  tier: 'basic' | 'pro' | 'max' | 'advanced';
+  couponCode?: string;
+  description: string;
+  prefillEmail?: string;
+  prefillPhone?: string;
+  prefillName?: string;
+  accessToken?: string;
+  onSuccess: (result: {
+    ok: boolean;
+    subscription_id: string;
+    payment_id: string;
+  }) => void;
+  onError: (message: string) => void;
+  onDismiss?: () => void;
+}
+
+/**
+ * Orchestrates Razorpay Subscriptions Checkout:
+ * 1. Dynamically loads https://checkout.razorpay.com/v1/checkout.js
+ * 2. Calls POST /api/razorpay/create-subscription
+ * 3. Opens Razorpay Checkout modal with subscription_id
+ * 4. Calls POST /api/razorpay/verify on handler success
+ */
+export async function startRazorpaySubscriptionCheckout(
+  params: StartRazorpaySubscriptionCheckoutParams
+): Promise<void> {
+  const scriptLoaded = await loadRazorpayScript();
+  if (!scriptLoaded || !window.Razorpay) {
+    params.onError(
+      'Unable to load Razorpay Checkout. Check your internet connection and try again.'
+    );
+    return;
+  }
+
+  const normalizedTier = params.tier === 'advanced' ? 'max' : params.tier;
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (params.accessToken) {
+    headers.Authorization = `Bearer ${params.accessToken}`;
+  }
+
+  let subData: {
+    subscriptionId?: string;
+    keyId?: string;
+    error?: string;
+  };
+
+  try {
+    const subRes = await fetch('/api/razorpay/create-subscription', {
+      method: 'POST',
+      headers,
+      credentials: 'same-origin',
+      body: JSON.stringify({
+        tier: normalizedTier,
+        couponCode: params.couponCode || undefined,
+      }),
+    });
+    subData = await subRes.json();
+    if (!subRes.ok || !subData.subscriptionId) {
+      params.onError(
+        subData.error || 'Could not create Razorpay subscription. Please try again.'
+      );
+      return;
+    }
+  } catch {
+    params.onError(
+      'Network error while creating subscription. Please check your connection and retry.'
+    );
+    return;
+  }
+
+  const keyId =
+    process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || subData.keyId || '';
+  if (!keyId) {
+    params.onError(
+      'Razorpay public key is missing. Contact support to complete checkout.'
+    );
+    return;
+  }
+
+  let settled = false;
+  const rzp = new window.Razorpay({
+    key: keyId,
+    subscription_id: subData.subscriptionId,
+    name: 'VigilAMC',
+    description: params.description,
+    prefill: {
+      email: params.prefillEmail || undefined,
+      contact: params.prefillPhone || undefined,
+      name: params.prefillName || undefined,
+    },
+    theme: {
+      color: '#EA580C',
+    },
+    modal: {
+      ondismiss: () => {
+        if (!settled) {
+          settled = true;
+          params.onDismiss?.();
+        }
+      },
+    },
+    handler: async (response: RazorpaySubscriptionSuccessPayload) => {
+      if (settled) return;
+      settled = true;
+
+      try {
+        const verifyRes = await fetch('/api/razorpay/verify', {
+          method: 'POST',
+          headers,
+          credentials: 'same-origin',
+          body: JSON.stringify({
+            razorpay_payment_id: response.razorpay_payment_id,
+            razorpay_subscription_id: response.razorpay_subscription_id,
+            razorpay_signature: response.razorpay_signature,
+            tier: normalizedTier,
+          }),
+        });
+
+        const verifyData = await verifyRes.json();
+        if (!verifyRes.ok || !verifyData.ok) {
+          params.onError(
+            verifyData.error ||
+              'Subscription payment verification failed. Please contact support.'
+          );
+          return;
+        }
+
+        params.onSuccess({
+          ok: true,
+          subscription_id: response.razorpay_subscription_id,
+          payment_id: response.razorpay_payment_id,
+        });
+      } catch {
+        params.onError(
+          `Network error while verifying subscription (${response.razorpay_payment_id}). Please contact support before retrying.`
+        );
+      }
+    },
+  });
+
+  rzp.on('payment.failed', (failure: RazorpayFailedEvent) => {
+    if (settled) return;
+    settled = true;
+    const desc =
+      failure?.error?.description ||
+      failure?.error?.reason ||
+      'Subscription payment failed. Please try another payment method.';
+    params.onError(desc);
+  });
+
+  rzp.open();
+}

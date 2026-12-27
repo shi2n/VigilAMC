@@ -17,6 +17,88 @@ export interface CheckoutAuthActor {
   role: string | null;
 }
 
+export type RazorpaySubscriptionTier = 'basic' | 'pro' | 'max';
+
+export function normalizeSubscriptionTier(
+  raw: unknown
+): RazorpaySubscriptionTier | null {
+  const val = String(raw || '').trim().toLowerCase();
+  if (val === 'basic') return 'basic';
+  if (val === 'pro') return 'pro';
+  if (val === 'max' || val === 'advanced') return 'max';
+  return null;
+}
+
+export function getRazorpayPlanIdForTier(tier: RazorpaySubscriptionTier): string {
+  const envMap: Record<RazorpaySubscriptionTier, { envName: string; value: string }> = {
+    basic: {
+      envName: 'RAZORPAY_PLAN_BASIC',
+      value: (process.env.RAZORPAY_PLAN_BASIC || '').trim(),
+    },
+    pro: {
+      envName: 'RAZORPAY_PLAN_PRO',
+      value: (process.env.RAZORPAY_PLAN_PRO || '').trim(),
+    },
+    max: {
+      envName: 'RAZORPAY_PLAN_MAX',
+      value: (process.env.RAZORPAY_PLAN_MAX || '').trim(),
+    },
+  };
+
+  const entry = envMap[tier];
+  if (!entry.value) {
+    throw new Error(
+      `RAZORPAY_PLAN_MISSING: Environment variable ${entry.envName} is not configured.`
+    );
+  }
+  return entry.value;
+}
+
+export function resolveTierFromPlanId(
+  planId: unknown
+): RazorpaySubscriptionTier | null {
+  const id = String(planId || '').trim();
+  if (!id) return null;
+  if (id === (process.env.RAZORPAY_PLAN_BASIC || '').trim()) return 'basic';
+  if (id === (process.env.RAZORPAY_PLAN_PRO || '').trim()) return 'pro';
+  if (id === (process.env.RAZORPAY_PLAN_MAX || '').trim()) return 'max';
+  return null;
+}
+
+export function unixSecondsToIso(value: unknown): string | null {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  return new Date(num * 1000).toISOString();
+}
+
+export function getSupabaseAdminClient() {
+  const supabaseUrl = (
+    process.env.SUPABASE_URL ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
+  const serviceRoleKey = (
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_SECRET_KEY ||
+    ''
+  ).trim();
+
+  if (!supabaseUrl || !serviceRoleKey) {
+    throw new Error(
+      'SUPABASE_ADMIN_CONFIG_MISSING: Supabase URL or service role key is not configured.'
+    );
+  }
+
+  return createClient(supabaseUrl, serviceRoleKey, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+    },
+  });
+}
+
 export function getRazorpayConfig(): RazorpayConfig {
   const keyId = (process.env.RAZORPAY_KEY_ID || '').trim();
   const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
@@ -60,6 +142,67 @@ export function verifyRazorpaySignature(params: {
 
   const expectedBuf = Buffer.from(expectedHex, 'utf8');
   const receivedBuf = Buffer.from(params.signature.trim(), 'utf8');
+
+  if (expectedBuf.length !== receivedBuf.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(expectedBuf, receivedBuf);
+}
+
+/**
+ * Verifies Razorpay Subscription Checkout signature using constant-time HMAC-SHA256.
+ * Algorithm: HMAC-SHA256(razorpay_payment_id + "|" + razorpay_subscription_id, RAZORPAY_KEY_SECRET)
+ */
+export function verifyRazorpaySubscriptionSignature(params: {
+  paymentId: string;
+  subscriptionId: string;
+  signature: string;
+}): boolean {
+  const { keySecret } = getRazorpayConfig();
+  const payload = `${params.paymentId}|${params.subscriptionId}`;
+  const expectedHex = crypto
+    .createHmac('sha256', keySecret)
+    .update(payload)
+    .digest('hex');
+
+  const expectedBuf = Buffer.from(expectedHex, 'utf8');
+  const receivedBuf = Buffer.from(params.signature.trim(), 'utf8');
+
+  if (expectedBuf.length !== receivedBuf.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(expectedBuf, receivedBuf);
+}
+
+/**
+ * Verifies Razorpay Webhook signature (`x-razorpay-signature`) using constant-time HMAC-SHA256.
+ * Algorithm: HMAC-SHA256(rawBody, RAZORPAY_WEBHOOK_SECRET)
+ */
+export function verifyRazorpayWebhookSignature(
+  rawBody: string,
+  signature: string
+): boolean {
+  const webhookSecret = (process.env.RAZORPAY_WEBHOOK_SECRET || '').trim();
+  if (!webhookSecret) {
+    throw new Error(
+      'RAZORPAY_WEBHOOK_SECRET_MISSING: RAZORPAY_WEBHOOK_SECRET is not configured on the server.'
+    );
+  }
+
+  const trimmedSig = signature.trim();
+  if (!trimmedSig) {
+    return false;
+  }
+
+  const expectedHex = crypto
+    .createHmac('sha256', webhookSecret)
+    .update(rawBody)
+    .digest('hex');
+
+  const expectedBuf = Buffer.from(expectedHex, 'utf8');
+  const receivedBuf = Buffer.from(trimmedSig, 'utf8');
 
   if (expectedBuf.length !== receivedBuf.length) {
     return false;
