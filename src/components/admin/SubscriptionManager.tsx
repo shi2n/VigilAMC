@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { PlanConfig } from '@/lib/plans';
 import { useWebPurchaseAllowed } from '@/lib/native/nativeBridge';
+import { startRazorpayCheckout } from '@/lib/razorpayClient';
 
 interface SubscriptionManagerProps {
   showToast: (msg: string) => void;
@@ -64,6 +65,35 @@ export function SubscriptionManager({ showToast, onPlanChanged }: SubscriptionMa
 
     if (isDowngrade) {
       setConfirmDowngradePlan(targetPlan);
+      return;
+    }
+
+    const payableAmount =
+      billingCycle === 'ANNUAL' ? targetPlan.priceAnnualMonthly * 12 : targetPlan.priceMonthly;
+
+    if (payableAmount > 0) {
+      setUpdatingPlan(targetPlan.id);
+      await startRazorpayCheckout({
+        planId: targetPlan.id.toLowerCase(),
+        billingCycle: billingCycle === 'ANNUAL' ? 'yearly' : 'monthly',
+        description: `VigilAMC ${targetPlan.name} (${billingCycle === 'ANNUAL' ? 'Annual' : 'Monthly'})`,
+        onSuccess: (result) => {
+          setUpdatingPlan(null);
+          showToast(
+            `Payment verified (${result.payment_id}). Switched to ${targetPlan.name} (${billingCycle}).`
+          );
+          fetchSubscription();
+          if (onPlanChanged) onPlanChanged();
+        },
+        onError: (msg) => {
+          setUpdatingPlan(null);
+          showToast(msg);
+        },
+        onDismiss: () => {
+          setUpdatingPlan(null);
+          showToast('Payment cancelled. Your current plan was not changed.');
+        },
+      });
       return;
     }
 
