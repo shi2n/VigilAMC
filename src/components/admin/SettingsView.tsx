@@ -150,12 +150,11 @@ export function SettingsView({
     setInternalSubTab(tab);
   };
 
-  // 5 Owner-Approved Settings Tabs: Profile · Team · Alerts · Subscription · Preferences
+  // 4 Settings Tabs: Profile · Team · Alerts · Preferences
   const agencyTabs = [
     { id: 'PROFILE' as SettingsSubTab, label: 'Profile', icon: Building2 },
     { id: 'TEAM' as SettingsSubTab, label: 'Team', icon: Users },
     { id: 'ALERTS' as SettingsSubTab, label: 'Alerts', icon: Bell },
-    { id: 'SUBSCRIPTION' as SettingsSubTab, label: 'Subscription', icon: CreditCard },
     { id: 'PREFERENCES' as SettingsSubTab, label: 'Preferences', icon: SettingsIcon },
   ];
 

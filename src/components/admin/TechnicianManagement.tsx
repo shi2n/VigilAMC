@@ -570,31 +570,6 @@ export function TechnicianManagement({
       {/* 1. Seat Counter Bar */}
       <SeatCounter usage={seatUsage} />
 
-      {/* Compact Field App Download Links */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-[#FFF8F2] border border-[#FED7AA] text-xs text-[#44403C]">
-        <span>{t.techPlayStoreHint}</span>
-        <div className="flex flex-wrap items-center gap-3">
-          <a
-            href={SITE_CONFIG.GOOGLE_PLAY_URL}
-            target="_blank"
-            rel="noopener"
-            className="inline-flex items-center gap-1 font-bold text-[#C2410C] hover:text-[#9A3412] hover:underline"
-          >
-            <span>{t.guidePlayStoreLink}</span>
-            <ExternalLink className="w-3 h-3" />
-          </a>
-          <a
-            href={SITE_CONFIG.APP_STORE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-bold text-[#C2410C] hover:text-[#9A3412] hover:underline"
-          >
-            <span>App Store</span>
-            <ExternalLink className="w-3 h-3" />
-          </a>
-        </div>
-      </div>
-
       {/* 2. Action & Filter Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 glass-panel-dense p-4 rounded-2xl shadow-sm">
         <div className="flex items-center gap-2.5 flex-1 flex-wrap">

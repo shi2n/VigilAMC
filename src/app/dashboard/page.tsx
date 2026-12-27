@@ -1998,7 +1998,7 @@ export default function AdminDashboardPage() {
       <main ref={mainRef} className="flex-1 min-w-0 h-full p-4 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 overflow-y-auto">
         
         {/* Top Header Bar permanently mounted */}
-        <div data-testid="dashboard-glass-topbar" className="glass-panel-dense rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 flex items-center justify-between gap-3 min-w-0">
+        <div data-testid="dashboard-glass-topbar" className="relative z-40 glass-panel-dense rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 flex items-center justify-between gap-3 min-w-0">
           <div className="flex items-center gap-3 min-w-0 flex-1 overflow-hidden">
             <button
               onClick={() => setMobileSidebarOpen(true)}
@@ -2048,39 +2048,8 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          {/* Top Bar Controls: Notification Center, Help Menu, Logout */}
+          {/* Top Bar Controls: Help Menu, Logout */}
           <div className="flex items-center gap-2 shrink-0">
-            {/* Notifications Bell */}
-            <button
-              type="button"
-              data-testid="topbar-notifications-btn"
-              onClick={() => {
-                handleOpenTab('OVERVIEW');
-                setTimeout(() => {
-                  const alertEl = document.getElementById('attention-digest-panel');
-                  if (alertEl) {
-                    const prefersReducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-                    alertEl.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'center' });
-                    alertEl.classList.add('ring-2', 'ring-[#EA580C]', 'ring-offset-2', 'shadow-[0_0_30px_rgba(234,88,12,0.25)]');
-                    alertEl.focus({ preventScroll: true });
-                    setTimeout(() => {
-                      alertEl.classList.remove('ring-2', 'ring-[#EA580C]', 'ring-offset-2', 'shadow-[0_0_30px_rgba(234,88,12,0.25)]');
-                    }, 1800);
-                  }
-                }, 50);
-              }}
-              className="relative p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-all shadow-xs cursor-pointer"
-              title={`${liveAttentionCount} items requiring attention`}
-              aria-label="Notifications"
-            >
-              <Bell className="w-4 h-4 text-slate-600" />
-              {liveAttentionCount > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-[#EA580C] text-[10px] font-bold text-white ring-2 ring-white">
-                  {liveAttentionCount}
-                </span>
-              )}
-            </button>
-
             {/* "?" Help Menu dropdown */}
             <div className="relative">
               <button
@@ -2096,10 +2065,10 @@ export default function AdminDashboardPage() {
               {helpMenuOpen && (
                 <>
                   <div
-                    className="fixed inset-0 z-30"
+                    className="fixed inset-0 z-40"
                     onClick={() => setHelpMenuOpen(false)}
                   />
-                  <div className="absolute right-0 mt-1 w-56 bg-white border border-[#FED7AA] rounded-2xl shadow-xl z-40 py-1.5 text-xs text-slate-700">
+                  <div className="absolute right-0 mt-1 w-56 bg-white border border-[#FED7AA] rounded-2xl shadow-xl z-50 py-1.5 text-xs text-slate-700">
                     <button
                       type="button"
                       data-testid="help-menu-guide"
