@@ -48,6 +48,7 @@ import {
   type SubscriptionPlanId,
 } from '@/lib/pricing';
 import { SITE_CONFIG } from '@/lib/siteConfig';
+import { RazorpayCheckoutButton } from '@/components/RazorpayCheckoutButton';
 
 const PENDING_CHECKOUT_STORAGE_KEY = 'vigilamc_pending_checkout';
 
@@ -198,6 +199,12 @@ export default function PricingPage() {
   const [preparedCheckout, setPreparedCheckout] =
     useState<PrepareCheckoutSuccessResponse | null>(null);
   const [checkoutSummaryOpen, setCheckoutSummaryOpen] = useState<boolean>(false);
+  const [checkoutAccessToken, setCheckoutAccessToken] = useState<string | undefined>(undefined);
+  const [paymentModalError, setPaymentModalError] = useState<string | null>(null);
+  const [verifiedPayment, setVerifiedPayment] = useState<{
+    order_id: string;
+    payment_id: string;
+  } | null>(null);
 
   /**
    * Checks active Supabase session across both the Email OTP client (`@/lib/supabase`)
@@ -282,6 +289,9 @@ export default function PricingPage() {
     ) => {
       const normalizedCode = params.couponCode.trim().toUpperCase();
       setCheckoutError(null);
+      setCheckoutAccessToken(accessToken);
+      setPaymentModalError(null);
+      setVerifiedPayment(null);
 
       if (params.intent === 'apply-coupon') {
         setCouponLoading(true);
@@ -1354,26 +1364,95 @@ export default function PricingPage() {
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row gap-3 pt-1">
-                <Link
-                  href="/dashboard"
-                  className="btn-flame flex-1 min-h-[46px] py-2.5 px-4 rounded-[15px] text-white text-sm font-bold flex items-center justify-center gap-2"
+              {paymentModalError && (
+                <div
+                  role="alert"
+                  className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3.5 py-2.5 text-xs text-[#B91C1C] flex items-start gap-2"
                 >
-                  <span>Open Agency Dashboard</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-                <a
-                  href={`mailto:${SITE_CONFIG.SALES_EMAIL}?subject=${encodeURIComponent(
-                    `VigilAMC ${getSubscriptionPlan(preparedCheckout.planId).name} (${preparedCheckout.billingCycle}) Activation`
-                  )}&body=${encodeURIComponent(
-                    `Account: ${sessionUser?.email || preparedCheckout.userId}\nPlan: ${getSubscriptionPlan(preparedCheckout.planId).name}\nBilling Cycle: ${preparedCheckout.billingCycle}\nOriginal Amount: ${formatInr(preparedCheckout.baseAmount)}\nCoupon: ${preparedCheckout.appliedCoupon?.code || 'None'}\nFinal Payable: ${formatInr(preparedCheckout.finalAmount)}`
-                  )}`}
-                  className="btn-liquid-secondary min-h-[46px] py-2.5 px-4 rounded-[15px] text-sm font-bold flex items-center justify-center gap-2"
-                >
-                  <Mail className="w-4 h-4 text-[#EA580C]" />
-                  <span>Request GST Invoice</span>
-                </a>
-              </div>
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{paymentModalError}</span>
+                </div>
+              )}
+
+              {verifiedPayment ? (
+                <div className="space-y-3 pt-1">
+                  <div className="rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0] p-4 text-xs text-[#047857] space-y-1">
+                    <p className="font-bold text-sm flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 text-[#059669]" />
+                      <span>Payment Verified &amp; Plan Activated</span>
+                    </p>
+                    <p>
+                      Payment ID:{' '}
+                      <code className="font-mono font-semibold text-[#1C1917]">
+                        {verifiedPayment.payment_id}
+                      </code>
+                    </p>
+                  </div>
+                  <Link
+                    href="/dashboard"
+                    className="btn-flame w-full min-h-[46px] py-2.5 px-4 rounded-[15px] text-white text-sm font-bold flex items-center justify-center gap-2"
+                  >
+                    <span>Open Agency Dashboard</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                </div>
+              ) : (
+                <div className="flex flex-col sm:flex-row gap-3 pt-1">
+                  {preparedCheckout.finalAmount > 0 ? (
+                    <RazorpayCheckoutButton
+                      planId={preparedCheckout.planId}
+                      billingCycle={preparedCheckout.billingCycle}
+                      couponCode={preparedCheckout.appliedCoupon?.code}
+                      label={`Pay ${formatInr(preparedCheckout.finalAmount)} with Razorpay`}
+                      description={`VigilAMC ${getSubscriptionPlan(preparedCheckout.planId).name} (${
+                        preparedCheckout.billingCycle === 'yearly' ? 'Yearly' : 'Monthly'
+                      })`}
+                      prefillEmail={sessionUser?.email || undefined}
+                      accessToken={checkoutAccessToken}
+                      onSuccess={(result) => {
+                        setPaymentModalError(null);
+                        setVerifiedPayment({
+                          order_id: result.order_id,
+                          payment_id: result.payment_id,
+                        });
+                        toast.success(
+                          `Payment verified (${result.payment_id}). Your ${
+                            getSubscriptionPlan(preparedCheckout.planId).name
+                          } plan is now active.`
+                        );
+                      }}
+                      onError={(msg) => {
+                        setPaymentModalError(msg);
+                        toast.error(msg);
+                      }}
+                      onDismiss={() => {
+                        const msg = 'Payment cancelled. You can retry whenever you are ready.';
+                        setPaymentModalError(msg);
+                        toast.info(msg);
+                      }}
+                    />
+                  ) : (
+                    <Link
+                      href="/dashboard"
+                      className="btn-flame flex-1 min-h-[46px] py-2.5 px-4 rounded-[15px] text-white text-sm font-bold flex items-center justify-center gap-2"
+                    >
+                      <span>Open Agency Dashboard</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
+                  )}
+                  <a
+                    href={`mailto:${SITE_CONFIG.SALES_EMAIL}?subject=${encodeURIComponent(
+                      `VigilAMC ${getSubscriptionPlan(preparedCheckout.planId).name} (${preparedCheckout.billingCycle}) Activation`
+                    )}&body=${encodeURIComponent(
+                      `Account: ${sessionUser?.email || preparedCheckout.userId}\nPlan: ${getSubscriptionPlan(preparedCheckout.planId).name}\nBilling Cycle: ${preparedCheckout.billingCycle}\nOriginal Amount: ${formatInr(preparedCheckout.baseAmount)}\nCoupon: ${preparedCheckout.appliedCoupon?.code || 'None'}\nFinal Payable: ${formatInr(preparedCheckout.finalAmount)}`
+                    )}`}
+                    className="btn-liquid-secondary min-h-[46px] py-2.5 px-4 rounded-[15px] text-sm font-bold flex items-center justify-center gap-2"
+                  >
+                    <Mail className="w-4 h-4 text-[#EA580C]" />
+                    <span>Request GST Invoice</span>
+                  </a>
+                </div>
+              )}
             </>
           )}
         </DialogContent>
