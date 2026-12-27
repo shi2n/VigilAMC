@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
+import { checkPlanLimit } from '@/lib/plans';
 import { detectJurisdictionFromBuilding } from '@/lib/compliance-engine';
 import { isJurisdictionV2Enabled } from '@/lib/jurisdiction/feature-flag';
 import { normalizeBuildingJurisdictionInput } from '@/lib/jurisdiction/building-input';
@@ -132,6 +133,20 @@ export async function POST(request: Request) {
 
     if (!name) {
       return NextResponse.json({ error: 'Building name is required' }, { status: 400 });
+    }
+
+    const limitCheck = await checkPlanLimit(auth.organization.id, 'towers', 1);
+    if (!limitCheck.allowed) {
+      return NextResponse.json(
+        {
+          error: limitCheck.message,
+          code: 'PLAN_LIMIT_EXCEEDED',
+          current: limitCheck.current,
+          max: limitCheck.max,
+          planName: limitCheck.planName,
+        },
+        { status: 403 }
+      );
     }
 
     const client = await (db as any).client.create({

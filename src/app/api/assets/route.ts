@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
+import { checkPlanLimit } from '@/lib/plans';
 import { addCalendarMonths, toDbDate, todayCalendarDateString } from '@/lib/dates';
 
 export const dynamic = 'force-dynamic';
@@ -95,6 +96,20 @@ export async function POST(request: Request) {
     }
     if (rawAssets.length > 100) {
       return NextResponse.json({ error: 'Maximum 100 assets can be created per batch' }, { status: 400 });
+    }
+
+    const limitCheck = await checkPlanLimit(auth.organization.id, 'assets', rawAssets.length);
+    if (!limitCheck.allowed) {
+      return NextResponse.json(
+        {
+          error: limitCheck.message,
+          code: 'PLAN_LIMIT_EXCEEDED',
+          current: limitCheck.current,
+          max: limitCheck.max,
+          planName: limitCheck.planName,
+        },
+        { status: 403 }
+      );
     }
 
     const buildingIds = Array.from(

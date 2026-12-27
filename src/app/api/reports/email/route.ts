@@ -4,6 +4,7 @@ import { generateFormBReportPdf } from '@/lib/pdf/generateFormBReport';
 import { buildFormBReportPayload } from '@/lib/pdf/buildFormBReportData';
 import { sendFormBReportEmail, EmailSenderInfo } from '@/lib/email';
 import { toCalendarDateInput } from '@/lib/dateUtils';
+import { checkMonthlyReportQuota } from '@/lib/plans';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -39,6 +40,21 @@ export async function POST(request: Request) {
     }
 
     const orgId = auth.organization.id;
+
+    // Enforce plan-based monthly email report quota & active subscription status
+    const emailQuota = await checkMonthlyReportQuota(orgId, 'email');
+    if (!emailQuota.allowed) {
+      return NextResponse.json(
+        {
+          error: emailQuota.message,
+          code: emailQuota.code || 'PLAN_QUOTA_EXCEEDED',
+          used: emailQuota.used,
+          max: emailQuota.max,
+          planName: emailQuota.planName,
+        },
+        { status: 403 }
+      );
+    }
 
     // Persistent per-organization rate limit (max 40 outbound emails per hour)
     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { requireAdmin } from '@/lib/auth';
+import { checkPlanFeatureAccess } from '@/lib/plans';
 import { generateMagicToken } from '@/lib/portalSession';
 import { isEmailConfigured, sendMagicLinkEmail } from '@/lib/email';
 import { SITE_CONFIG, getBaseUrl } from '@/lib/siteConfig';
@@ -24,6 +25,19 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
     }
 
+    const featureAccess = await checkPlanFeatureAccess(auth.organization.id, 'clientPortalIncluded');
+    if (!featureAccess.allowed) {
+      return NextResponse.json(
+        {
+          error: featureAccess.message,
+          code: featureAccess.code || 'PLAN_FEATURE_LOCKED',
+          planName: featureAccess.planName,
+          requiredPlan: 'PRO',
+        },
+        { status: 403 }
+      );
+    }
+
     const portalUsers = await (db as any).portalUser.findMany({
       where: {
         organizationId: auth.organization.id,
@@ -38,7 +52,6 @@ export async function GET(request: Request) {
         lastLoginAt: true,
         revokedAt: true,
         createdAt: true,
-        updatedAt: true,
         client: {
           select: {
             id: true,
@@ -67,6 +80,19 @@ export async function POST(request: Request) {
     } catch (e: any) {
       const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
       return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
+    }
+
+    const featureAccess = await checkPlanFeatureAccess(auth.organization.id, 'clientPortalIncluded');
+    if (!featureAccess.allowed) {
+      return NextResponse.json(
+        {
+          error: featureAccess.message,
+          code: featureAccess.code || 'PLAN_FEATURE_LOCKED',
+          planName: featureAccess.planName,
+          requiredPlan: 'PRO',
+        },
+        { status: 403 }
+      );
     }
 
     const body = await request.json().catch(() => ({}));
@@ -179,6 +205,19 @@ export async function PATCH(request: Request) {
     } catch (e: any) {
       const status = e.message?.startsWith('UNAUTHORIZED') ? 401 : 403;
       return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
+    }
+
+    const featureAccess = await checkPlanFeatureAccess(auth.organization.id, 'clientPortalIncluded');
+    if (!featureAccess.allowed) {
+      return NextResponse.json(
+        {
+          error: featureAccess.message,
+          code: featureAccess.code || 'PLAN_FEATURE_LOCKED',
+          planName: featureAccess.planName,
+          requiredPlan: 'PRO',
+        },
+        { status: 403 }
+      );
     }
 
     const body = await request.json().catch(() => ({}));

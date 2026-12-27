@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getAuthenticatedActor } from '@/lib/techSession';
 import { getCurrentUser } from '@/lib/auth';
+import { checkActiveSubscriptionForWrite } from '@/lib/plans';
 import { notifyOnAssignment } from '@/lib/notify';
 import { toDateInputString, toDbDate } from '@/lib/dates';
 import { logEquipmentHistory } from '@/lib/equipmentHistory';
@@ -84,6 +85,18 @@ export async function POST(request: Request) {
     }
     if (auth.profile?.role !== 'ORG_ADMIN' && auth.profile?.role !== 'SUPER_ADMIN') {
       return NextResponse.json({ error: 'Forbidden: Only agency admins can create work orders' }, { status: 403 });
+    }
+
+    const activeCheck = await checkActiveSubscriptionForWrite(auth.organization.id, 'create work orders');
+    if (!activeCheck.allowed) {
+      return NextResponse.json(
+        {
+          error: activeCheck.message,
+          code: activeCheck.code || 'SUBSCRIPTION_INACTIVE',
+          planName: activeCheck.planName,
+        },
+        { status: 403 }
+      );
     }
 
     const body = await request.json();

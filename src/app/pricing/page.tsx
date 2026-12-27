@@ -175,7 +175,6 @@ function readPendingCheckout(): PendingCheckoutPayload | null {
 
 export default function PricingPage() {
   const router = useRouter();
-  const ssrSupabase = useMemo(() => createSsrBrowserClient(), []);
 
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('yearly');
   const [selectedPlanId, setSelectedPlanId] = useState<SubscriptionPlanId>('pro');
@@ -221,6 +220,7 @@ export default function PricingPage() {
     }
 
     try {
+      const ssrSupabase = createSsrBrowserClient();
       const { data: ssrData } = await ssrSupabase.auth.getSession();
       if (ssrData.session?.access_token) {
         return ssrData.session;
@@ -230,7 +230,7 @@ export default function PricingPage() {
     }
 
     return null;
-  }, [ssrSupabase]);
+  }, []);
 
   // Hydrate auth session and any pending selection on mount
   useEffect(() => {
@@ -531,6 +531,7 @@ export default function PricingPage() {
   const handleSignOut = async () => {
     setSigningOut(true);
     try {
+      const ssrSupabase = createSsrBrowserClient();
       await Promise.allSettled([
         otpSupabase.auth.signOut(),
         ssrSupabase.auth.signOut(),
@@ -1263,13 +1264,13 @@ export default function PricingPage() {
                       </code>
                     </p>
                   </div>
-                  <a
-                    href="https://dashboard.vigilamc.com"
+                  <Link
+                    href="/dashboard"
                     className="btn-flame w-full min-h-[46px] py-2.5 px-4 rounded-[15px] text-white text-sm font-bold flex items-center justify-center gap-2"
                   >
                     <span>Open Agency Dashboard</span>
                     <ArrowRight className="w-4 h-4" />
-                  </a>
+                  </Link>
                 </div>
               ) : (
                 <div className="flex flex-col sm:flex-row gap-3 pt-1">
@@ -1309,7 +1310,7 @@ export default function PricingPage() {
                         toast.success(
                           `Payment verified (${result.payment_id}). Redirecting to dashboard...`
                         );
-                        window.location.href = 'https://dashboard.vigilamc.com';
+                        router.push('/dashboard');
                       }}
                       onError={(msg) => {
                         setPaymentModalError(msg);

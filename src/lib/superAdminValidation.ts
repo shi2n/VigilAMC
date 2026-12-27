@@ -128,7 +128,7 @@ export const updateContactStatusSchema = z.object({
 export const updateUserSubscriptionSchema = z.object({
   plan: z.enum(['FREE', 'BASIC', 'PRO', 'ADVANCED', 'ENTERPRISE']),
   status: z
-    .enum(['ACTIVE', 'TRIAL', 'PAST_DUE', 'CANCELLED', 'EXPIRED'])
+    .enum(['ACTIVE', 'TRIAL', 'PAST_DUE', 'HALTED', 'CANCELLED', 'EXPIRED'])
     .default('ACTIVE'),
   billingCycle: z.enum(['MONTHLY', 'ANNUAL']).default('MONTHLY'),
   expiresAt: optionalNullableDateString.optional(),

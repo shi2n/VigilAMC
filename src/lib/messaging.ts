@@ -11,6 +11,7 @@ import {
 } from '@/lib/techSession';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { checkPlanFeatureAccess } from '@/lib/plans';
 
 export const CHAT_MEDIA_BUCKET = 'chat-media';
 export const MAX_MESSAGE_BODY_LEN = 2000;
@@ -172,11 +173,26 @@ function buildMessagingActorFromProfile(
   };
 }
 
+async function enforceMessagingPlanGate(
+  result: { actor: MessagingActor | null; forbiddenReason?: string }
+): Promise<{ actor: MessagingActor | null; forbiddenReason?: string }> {
+  if (!result.actor) return result;
+  const access = await checkPlanFeatureAccess(result.actor.organizationId, 'messagingIncluded');
+  if (!access.allowed) {
+    return {
+      actor: null,
+      forbiddenReason:
+        access.message ||
+        'In-App Messaging requires an active Pro or Max subscription. Upgrade your plan to unlock it.',
+    };
+  }
+  return result;
+}
+
 /**
- * Lean messaging auth resolver.
+ * Lean messaging auth resolver with strict plan-tier & subscription-status enforcement.
  * Uses the exact same 4 auth paths and priority order as getAuthenticatedActor,
- * but skips heavy subscription / assignedBuildings / building joins and subscription provisioning
- * so messaging APIs stay fast on every poll, thread open, and read receipt.
+ * and enforces `messagingIncluded` (Pro & Max active plans only; HTTP 403 on Basic/Inactive).
  */
 export async function resolveMessagingActor(
   req: Request
@@ -210,7 +226,7 @@ export async function resolveMessagingActor(
               where: { id: techPayload.userId },
               select: MESSAGING_PROFILE_SELECT,
             });
-            return buildMessagingActorFromProfile(profile, techPayload.email);
+            return enforceMessagingPlanGate(buildMessagingActorFromProfile(profile, techPayload.email));
           }
         }
       }
@@ -251,7 +267,7 @@ export async function resolveMessagingActor(
           where: { id: payload.userId },
           select: MESSAGING_PROFILE_SELECT,
         });
-        return buildMessagingActorFromProfile(profile, payload.email);
+        return enforceMessagingPlanGate(buildMessagingActorFromProfile(profile, payload.email));
       }
       return { actor: null };
     }
@@ -273,16 +289,18 @@ export async function resolveMessagingActor(
     if (!profile) {
       const auth = await getAuthenticatedActor(req);
       if (!auth || !auth.profile) return { actor: null };
-      return buildMessagingActorFromProfile(
-        {
-          ...auth.profile,
-          organization: auth.organization || auth.profile.organization,
-        },
-        auth.user?.email
+      return enforceMessagingPlanGate(
+        buildMessagingActorFromProfile(
+          {
+            ...auth.profile,
+            organization: auth.organization || auth.profile.organization,
+          },
+          auth.user?.email
+        )
       );
     }
 
-    return buildMessagingActorFromProfile(profile, authUser.email);
+    return enforceMessagingPlanGate(buildMessagingActorFromProfile(profile, authUser.email));
   } catch (err) {
     console.error('[resolveMessagingActor] Error:', err);
     return { actor: null };

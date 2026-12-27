@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getPortalActor } from '@/lib/portalSession';
 import { calendarDayDiff } from '@/lib/dates';
+import { checkPlanFeatureAccess } from '@/lib/plans';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +14,17 @@ export async function GET(request: Request) {
     }
 
     const { portalUser, client, organization } = actor;
+    const portalAccess = await checkPlanFeatureAccess(organization.id, 'clientPortalIncluded');
+    if (!portalAccess.allowed) {
+      return NextResponse.json(
+        {
+          error: 'Client portal access is currently unavailable for this agency subscription.',
+          code: portalAccess.code || 'PLAN_FEATURE_LOCKED',
+        },
+        { status: 403 }
+      );
+    }
+
     const clientOrgId = portalUser.clientOrgId;
     const now = new Date();
 
