@@ -85,6 +85,7 @@ export interface StartRazorpayCheckoutParams {
   prefillEmail?: string;
   prefillName?: string;
   accessToken?: string;
+  onOpen?: () => void;
   onSuccess: (result: {
     verified: boolean;
     order_id: string;
@@ -243,6 +244,7 @@ export async function startRazorpayCheckout(
     params.onError(desc);
   });
 
+  params.onOpen?.();
   rzp.open();
 }
 
@@ -261,6 +263,7 @@ export interface StartRazorpaySubscriptionCheckoutParams {
   prefillPhone?: string;
   prefillName?: string;
   accessToken?: string;
+  onOpen?: () => void;
   onSuccess: (result: {
     ok: boolean;
     subscription_id: string;
@@ -406,5 +409,6 @@ export async function startRazorpaySubscriptionCheckout(
     params.onError(desc);
   });
 
+  params.onOpen?.();
   rzp.open();
 }
