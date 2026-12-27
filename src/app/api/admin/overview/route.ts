@@ -20,6 +20,7 @@ export async function GET(request: Request) {
     const [
       totalUsers,
       pendingApprovals,
+      unpaidSignups,
       approvedUsers,
       suspendedUsers,
       activeTechnicians,
@@ -37,6 +38,14 @@ export async function GET(request: Request) {
     ] = await Promise.all([
       (db as any).userProfile.count({ where: { role: { not: 'SUPER_ADMIN' } } }),
       (db as any).userProfile.count({ where: { status: 'PENDING', role: { not: 'SUPER_ADMIN' } } }),
+      (db as any).organization.count({
+        where: {
+          OR: [
+            { subscription: { status: 'INACTIVE' } },
+            { subscription: null, subscriptionStatus: 'INACTIVE' },
+          ],
+        },
+      }),
       (db as any).userProfile.count({ where: { status: { in: ['APPROVED', 'ACTIVE'] }, role: { not: 'SUPER_ADMIN' } } }),
       (db as any).userProfile.count({ where: { status: { in: ['SUSPENDED', 'INACTIVE'] }, role: { not: 'SUPER_ADMIN' } } }),
       (db as any).userProfile.count({
@@ -99,6 +108,7 @@ export async function GET(request: Request) {
     let activeSubscriptions = 0;
     let paidSubscriptions = 0;
     let trialSubscriptions = 0;
+    let lapsedSubscriptions = 0;
     let expiringSoonCount = 0;
     let monthlyMrr = 0;
 
@@ -106,15 +116,16 @@ export async function GET(request: Request) {
       const normalized = normalizePlanId(sub.plan);
       planBreakdown[normalized] = (planBreakdown[normalized] || 0) + 1;
 
+      const statusUpper = String(sub.status || '').toUpperCase();
       const expMs = sub.expiresAt ? new Date(sub.expiresAt).getTime() : null;
       const renMs = sub.renewalDate ? new Date(sub.renewalDate).getTime() : null;
       const expired = Boolean(expMs && expMs < nowMs);
-      const isLive = (sub.status === 'ACTIVE' || sub.status === 'TRIAL') && !expired;
+      const isLive = (statusUpper === 'ACTIVE' || statusUpper === 'TRIAL') && !expired;
 
       if (isLive) {
         activeSubscriptions += 1;
         const amt = Number(sub.amount || 0);
-        if (sub.status === 'TRIAL' || normalized === 'FREE' || amt === 0) {
+        if (statusUpper === 'TRIAL' || normalized === 'FREE' || amt === 0) {
           trialSubscriptions += 1;
         } else {
           paidSubscriptions += 1;
@@ -125,6 +136,14 @@ export async function GET(request: Request) {
         if (soonTs && soonTs >= nowMs && soonTs <= sevenDaysMs) {
           expiringSoonCount += 1;
         }
+      } else if (
+        expired ||
+        statusUpper === 'HALTED' ||
+        statusUpper === 'CANCELLED' ||
+        statusUpper === 'EXPIRED' ||
+        statusUpper === 'PAST_DUE'
+      ) {
+        lapsedSubscriptions += 1;
       }
     }
 
@@ -156,6 +175,8 @@ export async function GET(request: Request) {
           totalUsers,
           totalAgencies,
           pendingApprovals,
+          unpaidSignups,
+          lapsedSubscriptions,
           approvedUsers,
           suspendedUsers,
           activeTechnicians,

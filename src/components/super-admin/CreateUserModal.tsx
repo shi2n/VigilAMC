@@ -28,8 +28,8 @@ export function CreateUserModal({
   const [licenseNumber, setLicenseNumber] = useState('');
   const [gstin, setGstin] = useState('');
   const [role, setRole] = useState<'ORG_ADMIN' | 'USER' | 'TECHNICIAN' | 'CLIENT'>('ORG_ADMIN');
-  const [status, setStatus] = useState<'APPROVED' | 'PENDING'>('APPROVED');
-  const [plan, setPlan] = useState<'FREE' | 'BASIC' | 'PRO' | 'ADVANCED' | 'ENTERPRISE'>('FREE');
+  const [status, setStatus] = useState<'APPROVED'>('APPROVED');
+  const [plan, setPlan] = useState<'FREE' | 'BASIC' | 'PRO' | 'ADVANCED' | 'ENTERPRISE'>('BASIC');
   const [expiresAt, setExpiresAt] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
@@ -55,7 +55,7 @@ export function CreateUserModal({
     setGstin('');
     setRole('ORG_ADMIN');
     setStatus('APPROVED');
-    setPlan('FREE');
+    setPlan('BASIC');
     setExpiresAt('');
     setShowPassword(false);
   };
@@ -127,27 +127,27 @@ export function CreateUserModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18181B]/45 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1917]/35 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-user-modal-title"
     >
-      <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-xl bg-white border border-[#E4DDD4] shadow-2xl overflow-hidden">
+      <div className="glass-dialog w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-4 bg-[#FAF7F2] border-b border-[#E4DDD4] flex items-center justify-between gap-3 shrink-0">
+        <div className="px-6 py-4 bg-white/55 border-b border-[#FED7AA]/55 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-[#C84B11] text-white flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#EA580C] to-[#C2410C] text-white flex items-center justify-center shadow-xs">
               <UserPlus className="w-4 h-4" />
             </div>
             <div>
               <h2
                 id="create-user-modal-title"
-                className="text-base font-bold text-[#18181B]"
+                className="font-display text-base font-bold text-[#1C1917]"
               >
                 Add New User &amp; Agency
               </h2>
-              <p className="text-xs text-[#52525B]">
-                Creates the login in Supabase Auth, agency workspace, and subscription immediately.
+              <p className="text-xs text-[#44403C]">
+                Creates the login in Supabase Auth, agency workspace, and active subscription immediately.
               </p>
             </div>
           </div>
@@ -155,7 +155,7 @@ export function CreateUserModal({
             type="button"
             disabled={submitting}
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[#52525B] hover:bg-white hover:text-[#18181B]"
+            className="p-1.5 rounded-xl text-[#44403C] hover:bg-white/80 hover:text-[#1C1917] cursor-pointer"
             aria-label="Close modal"
           >
             <X className="w-4 h-4" />
@@ -315,16 +315,15 @@ export function CreateUserModal({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#18181B] mb-1">
+              <label className="block text-xs font-semibold text-[#1C1917] mb-1">
                 Account Status
               </label>
               <select
                 value={status}
-                onChange={(e) => setStatus(e.target.value as any)}
-                className="w-full rounded-lg border border-[#E4DDD4] bg-[#FAF7F2] px-2.5 py-2 text-xs font-semibold text-[#18181B] focus:outline-none focus:border-[#C84B11] focus:bg-white"
+                onChange={(e) => setStatus(e.target.value as 'APPROVED')}
+                className="w-full rounded-xl border px-2.5 py-2 text-xs font-semibold text-[#1C1917]"
               >
-                <option value="APPROVED">APPROVED (Immediate)</option>
-                <option value="PENDING">PENDING (Queue)</option>
+                <option value="APPROVED">ACTIVE (Immediate)</option>
               </select>
             </div>
 
@@ -359,24 +358,24 @@ export function CreateUserModal({
           </div>
 
           {errorMsg && (
-            <div className="rounded-lg bg-[#FFDAD6] px-3.5 py-2.5 text-xs font-semibold text-[#93000A]">
+            <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3.5 py-2.5 text-xs font-semibold text-[#B91C1C]">
               {errorMsg}
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E4DDD4]">
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#FED7AA]/50">
             <button
               type="button"
               disabled={submitting}
               onClick={onClose}
-              className="px-4 py-2 rounded-lg bg-white border border-[#E4DDD4] text-xs font-semibold text-[#18181B] hover:bg-[#FAF7F2]"
+              className="btn-liquid-secondary px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#C84B11] hover:bg-[#9F390A] text-white text-xs font-semibold transition-colors disabled:opacity-60"
+              className="btn-flame inline-flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs font-bold cursor-pointer disabled:opacity-60"
             >
               {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               Create Account

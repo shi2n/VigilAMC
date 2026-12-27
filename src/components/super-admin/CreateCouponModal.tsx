@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Loader2, Ticket, X } from 'lucide-react';
+import { Loader2, Sparkles, Ticket, X } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface CreateCouponModalProps {
@@ -101,26 +101,26 @@ export function CreateCouponModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18181B]/45 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1917]/35 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-coupon-modal-title"
     >
-      <div className="w-full max-w-lg rounded-xl bg-white border border-[#E4DDD4] shadow-2xl overflow-hidden">
-        <div className="px-6 py-4 bg-[#FAF7F2] border-b border-[#E4DDD4] flex items-center justify-between gap-3">
+      <div className="glass-dialog w-full max-w-lg rounded-3xl overflow-hidden">
+        <div className="px-6 py-4 bg-white/55 border-b border-[#FED7AA]/55 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-[#C84B11] text-white flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#EA580C] to-[#C2410C] text-white flex items-center justify-center shadow-xs">
               <Ticket className="w-4 h-4" />
             </div>
             <div>
               <h2
                 id="create-coupon-modal-title"
-                className="text-base font-bold text-[#18181B]"
+                className="font-display text-base font-bold text-[#1C1917]"
               >
-                Create Promo Coupon
+                Create Promo / Free Demo Coupon
               </h2>
-              <p className="text-xs text-[#52525B]">
-                Live immediately on vigilamc.com checkout validation.
+              <p className="text-xs text-[#44403C]">
+                Live immediately on vigilamc.com /pricing checkout.
               </p>
             </div>
           </div>
@@ -128,7 +128,7 @@ export function CreateCouponModal({
             type="button"
             disabled={submitting}
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[#52525B] hover:bg-white hover:text-[#18181B] transition-colors"
+            className="p-1.5 rounded-xl text-[#44403C] hover:bg-white/80 hover:text-[#1C1917] transition-colors cursor-pointer"
             aria-label="Close modal"
           >
             <X className="w-4 h-4" />
@@ -136,9 +136,30 @@ export function CreateCouponModal({
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {/* Quick 100% Free Demo Preset */}
+          <div className="rounded-xl bg-[#FFF8F2]/85 border border-[#FED7AA]/70 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs text-[#44403C] font-medium">
+              Need a 1-month ₹0 free demo code?
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                if (!code.trim()) setCode('DEMO100');
+                setDiscountType('PERCENTAGE');
+                setDiscountValue('100');
+                if (!maxUses.trim()) setMaxUses('10');
+                setIsActive(true);
+              }}
+              className="lg-chip-active inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer"
+            >
+              <Sparkles className="w-3 h-3 text-[#EA580C]" />
+              Fill 100% Free Demo Preset
+            </button>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-[#18181B] mb-1">
+              <label className="block text-xs font-semibold text-[#1C1917] mb-1">
                 Coupon Code
               </label>
               <input
@@ -149,19 +170,19 @@ export function CreateCouponModal({
                 onChange={(e) =>
                   setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))
                 }
-                placeholder="FIRE25PRO"
-                className="w-full rounded-lg border border-[#E4DDD4] bg-[#FAF7F2] px-3 py-2 text-sm font-mono font-semibold uppercase text-[#18181B] placeholder:text-[#71717A] focus:outline-none focus:border-[#C84B11] focus:bg-white"
+                placeholder="DEMO100"
+                className="w-full rounded-xl border px-3 py-2 text-sm font-mono font-bold uppercase text-[#1C1917] placeholder:text-[#64748B]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#18181B] mb-1">
+              <label className="block text-xs font-semibold text-[#1C1917] mb-1">
                 Discount Type
               </label>
               <select
                 value={discountType}
                 onChange={(e) => setDiscountType(e.target.value as 'PERCENTAGE' | 'FIXED')}
-                className="w-full rounded-lg border border-[#E4DDD4] bg-[#FAF7F2] px-3 py-2 text-sm font-medium text-[#18181B] focus:outline-none focus:border-[#C84B11] focus:bg-white"
+                className="w-full rounded-xl border px-3 py-2 text-sm font-semibold text-[#1C1917]"
               >
                 <option value="PERCENTAGE">Percentage (%)</option>
                 <option value="FIXED">Fixed Amount (₹ INR)</option>
@@ -169,7 +190,7 @@ export function CreateCouponModal({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#18181B] mb-1">
+              <label className="block text-xs font-semibold text-[#1C1917] mb-1">
                 {discountType === 'PERCENTAGE' ? 'Discount (%)' : 'Discount Amount (₹)'}
               </label>
               <input
@@ -180,13 +201,13 @@ export function CreateCouponModal({
                 step="0.01"
                 value={discountValue}
                 onChange={(e) => setDiscountValue(e.target.value)}
-                placeholder={discountType === 'PERCENTAGE' ? '25' : '500'}
-                className="w-full rounded-lg border border-[#E4DDD4] bg-[#FAF7F2] px-3 py-2 text-sm font-medium text-[#18181B] placeholder:text-[#71717A] focus:outline-none focus:border-[#C84B11] focus:bg-white"
+                placeholder={discountType === 'PERCENTAGE' ? '100' : '500'}
+                className="w-full rounded-xl border px-3 py-2 text-sm font-semibold text-[#1C1917] placeholder:text-[#64748B]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#18181B] mb-1">
+              <label className="block text-xs font-semibold text-[#1C1917] mb-1">
                 Max Redemptions (optional)
               </label>
               <input
@@ -196,21 +217,21 @@ export function CreateCouponModal({
                 value={maxUses}
                 onChange={(e) => setMaxUses(e.target.value)}
                 placeholder="Unlimited"
-                className="w-full rounded-lg border border-[#E4DDD4] bg-[#FAF7F2] px-3 py-2 text-sm font-medium text-[#18181B] placeholder:text-[#71717A] focus:outline-none focus:border-[#C84B11] focus:bg-white"
+                className="w-full rounded-xl border px-3 py-2 text-sm font-medium text-[#1C1917] placeholder:text-[#64748B]"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
             <div>
-              <label className="block text-xs font-semibold text-[#18181B] mb-1">
+              <label className="block text-xs font-semibold text-[#1C1917] mb-1">
                 Expiration Date (optional)
               </label>
               <input
                 type="date"
                 value={expiresAt}
                 onChange={(e) => setExpiresAt(e.target.value)}
-                className="w-full rounded-lg border border-[#E4DDD4] bg-[#FAF7F2] px-3 py-2 text-sm text-[#18181B] focus:outline-none focus:border-[#C84B11] focus:bg-white"
+                className="w-full rounded-xl border px-3 py-2 text-sm text-[#1C1917]"
               />
             </div>
 
@@ -219,33 +240,33 @@ export function CreateCouponModal({
                 type="checkbox"
                 checked={isActive}
                 onChange={(e) => setIsActive(e.target.checked)}
-                className="w-4 h-4 rounded accent-[#C84B11]"
+                className="w-4 h-4 rounded accent-[#EA580C]"
               />
-              <span className="text-sm font-medium text-[#18181B]">
+              <span className="text-sm font-semibold text-[#1C1917]">
                 Activate code immediately
               </span>
             </label>
           </div>
 
           {errorMsg && (
-            <div className="rounded-lg bg-[#FFDAD6] px-3.5 py-2.5 text-xs font-semibold text-[#93000A]">
+            <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3.5 py-2.5 text-xs font-semibold text-[#B91C1C]">
               {errorMsg}
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#E4DDD4]">
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#FED7AA]/50">
             <button
               type="button"
               disabled={submitting}
               onClick={onClose}
-              className="px-4 py-2 rounded-lg bg-white border border-[#E4DDD4] text-xs font-semibold text-[#18181B] hover:bg-[#FAF7F2] transition-colors"
+              className="btn-liquid-secondary px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#C84B11] hover:bg-[#9F390A] text-white text-xs font-semibold transition-colors disabled:opacity-60"
+              className="btn-flame inline-flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs font-bold cursor-pointer disabled:opacity-60"
             >
               {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               Create Coupon

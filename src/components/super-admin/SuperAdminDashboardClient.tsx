@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   LayoutDashboard,
-  UserCheck,
+  CreditCard,
   Building2,
   Ticket,
   Activity,
@@ -75,7 +75,7 @@ export function SuperAdminDashboardClient({
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [usersLoading, setUsersLoading] = useState(true);
   const [usersError, setUsersError] = useState<string | null>(null);
-  const [tenantFilter, setTenantFilter] = useState<'ALL' | 'PAID' | 'TRIAL' | 'PENDING' | 'SUSPENDED'>('ALL');
+  const [tenantFilter, setTenantFilter] = useState<'ALL' | 'PAID' | 'TRIAL' | 'UNPAID' | 'SUSPENDED'>('ALL');
   const [planFilter, setPlanFilter] = useState<'ALL' | 'FREE' | 'BASIC' | 'PRO' | 'ADVANCED' | 'ENTERPRISE'>('ALL');
   const [quickPlanBusyId, setQuickPlanBusyId] = useState<string | null>(null);
   const [featureBusyKey, setFeatureBusyKey] = useState<string | null>(null);
@@ -244,11 +244,6 @@ export function SuperAdminDashboardClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const pendingUsers = useMemo(
-    () => users.filter((u) => u.status === 'PENDING'),
-    [users]
-  );
-
   // Deduplicate to 1 primary agency row per organization (technicians & client portal users live inside the agency drawer)
   const agencyRows = useMemo(() => {
     const rolePriority = (role: string) => {
@@ -294,31 +289,44 @@ export function SuperAdminDashboardClient({
     );
   }, [users]);
 
+  const unpaidAgencyRows = useMemo(
+    () =>
+      agencyRows.filter((u) => {
+        if (u.status === 'SUSPENDED') return false;
+        const eff = String(u.subscription.effectiveStatus || u.subscription.status || '').toUpperCase();
+        return eff === 'INACTIVE' || eff === 'PENDING';
+      }),
+    [agencyRows]
+  );
+
   const tenantCounts = useMemo(() => {
     let paid = 0;
     let trial = 0;
-    let pending = 0;
+    let unpaid = 0;
     let suspended = 0;
     for (const u of agencyRows) {
-      if (u.status === 'PENDING') pending += 1;
+      const eff = String(u.subscription.effectiveStatus || u.subscription.status || '').toUpperCase();
       if (u.status === 'SUSPENDED') suspended += 1;
-      if (u.subscription.status === 'TRIAL' || u.subscription.plan === 'FREE') trial += 1;
+      if (eff === 'INACTIVE' || eff === 'PENDING') unpaid += 1;
+      else if (u.subscription.status === 'TRIAL' || u.subscription.plan === 'FREE') trial += 1;
       else if (u.subscription.isActive) paid += 1;
     }
-    return { all: agencyRows.length, paid, trial, pending, suspended };
+    return { all: agencyRows.length, paid, trial, unpaid, suspended };
   }, [agencyRows]);
 
   const filteredTenants = useMemo(() => {
     const q = globalSearch.trim().toLowerCase();
     return agencyRows.filter((u) => {
+      const eff = String(u.subscription.effectiveStatus || u.subscription.status || '').toUpperCase();
       if (tenantFilter === 'PAID') {
         if (u.subscription.status === 'TRIAL' || u.subscription.plan === 'FREE' || !u.subscription.isActive) {
           return false;
         }
       } else if (tenantFilter === 'TRIAL') {
+        if (eff === 'INACTIVE' || eff === 'PENDING') return false;
         if (u.subscription.status !== 'TRIAL' && u.subscription.plan !== 'FREE') return false;
-      } else if (tenantFilter === 'PENDING') {
-        if (u.status !== 'PENDING') return false;
+      } else if (tenantFilter === 'UNPAID') {
+        if (eff !== 'INACTIVE' && eff !== 'PENDING') return false;
       } else if (tenantFilter === 'SUSPENDED') {
         if (u.status !== 'SUSPENDED') return false;
       }
@@ -593,6 +601,8 @@ export function SuperAdminDashboardClient({
     [enquiries]
   );
 
+  const unpaidSignupsCount = metrics?.unpaidSignups ?? unpaidAgencyRows.length;
+
   const navItems: Array<{
     id: SuperAdminSection;
     label: string;
@@ -603,9 +613,9 @@ export function SuperAdminDashboardClient({
     { id: 'OVERVIEW', label: 'Overview & Billing', icon: LayoutDashboard },
     {
       id: 'APPROVALS',
-      label: 'Approvals',
-      icon: UserCheck,
-      badge: metrics?.pendingApprovals ?? pendingUsers.length,
+      label: 'Unpaid Signups',
+      icon: CreditCard,
+      badge: unpaidSignupsCount,
       badgeTone: 'dark',
     },
     { id: 'AGENCIES', label: 'Agencies & Plans', icon: Building2 },
@@ -627,7 +637,7 @@ export function SuperAdminDashboardClient({
   ];
 
   const renderSidebarContent = () => (
-    <div className="flex flex-col h-full justify-between bg-white">
+    <div className="flex flex-col h-full justify-between">
       <div className="flex flex-col gap-6 p-5">
         {/* Brand Header */}
         <div className="flex items-center justify-between gap-2">
@@ -636,13 +646,13 @@ export function SuperAdminDashboardClient({
             <img
               src="/logo.jpg"
               alt="VigilAMC logo"
-              className="w-9 h-9 rounded-lg object-cover shrink-0 border border-[#E4DDD4]"
+              className="w-9 h-9 rounded-xl object-cover shrink-0 border border-[#FED7AA] shadow-xs"
             />
             <div className="flex flex-col min-w-0">
-              <span className="text-base font-bold text-[#18181B] leading-tight truncate">
+              <span className="font-display text-base font-bold text-[#1C1917] leading-tight truncate">
                 VigilAMC
               </span>
-              <span className="font-mono text-[11px] font-medium text-[#18181B] tracking-wider uppercase">
+              <span className="font-mono text-[10px] font-bold text-[#C2410C] tracking-wider uppercase">
                 SUPER ADMIN
               </span>
             </div>
@@ -650,7 +660,7 @@ export function SuperAdminDashboardClient({
           <button
             type="button"
             onClick={() => setMobileNavOpen(false)}
-            className="lg:hidden p-1.5 rounded-lg text-[#52525B] hover:bg-[#FAF7F2]"
+            className="lg:hidden p-1.5 rounded-xl text-[#44403C] hover:bg-white/70"
             aria-label="Close sidebar"
           >
             <X className="w-4 h-4" />
@@ -658,7 +668,7 @@ export function SuperAdminDashboardClient({
         </div>
 
         {/* Primary Navigation */}
-        <nav aria-label="Super Admin Sections" className="flex flex-col gap-1">
+        <nav aria-label="Super Admin Sections" className="flex flex-col gap-1.5">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeSection === item.id;
@@ -671,24 +681,24 @@ export function SuperAdminDashboardClient({
                   setMobileNavOpen(false);
                 }}
                 aria-current={isActive ? 'page' : undefined}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
                   isActive
-                    ? 'bg-[#C84B11] text-white'
-                    : 'text-[#52525B] hover:bg-[#FAF7F2] hover:text-[#18181B]'
+                    ? 'lg-nav-active text-[#C2410C]'
+                    : 'text-[#44403C] hover:bg-white/60 hover:text-[#1C1917]'
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
-                  <Icon className="w-[18px] h-[18px] shrink-0" />
+                  <Icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? 'text-[#EA580C]' : ''}`} />
                   <span className="truncate">{item.label}</span>
                 </span>
                 {typeof item.badge === 'number' && item.badge > 0 && (
                   <span
-                    className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-semibold tabular-nums ${
+                    className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold tabular-nums ${
                       item.badgeTone === 'error'
-                        ? 'bg-[#FFDAD6] text-[#93000A]'
+                        ? 'bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]'
                         : isActive
-                        ? 'bg-white text-[#C84B11]'
-                        : 'bg-[#18181B] text-white'
+                        ? 'bg-[#EA580C] text-white'
+                        : 'bg-[#FFF0E6] text-[#C2410C] border border-[#FED7AA]'
                     }`}
                   >
                     {item.badge}
@@ -701,16 +711,16 @@ export function SuperAdminDashboardClient({
       </div>
 
       {/* Founder / Super Admin Identity Footer */}
-      <div className="p-4 border-t border-[#E4DDD4] space-y-3">
+      <div className="p-4 border-t border-[#FED7AA]/45 space-y-3 bg-white/35">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-full bg-[#9F390A] text-white flex items-center justify-center text-xs font-bold shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#EA580C] to-[#C2410C] text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-xs">
             {adminInitials}
           </div>
           <div className="flex flex-col min-w-0">
-            <span className="text-sm font-semibold text-[#18181B] truncate">
+            <span className="text-sm font-bold text-[#1C1917] truncate">
               {adminDisplayName}
             </span>
-            <span className="text-xs text-[#52525B] truncate">
+            <span className="text-xs text-[#44403C] truncate">
               {adminHandle} · Control Plane
             </span>
           </div>
@@ -719,9 +729,9 @@ export function SuperAdminDashboardClient({
         <button
           type="button"
           onClick={handleSignOut}
-          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#18181B] hover:bg-[#C84B11] text-white text-xs font-semibold transition-colors"
+          className="btn-liquid-secondary w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer"
         >
-          <LogOut className="w-3.5 h-3.5" />
+          <LogOut className="w-3.5 h-3.5 text-[#EA580C]" />
           Sign Out
         </button>
       </div>
@@ -731,14 +741,14 @@ export function SuperAdminDashboardClient({
   const renderTenantsTable = (compactLimit?: number) => {
     const displayRows = compactLimit ? filteredTenants.slice(0, compactLimit) : filteredTenants;
     return (
-      <section className="bg-white border border-[#E4DDD4] rounded-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#E4DDD4] flex flex-wrap items-center justify-between gap-3">
+      <section className="lg-table-shell rounded-2xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#FED7AA]/50 bg-white/45 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-col gap-0.5">
-            <h2 className="text-lg font-bold text-[#18181B]">
+            <h2 className="font-display text-lg font-bold text-[#1C1917]">
               Agencies &amp; Subscription Plans
             </h2>
-            <p className="text-xs text-[#52525B]">
-              Click any agency to view its technicians, client portal users, portal controls, and subscription overrides.
+            <p className="text-xs text-[#44403C]">
+              Click any agency to inspect its technicians, client portal users, feature flags, and subscription overrides.
             </p>
           </div>
           <div className="flex items-center gap-1.5 flex-wrap">
@@ -747,7 +757,7 @@ export function SuperAdminDashboardClient({
                 ['ALL', `All (${tenantCounts.all})`],
                 ['PAID', `Paid (${tenantCounts.paid})`],
                 ['TRIAL', `Trial / Free (${tenantCounts.trial})`],
-                ['PENDING', `Pending (${tenantCounts.pending})`],
+                ['UNPAID', `Unpaid (${tenantCounts.unpaid})`],
                 ['SUSPENDED', `Suspended (${tenantCounts.suspended})`],
               ] as Array<[typeof tenantFilter, string]>
             ).map(([key, label]) => (
@@ -755,10 +765,8 @@ export function SuperAdminDashboardClient({
                 key={key}
                 type="button"
                 onClick={() => setTenantFilter(key)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                  tenantFilter === key
-                    ? 'bg-[#C84B11] text-white'
-                    : 'bg-[#FAF7F2] text-[#52525B] hover:bg-[#F7F0E8]'
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                  tenantFilter === key ? 'lg-chip-active' : 'lg-chip'
                 }`}
               >
                 {label}
@@ -769,13 +777,13 @@ export function SuperAdminDashboardClient({
 
         {/* Secondary Tier Filter when on full Agencies screen */}
         {!compactLimit && (
-          <div className="px-5 py-3 bg-[#FAF7F2]/70 border-b border-[#E4DDD4] flex flex-wrap items-center justify-between gap-3">
+          <div className="px-5 py-3 bg-[#FFF8F2]/60 border-b border-[#FED7AA]/40 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 flex-wrap">
               <select
                 value={planFilter}
                 onChange={(e) => setPlanFilter(e.target.value as any)}
                 aria-label="Filter by subscription tier"
-                className="rounded-lg border border-[#E4DDD4] bg-white px-3 py-1.5 text-xs font-semibold text-[#18181B] focus:outline-none focus:border-[#C84B11]"
+                className="rounded-xl border border-[#FED7AA] px-3 py-1.5 text-xs font-semibold text-[#1C1917]"
               >
                 <option value="ALL">Tier: All Plans</option>
                 <option value="FREE">FREE</option>
@@ -785,7 +793,7 @@ export function SuperAdminDashboardClient({
                 <option value="ENTERPRISE">ENTERPRISE</option>
               </select>
             </div>
-            <span className="text-xs text-[#52525B] tabular-nums">
+            <span className="text-xs text-[#44403C] tabular-nums">
               Showing {filteredTenants.length} of {agencyRows.length} agencies
             </span>
           </div>
@@ -793,25 +801,25 @@ export function SuperAdminDashboardClient({
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
-            <thead className="bg-[#FAF7F2] border-b border-[#E4DDD4]">
-              <tr className="text-xs font-semibold text-[#52525B]">
+            <thead className="bg-[#FFF8F2]/75 border-b border-[#FED7AA]/45">
+              <tr className="text-xs font-semibold text-[#44403C]">
                 <th className="px-4 py-3">Agency</th>
-                <th className="px-4 py-3">Status &amp; Plan</th>
+                <th className="px-4 py-3">Billing &amp; Plan</th>
                 <th className="px-4 py-3">Expiry / Renewal</th>
                 <th className="px-4 py-3">Buildings, Techs &amp; Portal</th>
                 <th className="px-4 py-3 text-right">Manage</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E4DDD4] text-sm">
+            <tbody className="divide-y divide-[#FED7AA]/35 text-sm">
               {usersLoading && users.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center text-xs text-[#71717A]">
+                  <td colSpan={5} className="px-4 py-10 text-center text-xs text-[#64748B]">
                     Loading agencies directory...
                   </td>
                 </tr>
               ) : displayRows.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center text-xs text-[#71717A]">
+                  <td colSpan={5} className="px-4 py-10 text-center text-xs text-[#64748B]">
                     No agencies match your active search or filters.
                   </td>
                 </tr>
@@ -820,29 +828,31 @@ export function SuperAdminDashboardClient({
                   const isSelf = u.id === currentAdmin.id;
                   const techCount = u.organization?.counts?.technicians ?? 0;
                   const portalCount = u.organization?.counts?.portalUsers ?? 0;
+                  const subEff = String(u.subscription.effectiveStatus || u.subscription.status || '').toUpperCase();
+                  const isUnpaid = subEff === 'INACTIVE' || subEff === 'PENDING';
                   return (
                     <tr
                       key={u.id}
                       onClick={() => openAgencyDrawer(u.id, 'OVERVIEW')}
-                      className="hover:bg-[#FAF7F2] transition-colors cursor-pointer"
+                      className="hover:bg-white/60 transition-colors cursor-pointer"
                     >
                       <td className="px-4 py-3.5">
                         <div className="text-left flex flex-col max-w-[280px] group">
                           <div className="flex items-center gap-1.5">
-                            <span className="text-sm font-semibold text-[#18181B] group-hover:text-[#C84B11] truncate">
+                            <span className="text-sm font-semibold text-[#1C1917] group-hover:text-[#EA580C] truncate">
                               {u.organization?.name || u.fullName || u.email}
                             </span>
                             {isSelf && (
-                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#18181B] text-white text-[9px] font-bold">
+                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[#1C1917] text-white text-[9px] font-bold">
                                 <Lock className="w-2.5 h-2.5" />
                                 YOU
                               </span>
                             )}
                           </div>
-                          <span className="font-mono text-xs text-[#52525B] truncate">
+                          <span className="font-mono text-xs text-[#44403C] truncate">
                             {u.email}
                           </span>
-                          <span className="text-[11px] text-[#71717A] truncate">
+                          <span className="text-[11px] text-[#64748B] truncate">
                             {u.fullName || 'Agency Owner'}
                             {u.organization?.city ? ` · ${u.organization.city}` : ''}
                           </span>
@@ -857,16 +867,22 @@ export function SuperAdminDashboardClient({
                           <div className="flex items-center gap-1.5">
                             <span
                               className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                                u.status === 'APPROVED'
-                                  ? 'bg-[#DCFCE7] text-[#14532D]'
-                                  : u.status === 'PENDING'
-                                  ? 'bg-[#FEF3C7] text-[#78350F]'
-                                  : 'bg-[#FFDAD6] text-[#93000A]'
+                                u.status === 'SUSPENDED'
+                                  ? 'bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]'
+                                  : isUnpaid
+                                  ? 'bg-[#FFF0E6] text-[#C2410C] border border-[#FED7AA]'
+                                  : u.subscription.isActive
+                                  ? 'bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]'
+                                  : 'bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A]'
                               }`}
                             >
-                              {u.status}
+                              {u.status === 'SUSPENDED'
+                                ? 'SUSPENDED'
+                                : isUnpaid
+                                ? 'UNPAID'
+                                : subEff || 'ACTIVE'}
                             </span>
-                            <span className="text-xs font-medium text-[#52525B] tabular-nums">
+                            <span className="text-xs font-medium text-[#44403C] tabular-nums">
                               {formatInrAmount(u.subscription.amount)}/mo
                             </span>
                           </div>
@@ -878,7 +894,7 @@ export function SuperAdminDashboardClient({
                               onChange={(e) =>
                                 handleQuickPlanChange(u, e.target.value as any)
                               }
-                              className="rounded border border-[#E4DDD4] bg-white px-2 py-1 text-xs font-semibold text-[#18181B] focus:outline-none focus:border-[#C84B11] disabled:opacity-50"
+                              className="rounded-lg border border-[#FED7AA] px-2 py-1 text-xs font-semibold text-[#1C1917] disabled:opacity-50"
                             >
                               <option value="FREE">FREE</option>
                               <option value="BASIC">BASIC</option>
@@ -887,21 +903,21 @@ export function SuperAdminDashboardClient({
                               <option value="ENTERPRISE">ENTERPRISE</option>
                             </select>
                             {quickPlanBusyId === u.id && (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C84B11]" />
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#EA580C]" />
                             )}
                           </div>
                         </div>
                       </td>
 
-                      <td className="px-4 py-3.5 whitespace-nowrap text-xs text-[#18181B] tabular-nums">
+                      <td className="px-4 py-3.5 whitespace-nowrap text-xs text-[#1C1917] tabular-nums">
                         <div>{formatAdminDate(u.subscription.expiresAt || u.subscription.renewalDate, 'No expiry')}</div>
-                        <div className="text-[11px] text-[#71717A]">
+                        <div className="text-[11px] text-[#64748B]">
                           Login: {formatAdminDate(u.lastLoginAt, 'Never')}
                         </div>
                       </td>
 
                       <td
-                        className="px-4 py-3.5 whitespace-nowrap text-xs text-[#52525B] tabular-nums"
+                        className="px-4 py-3.5 whitespace-nowrap text-xs text-[#44403C] tabular-nums"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="mb-1">
@@ -912,17 +928,17 @@ export function SuperAdminDashboardClient({
                           <button
                             type="button"
                             onClick={() => openAgencyDrawer(u.id, 'TECHNICIANS')}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FAF7F2] border border-[#E4DDD4] hover:border-[#C84B11] hover:text-[#C84B11] text-[11px] font-semibold text-[#18181B] transition-colors"
+                            className="lg-chip inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold cursor-pointer"
                           >
-                            <Wrench className="w-3 h-3 text-[#C84B11]" />
+                            <Wrench className="w-3 h-3 text-[#EA580C]" />
                             {techCount} Techs
                           </button>
                           <button
                             type="button"
                             onClick={() => openAgencyDrawer(u.id, 'PORTAL')}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FAF7F2] border border-[#E4DDD4] hover:border-[#C84B11] hover:text-[#C84B11] text-[11px] font-semibold text-[#18181B] transition-colors"
+                            className="lg-chip inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold cursor-pointer"
                           >
-                            <Globe className="w-3 h-3 text-[#C84B11]" />
+                            <Globe className="w-3 h-3 text-[#EA580C]" />
                             {portalCount} Portal
                           </button>
                         </div>
@@ -933,22 +949,22 @@ export function SuperAdminDashboardClient({
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="inline-flex items-center gap-1.5">
-                          {u.status !== 'APPROVED' && (
+                          {u.status === 'SUSPENDED' && (
                             <button
                               type="button"
                               onClick={() => {
                                 setConfirmError(null);
                                 setConfirmState({ user: u, targetStatus: 'APPROVED' });
                               }}
-                              className="px-2.5 py-1.5 rounded-lg bg-[#C84B11] hover:bg-[#9F390A] text-white text-xs font-semibold transition-colors"
+                              className="btn-glass-emerald px-2.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer"
                             >
-                              Approve
+                              Reactivate
                             </button>
                           )}
                           <button
                             type="button"
                             onClick={() => openAgencyDrawer(u.id, 'OVERVIEW')}
-                            className="px-3 py-1.5 rounded-lg border border-[#E4DDD4] text-xs font-semibold text-[#18181B] hover:bg-[#F7F0E8] transition-colors"
+                            className="btn-liquid-secondary px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
                           >
                             View Agency
                           </button>
@@ -961,7 +977,7 @@ export function SuperAdminDashboardClient({
                               }}
                               title={`Delete ${u.email}`}
                               aria-label={`Delete ${u.email}`}
-                              className="p-1.5 rounded-lg border border-[#E4DDD4] text-[#BA1A1A] hover:bg-[#FFDAD6] transition-colors"
+                              className="p-1.5 rounded-xl bg-white/70 border border-[#FECACA] text-[#DC2626] hover:bg-[#FEF2F2] transition-colors cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -977,14 +993,14 @@ export function SuperAdminDashboardClient({
         </div>
 
         {compactLimit && filteredTenants.length > compactLimit && (
-          <div className="px-5 py-3 bg-[#FAF7F2] border-t border-[#E4DDD4] flex items-center justify-between">
-            <span className="text-xs text-[#52525B] tabular-nums">
+          <div className="px-5 py-3 bg-[#FFF8F2]/65 border-t border-[#FED7AA]/45 flex items-center justify-between">
+            <span className="text-xs text-[#44403C] tabular-nums">
               Showing {compactLimit} of {filteredTenants.length} agencies
             </span>
             <button
               type="button"
               onClick={() => setActiveSection('AGENCIES')}
-              className="text-xs font-semibold text-[#C84B11] hover:underline"
+              className="text-xs font-bold text-[#C2410C] hover:underline cursor-pointer"
             >
               View all agencies
             </button>
@@ -995,9 +1011,9 @@ export function SuperAdminDashboardClient({
   };
 
   return (
-    <div className="min-h-screen flex bg-[#FDFBF7] text-[#18181B]">
+    <div className="min-h-screen flex dashboard-liquid-canvas dashboard-liquid-glass text-[#1C1917]">
       {/* Desktop Persistent Left Sidebar Rail */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 min-h-screen border-r border-[#E4DDD4] sticky top-0 h-screen">
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 min-h-screen lg-sidebar sticky top-0 h-screen">
         {renderSidebarContent()}
       </aside>
 
@@ -1005,10 +1021,10 @@ export function SuperAdminDashboardClient({
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-[#18181B]/45"
+            className="fixed inset-0 bg-[#1C1917]/35 backdrop-blur-xs"
             onClick={() => setMobileNavOpen(false)}
           />
-          <aside className="relative z-10 w-64 max-w-[80vw] h-full border-r border-[#E4DDD4] shadow-2xl">
+          <aside className="relative z-10 w-64 max-w-[80vw] h-full lg-sidebar shadow-2xl">
             {renderSidebarContent()}
           </aside>
         </div>
@@ -1017,104 +1033,106 @@ export function SuperAdminDashboardClient({
       {/* Main Workspace Column */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Sticky Top Header Bar */}
-        <header className="sticky top-0 z-20 bg-white border-b border-[#E4DDD4] px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 flex-1 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileNavOpen(true)}
-              aria-label="Toggle navigation"
-              className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#E4DDD4] text-[#18181B] hover:bg-[#FAF7F2]"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
+        <header className="sticky top-0 z-20 px-4 sm:px-6 pt-3">
+          <div className="lg-topbar rounded-2xl px-4 py-2.5 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 flex-1 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(true)}
+                aria-label="Toggle navigation"
+                className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-xl btn-liquid-secondary"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
 
-            <div className="relative flex-1 max-w-md">
-              <Search className="w-4 h-4 text-[#71717A] absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="search"
-                value={globalSearch}
-                onChange={(e) => setGlobalSearch(e.target.value)}
-                placeholder="Search agency, user, contact lead, license, GSTIN, or coupon..."
-                className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-[#E4DDD4] bg-[#FAF7F2] text-sm text-[#18181B] placeholder:text-[#71717A] focus:outline-none focus:border-[#C84B11] focus:bg-white"
-              />
+              <div className="relative flex-1 max-w-md">
+                <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={globalSearch}
+                  onChange={(e) => setGlobalSearch(e.target.value)}
+                  placeholder="Search agency, user, contact lead, license, GSTIN, or coupon..."
+                  className="w-full pl-9 pr-3 py-1.5 rounded-xl border text-sm text-[#1C1917] placeholder:text-[#64748B]"
+                />
+              </div>
             </div>
-          </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => setActiveSection('AUDIT')}
-              className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FAF7F2] border border-[#E4DDD4] hover:border-[#C84B11] transition-colors"
-            >
-              <span
-                className={`inline-block w-2 h-2 rounded-full ${
-                  (metrics?.syncHealth?.failedCount ?? 0) > 0
-                    ? 'bg-[#B45309]'
-                    : 'bg-[#15803D]'
-                }`}
-              />
-              <span className="text-xs font-medium text-[#18181B] tabular-nums">
-                Sync API {metrics?.syncHealth?.syncRatePct ?? 100}%
-              </span>
-            </button>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setActiveSection('AUDIT')}
+                className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full lg-chip cursor-pointer"
+              >
+                <span
+                  className={`inline-block w-2 h-2 rounded-full ${
+                    (metrics?.syncHealth?.failedCount ?? 0) > 0
+                      ? 'bg-[#D97706]'
+                      : 'bg-[#059669]'
+                  }`}
+                />
+                <span className="text-xs font-semibold text-[#1C1917] tabular-nums">
+                  Sync API {metrics?.syncHealth?.syncRatePct ?? 100}%
+                </span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setCreateUserModalOpen(true)}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-[#E4DDD4] hover:bg-[#FAF7F2] text-[#18181B] text-xs sm:text-sm font-semibold transition-colors"
-            >
-              <UserPlus className="w-4 h-4 text-[#C84B11]" />
-              <span>Add User</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setCreateUserModalOpen(true)}
+                className="btn-liquid-secondary inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer"
+              >
+                <UserPlus className="w-4 h-4 text-[#EA580C]" />
+                <span>Add User</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setCouponModalOpen(true)}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#C84B11] hover:bg-[#9F390A] text-white text-xs sm:text-sm font-semibold transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Create Coupon</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setCouponModalOpen(true)}
+                className="btn-flame inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-white text-xs sm:text-sm font-bold cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Create Coupon</span>
+              </button>
+            </div>
           </div>
         </header>
 
         {/* Main Content Area */}
         <main className="flex-1 p-4 sm:p-6 pb-20 max-w-[1440px] w-full mx-auto flex flex-col gap-6">
           {(overviewError || usersError) && (
-            <div className="rounded-xl bg-[#FFDAD6] border border-[#BA1A1A]/20 p-4 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-xs font-semibold text-[#93000A]">
+            <div className="rounded-2xl bg-[#FEF2F2]/90 border border-[#FECACA] p-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#B91C1C]">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{overviewError || usersError}</span>
               </div>
               <button
                 type="button"
                 onClick={refreshAll}
-                className="px-3 py-1.5 rounded-lg bg-white text-xs font-semibold text-[#93000A]"
+                className="px-3 py-1.5 rounded-xl bg-white border border-[#FECACA] text-xs font-bold text-[#B91C1C] cursor-pointer"
               >
                 Retry
               </button>
             </div>
           )}
 
-          {/* SECTION 1: OVERVIEW & BILLING (Stitch Screen 0) */}
+          {/* SECTION 1: OVERVIEW & BILLING */}
           {activeSection === 'OVERVIEW' && (
             <>
               {/* Title Row */}
               <section className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex flex-col gap-1">
-                  <h1 className="text-2xl font-bold text-[#18181B] tracking-tight">
+                  <h1 className="font-display text-2xl font-bold text-[#1C1917] tracking-tight">
                     Platform Operations &amp; Billing
                   </h1>
-                  <p className="text-sm text-[#52525B]">
-                    Internal control plane for vigilamc.com agencies, subscriptions, coupons, and sync health.
+                  <p className="text-sm text-[#44403C]">
+                    Internal control plane for vigilamc.com agencies, pay-first onboarding, subscriptions, coupons, and sync health.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={handleExportTenantsCsv}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white border border-[#E4DDD4] hover:bg-[#FAF7F2] text-xs font-semibold text-[#18181B] transition-colors"
+                  className="btn-liquid-secondary inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5" />
+                  <Download className="w-3.5 h-3.5 text-[#EA580C]" />
                   Export Billing CSV
                 </button>
               </section>
@@ -1125,25 +1143,25 @@ export function SuperAdminDashboardClient({
                   Array.from({ length: 4 }).map((_, idx) => (
                     <div
                       key={idx}
-                      className="h-28 rounded-xl bg-white border border-[#E4DDD4] animate-pulse"
+                      className="h-28 rounded-2xl glass-panel animate-pulse"
                     />
                   ))
                 ) : (
                   <>
-                    <article className="bg-white border border-[#E4DDD4] rounded-xl p-5 flex flex-col justify-between gap-2">
+                    <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-2">
                       <header className="flex items-center justify-between">
-                        <h2 className="text-sm font-semibold text-[#52525B]">Monthly MRR</h2>
-                        <IndianRupee className="w-5 h-5 text-[#71717A]" />
+                        <h2 className="text-sm font-semibold text-[#44403C]">Monthly MRR</h2>
+                        <IndianRupee className="w-5 h-5 text-[#EA580C]" />
                       </header>
                       <div className="flex items-center justify-between gap-2">
-                        <p className="text-2xl font-bold text-[#18181B] tabular-nums">
+                        <p className="font-display text-2xl font-bold text-[#1C1917] tabular-nums">
                           {formatInrAmount(metrics?.monthlyMrr)}
                         </p>
-                        <span className="text-xs font-semibold text-[#15803D] tabular-nums">
+                        <span className="text-xs font-bold text-[#059669] tabular-nums">
                           {metrics?.paidSubscriptions ?? 0} paid
                         </span>
                       </div>
-                      <p className="text-xs text-[#52525B] tabular-nums">
+                      <p className="text-xs text-[#44403C] tabular-nums">
                         {metrics?.expiringSoonCount ?? 0} renewals due in 7d
                       </p>
                     </article>
@@ -1151,21 +1169,21 @@ export function SuperAdminDashboardClient({
                     <button
                       type="button"
                       onClick={() => setActiveSection('AGENCIES')}
-                      className="text-left bg-white border border-[#E4DDD4] hover:border-[#C84B11] rounded-xl p-5 flex flex-col justify-between gap-2 transition-colors"
+                      className="text-left glass-panel rounded-2xl p-5 flex flex-col justify-between gap-2 cursor-pointer"
                     >
                       <header className="flex items-center justify-between w-full">
-                        <h2 className="text-sm font-semibold text-[#52525B]">Active Agencies</h2>
-                        <Building2 className="w-5 h-5 text-[#71717A]" />
+                        <h2 className="text-sm font-semibold text-[#44403C]">Active Agencies</h2>
+                        <Building2 className="w-5 h-5 text-[#EA580C]" />
                       </header>
                       <div className="flex items-center justify-between gap-2 w-full">
-                        <p className="text-2xl font-bold text-[#18181B] tabular-nums">
+                        <p className="font-display text-2xl font-bold text-[#1C1917] tabular-nums">
                           {metrics?.totalAgencies ?? 0}
                         </p>
-                        <span className="text-xs font-medium text-[#52525B] tabular-nums">
-                          {metrics?.trialSubscriptions ?? 0} on trial
+                        <span className="text-xs font-semibold text-[#44403C] tabular-nums">
+                          {metrics?.trialSubscriptions ?? 0} trial / demo
                         </span>
                       </div>
-                      <p className="text-xs text-[#52525B] tabular-nums">
+                      <p className="text-xs text-[#44403C] tabular-nums">
                         {metrics?.activeTechnicians ?? 0} active field technicians · {metrics?.totalUsers ?? 0} users
                       </p>
                     </button>
@@ -1173,49 +1191,49 @@ export function SuperAdminDashboardClient({
                     <button
                       type="button"
                       onClick={() => setActiveSection('APPROVALS')}
-                      className="text-left bg-white border border-[#E4DDD4] hover:border-[#C84B11] rounded-xl p-5 flex flex-col justify-between gap-2 transition-colors"
+                      className="text-left glass-panel rounded-2xl p-5 flex flex-col justify-between gap-2 cursor-pointer"
                     >
                       <header className="flex items-center justify-between w-full">
-                        <h2 className="text-sm font-semibold text-[#52525B]">Pending Approvals</h2>
-                        <UserCheck className="w-5 h-5 text-[#18181B]" />
+                        <h2 className="text-sm font-semibold text-[#44403C]">Unpaid Signups</h2>
+                        <CreditCard className="w-5 h-5 text-[#EA580C]" />
                       </header>
                       <div className="flex items-center justify-between gap-2 w-full">
-                        <p className="text-2xl font-bold text-[#18181B] tabular-nums">
-                          {metrics?.pendingApprovals ?? 0}
+                        <p className="font-display text-2xl font-bold text-[#1C1917] tabular-nums">
+                          {unpaidSignupsCount}
                         </p>
-                        <span className="text-xs font-semibold text-[#B45309]">
-                          Signup Gate
+                        <span className="text-xs font-bold text-[#C2410C]">
+                          Pay-First
                         </span>
                       </div>
-                      <p className="text-xs text-[#52525B]">
-                        Awaiting approval before workspace unlock
+                      <p className="text-xs text-[#44403C] tabular-nums">
+                        Awaiting plan checkout or demo coupon{metrics?.lapsedSubscriptions ? ` · ${metrics.lapsedSubscriptions} lapsed` : ''}
                       </p>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setActiveSection('AUDIT')}
-                      className="text-left bg-white border border-[#E4DDD4] hover:border-[#C84B11] rounded-xl p-5 flex flex-col justify-between gap-2 transition-colors"
+                      className="text-left glass-panel rounded-2xl p-5 flex flex-col justify-between gap-2 cursor-pointer"
                     >
                       <header className="flex items-center justify-between w-full">
-                        <h2 className="text-sm font-semibold text-[#52525B]">Sync Outbox (24h)</h2>
-                        <Cloud className="w-5 h-5 text-[#71717A]" />
+                        <h2 className="text-sm font-semibold text-[#44403C]">Sync Outbox (24h)</h2>
+                        <Cloud className="w-5 h-5 text-[#EA580C]" />
                       </header>
                       <div className="flex items-center justify-between gap-2 w-full">
-                        <p className="text-2xl font-bold text-[#18181B] tabular-nums">
+                        <p className="font-display text-2xl font-bold text-[#1C1917] tabular-nums">
                           {metrics?.syncHealth?.syncRatePct ?? 100}%
                         </p>
                         <span
-                          className={`text-xs font-semibold tabular-nums ${
+                          className={`text-xs font-bold tabular-nums ${
                             (metrics?.syncHealth?.failedCount ?? 0) > 0
-                              ? 'text-[#BA1A1A]'
-                              : 'text-[#15803D]'
+                              ? 'text-[#DC2626]'
+                              : 'text-[#059669]'
                           }`}
                         >
                           {metrics?.syncHealth?.failedCount ?? 0} errors
                         </span>
                       </div>
-                      <p className="text-xs text-[#52525B] tabular-nums">
+                      <p className="text-xs text-[#44403C] tabular-nums">
                         {metrics?.syncHealth?.synced24h ?? 0} field checks synced · {metrics?.adminEvents24h ?? 0} admin logs
                       </p>
                     </button>
@@ -1223,79 +1241,81 @@ export function SuperAdminDashboardClient({
                 )}
               </section>
 
-              {/* Row 2: Pending Approvals Queue (7 cols) & Promo Coupons Quick Table (5 cols) */}
+              {/* Row 2: Unpaid Signups Queue (7 cols) & Promo Coupons Quick Table (5 cols) */}
               <section className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-                {/* Left 7 Cols: Pending Approvals */}
-                <div className="xl:col-span-7 bg-white border border-[#E4DDD4] rounded-xl overflow-hidden">
-                  <div className="px-5 py-4 border-b border-[#E4DDD4] flex items-center justify-between gap-3">
+                {/* Left 7 Cols: Unpaid Signups (Awaiting Payment) */}
+                <div className="xl:col-span-7 glass-panel rounded-2xl overflow-hidden">
+                  <div className="px-5 py-4 border-b border-[#FED7AA]/50 bg-white/45 flex items-center justify-between gap-3">
                     <div className="flex flex-col gap-0.5">
                       <div className="flex items-center gap-2">
-                        <h2 className="text-lg font-bold text-[#18181B]">Agency Approvals</h2>
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#78350F] text-[11px] font-semibold tabular-nums">
-                          {pendingUsers.length} Pending
+                        <h2 className="font-display text-lg font-bold text-[#1C1917]">
+                          Unpaid Signups
+                        </h2>
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#FFF0E6] border border-[#FED7AA] text-[#C2410C] text-[11px] font-bold tabular-nums">
+                          {unpaidAgencyRows.length} Awaiting Payment
                         </span>
                       </div>
-                      <p className="text-xs text-[#52525B]">
-                        Verify registration details before enabling agency workspace access
+                      <p className="text-xs text-[#44403C]">
+                        New agencies sent straight to /pricing after signup. Activate a plan or issue a free demo coupon anytime.
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => setActiveSection('APPROVALS')}
-                      className="text-xs font-semibold text-[#C84B11] hover:underline shrink-0"
+                      className="text-xs font-bold text-[#C2410C] hover:underline shrink-0 cursor-pointer"
                     >
                       Open Queue
                     </button>
                   </div>
 
-                  <div className="divide-y divide-[#E4DDD4]">
-                    {pendingUsers.length === 0 ? (
-                      <div className="p-8 text-center space-y-1.5">
-                        <CheckCircle2 className="w-7 h-7 text-[#15803D] mx-auto" />
-                        <p className="text-sm font-semibold text-[#18181B]">
-                          All pending registrations reviewed
+                  <div className="divide-y divide-[#FED7AA]/35">
+                    {unpaidAgencyRows.length === 0 ? (
+                      <div className="p-8 text-center space-y-2">
+                        <div className="w-10 h-10 rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0] text-[#059669] flex items-center justify-center mx-auto">
+                          <CheckCircle2 className="w-5 h-5" />
+                        </div>
+                        <p className="text-sm font-bold text-[#1C1917]">
+                          All registered agencies have an active plan
                         </p>
-                        <p className="text-xs text-[#52525B]">
-                          New agency signups default to PENDING and appear here immediately.
+                        <p className="text-xs text-[#44403C] max-w-md mx-auto">
+                          New self-serve signups start as INACTIVE and appear here automatically until they pay via Razorpay or redeem a promo coupon.
                         </p>
                       </div>
                     ) : (
-                      pendingUsers.slice(0, 5).map((u) => (
+                      unpaidAgencyRows.slice(0, 5).map((u) => (
                         <div
                           key={u.id}
-                          className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF7F2] transition-colors"
+                          className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-white/55 transition-colors"
                         >
                           <div className="flex flex-col gap-1 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-sm font-semibold text-[#18181B] truncate">
+                              <span className="text-sm font-semibold text-[#1C1917] truncate">
                                 {u.organization?.name || u.fullName || u.email}
                               </span>
-                              <span className="font-mono text-xs text-[#52525B] bg-[#F7F0E8] px-2 py-0.5 rounded">
-                                {u.organization?.licenseNumber || u.email}
+                              <span className="font-mono text-xs text-[#44403C] bg-[#FFF0E6] border border-[#FED7AA]/60 px-2 py-0.5 rounded-md">
+                                {u.email}
                               </span>
                             </div>
-                            <p className="text-xs text-[#52525B] truncate">
-                              {u.fullName || 'New Registrant'} · {u.phone || 'No phone'} ·{' '}
-                              {u.subscription.planName}
+                            <p className="text-xs text-[#44403C] truncate">
+                              {u.fullName || 'New Registrant'} · {u.phone || 'No phone'} · Signed up{' '}
+                              {formatAdminDate(u.createdAt)}
                             </p>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
                             <button
                               type="button"
-                              onClick={() => {
-                                setConfirmError(null);
-                                setConfirmState({ user: u, targetStatus: 'APPROVED' });
-                              }}
-                              className="px-3 py-1.5 rounded-lg bg-[#C84B11] hover:bg-[#9F390A] text-white text-xs font-semibold transition-colors"
+                              disabled={quickPlanBusyId === u.id}
+                              onClick={() => handleQuickPlanChange(u, 'BASIC')}
+                              className="btn-flame px-3 py-1.5 rounded-xl text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                             >
-                              Approve
+                              {quickPlanBusyId === u.id ? 'Activating...' : 'Activate Basic'}
                             </button>
                             <button
                               type="button"
-                              onClick={() => setSelectedUserId(u.id)}
-                              className="px-3 py-1.5 rounded-lg bg-white border border-[#E4DDD4] text-[#18181B] text-xs font-semibold hover:bg-[#FAF7F2] transition-colors"
+                              onClick={() => openAgencyDrawer(u.id, 'OVERVIEW')}
+                              className="btn-liquid-secondary px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
                             >
-                              Inspect
+                              Manage
                             </button>
                           </div>
                         </div>
@@ -1305,16 +1325,16 @@ export function SuperAdminDashboardClient({
                 </div>
 
                 {/* Right 5 Cols: Promo Coupons Compact Table */}
-                <div className="xl:col-span-5 bg-white border border-[#E4DDD4] rounded-xl overflow-hidden">
-                  <div className="px-5 py-4 border-b border-[#E4DDD4] flex items-center justify-between gap-2">
+                <div className="xl:col-span-5 glass-panel rounded-2xl overflow-hidden">
+                  <div className="px-5 py-4 border-b border-[#FED7AA]/50 bg-white/45 flex items-center justify-between gap-2">
                     <div>
-                      <h2 className="text-lg font-bold text-[#18181B]">Promo Coupons</h2>
-                      <p className="text-xs text-[#52525B]">Active discount codes for checkout</p>
+                      <h2 className="font-display text-lg font-bold text-[#1C1917]">Promo Coupons</h2>
+                      <p className="text-xs text-[#44403C]">Free demo (100% off) &amp; discount codes</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => setCouponModalOpen(true)}
-                      className="px-3 py-1.5 rounded-lg bg-white border border-[#E4DDD4] text-xs font-semibold text-[#18181B] hover:bg-[#FAF7F2] transition-colors shrink-0"
+                      className="btn-liquid-secondary px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 cursor-pointer"
                     >
                       New Code
                     </button>
@@ -1322,33 +1342,33 @@ export function SuperAdminDashboardClient({
 
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
-                      <thead className="bg-[#FAF7F2] border-b border-[#E4DDD4]">
-                        <tr className="text-xs font-semibold text-[#52525B]">
+                      <thead className="bg-[#FFF8F2]/75 border-b border-[#FED7AA]/45">
+                        <tr className="text-xs font-semibold text-[#44403C]">
                           <th className="px-4 py-3">Code</th>
                           <th className="px-4 py-3">Discount</th>
                           <th className="px-4 py-3">Used</th>
                           <th className="px-4 py-3 text-right">Active</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E4DDD4] text-sm">
+                      <tbody className="divide-y divide-[#FED7AA]/35 text-sm">
                         {coupons.length === 0 ? (
                           <tr>
-                            <td colSpan={4} className="px-4 py-8 text-center text-xs text-[#71717A]">
-                              No promo coupons yet. Click &ldquo;New Code&rdquo; to create one.
+                            <td colSpan={4} className="px-4 py-8 text-center text-xs text-[#64748B]">
+                              No promo coupons yet. Click &ldquo;New Code&rdquo; to create a free demo or discount code.
                             </td>
                           </tr>
                         ) : (
                           coupons.slice(0, 5).map((c) => (
-                            <tr key={c.id} className="hover:bg-[#FAF7F2] transition-colors">
-                              <td className="px-4 py-3 font-mono text-xs font-semibold text-[#18181B]">
+                            <tr key={c.id} className="hover:bg-white/55 transition-colors">
+                              <td className="px-4 py-3 font-mono text-xs font-bold text-[#1C1917]">
                                 {c.code}
                               </td>
-                              <td className="px-4 py-3 text-xs font-medium text-[#18181B] tabular-nums">
+                              <td className="px-4 py-3 text-xs font-semibold text-[#1C1917] tabular-nums">
                                 {c.discountType === 'PERCENTAGE'
                                   ? `${c.discountValue}% off`
                                   : `₹${c.discountValue.toLocaleString('en-IN')} off`}
                               </td>
-                              <td className="px-4 py-3 text-xs text-[#52525B] tabular-nums">
+                              <td className="px-4 py-3 text-xs text-[#44403C] tabular-nums">
                                 {c.usedCount} / {c.maxUses ?? '∞'}
                               </td>
                               <td className="px-4 py-3 text-right">
@@ -1373,7 +1393,7 @@ export function SuperAdminDashboardClient({
             </>
           )}
 
-          {/* SECTION 2: AGENCY & USER APPROVALS SPLIT WORKSPACE (Stitch Screen 1) */}
+          {/* SECTION 2: UNPAID SIGNUPS & ACCOUNT ACCESS SPLIT WORKSPACE */}
           {activeSection === 'APPROVALS' && (
             <ApprovalsSplitView
               users={users}
@@ -1387,26 +1407,29 @@ export function SuperAdminDashboardClient({
                 setConfirmState({ user, targetStatus });
               }}
               onInspectFullProfile={(id) => openAgencyDrawer(id, 'OVERVIEW')}
+              onQuickActivatePlan={(user, plan) => handleQuickPlanChange(user, plan)}
+              quickPlanBusyId={quickPlanBusyId}
+              onOpenCreateCoupon={() => setCouponModalOpen(true)}
             />
           )}
 
-          {/* SECTION 3: AGENCIES & SUBSCRIPTION PLANS (Stitch Screen 2) */}
+          {/* SECTION 3: AGENCIES & SUBSCRIPTION PLANS */}
           {activeSection === 'AGENCIES' && (
             <div className="flex flex-col gap-6">
               <section className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex flex-col gap-1">
-                  <h1 className="text-2xl font-bold text-[#18181B] tracking-tight">
+                  <h1 className="font-display text-2xl font-bold text-[#1C1917] tracking-tight">
                     Agencies &amp; Subscription Plans
                   </h1>
-                  <p className="text-sm text-[#52525B]">
-                    Click any agency below to view its technicians, client portal users, portal switches, and subscription plan.
+                  <p className="text-sm text-[#44403C]">
+                    Click any agency below to view its technicians, client portal users, feature switches, and subscription plan.
                   </p>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <button
                     type="button"
                     onClick={() => setCreateUserModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#C84B11] hover:bg-[#9F390A] text-white text-xs font-semibold transition-colors"
+                    className="btn-flame inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs font-bold cursor-pointer"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
                     Add New User
@@ -1414,9 +1437,9 @@ export function SuperAdminDashboardClient({
                   <button
                     type="button"
                     onClick={handleExportTenantsCsv}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white border border-[#E4DDD4] hover:bg-[#FAF7F2] text-xs font-semibold text-[#18181B] transition-colors"
+                    className="btn-liquid-secondary inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
                   >
-                    <Download className="w-3.5 h-3.5" />
+                    <Download className="w-3.5 h-3.5 text-[#EA580C]" />
                     Export Tenants CSV
                   </button>
                 </div>
@@ -1424,56 +1447,56 @@ export function SuperAdminDashboardClient({
 
               {/* Plan Tiers Live Breakdown */}
               <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <article className="bg-white border border-[#E4DDD4] rounded-xl p-5 flex flex-col justify-between gap-2">
+                <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-2">
                   <header className="flex items-center justify-between">
-                    <h2 className="text-base font-bold text-[#18181B]">Free &amp; Basic</h2>
-                    <span className="text-xs font-medium text-[#52525B] tabular-nums">
+                    <h2 className="font-display text-base font-bold text-[#1C1917]">Free &amp; Basic</h2>
+                    <span className="text-xs font-semibold text-[#44403C] tabular-nums">
                       {(planBreakdown.FREE || 0) + (planBreakdown.BASIC || 0)} agencies
                     </span>
                   </header>
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-2xl font-bold text-[#18181B] tabular-nums">₹1,400/mo</p>
-                    <span className="text-xs font-semibold text-[#52525B] tabular-nums">
+                    <p className="font-display text-2xl font-bold text-[#1C1917] tabular-nums">₹1,400/mo</p>
+                    <span className="text-xs font-bold text-[#44403C] tabular-nums">
                       {formatInrAmount((planMrr.FREE || 0) + (planMrr.BASIC || 0))} MRR
                     </span>
                   </div>
-                  <p className="text-xs text-[#52525B]">
+                  <p className="text-xs text-[#44403C]">
                     Up to 10 buildings · 100 assets · 2 technicians
                   </p>
                 </article>
 
-                <article className="bg-white border border-[#E4DDD4] rounded-xl p-5 flex flex-col justify-between gap-2">
+                <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-2">
                   <header className="flex items-center justify-between">
-                    <h2 className="text-base font-bold text-[#18181B]">Pro Plan</h2>
-                    <span className="text-xs font-medium text-[#52525B] tabular-nums">
+                    <h2 className="font-display text-base font-bold text-[#1C1917]">Pro Plan</h2>
+                    <span className="text-xs font-semibold text-[#44403C] tabular-nums">
                       {planBreakdown.PRO || 0} agencies
                     </span>
                   </header>
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-2xl font-bold text-[#18181B] tabular-nums">₹2,500/mo</p>
-                    <span className="text-xs font-semibold text-[#15803D] tabular-nums">
+                    <p className="font-display text-2xl font-bold text-[#1C1917] tabular-nums">₹2,500/mo</p>
+                    <span className="text-xs font-bold text-[#059669] tabular-nums">
                       {formatInrAmount(planMrr.PRO || 0)} MRR
                     </span>
                   </div>
-                  <p className="text-xs text-[#52525B]">
+                  <p className="text-xs text-[#44403C]">
                     Up to 50 buildings · 500 assets · Messaging &amp; Client Portal
                   </p>
                 </article>
 
-                <article className="bg-white border border-[#E4DDD4] rounded-xl p-5 flex flex-col justify-between gap-2">
+                <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-2">
                   <header className="flex items-center justify-between">
-                    <h2 className="text-base font-bold text-[#18181B]">Advanced &amp; Enterprise</h2>
-                    <span className="text-xs font-medium text-[#52525B] tabular-nums">
+                    <h2 className="font-display text-base font-bold text-[#1C1917]">Max &amp; Enterprise</h2>
+                    <span className="text-xs font-semibold text-[#44403C] tabular-nums">
                       {(planBreakdown.ADVANCED || 0) + (planBreakdown.ENTERPRISE || 0)} agencies
                     </span>
                   </header>
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-2xl font-bold text-[#18181B] tabular-nums">₹4,000+/mo</p>
-                    <span className="text-xs font-semibold text-[#15803D] tabular-nums">
+                    <p className="font-display text-2xl font-bold text-[#1C1917] tabular-nums">₹4,000+/mo</p>
+                    <span className="text-xs font-bold text-[#059669] tabular-nums">
                       {formatInrAmount((planMrr.ADVANCED || 0) + (planMrr.ENTERPRISE || 0))} MRR
                     </span>
                   </div>
-                  <p className="text-xs text-[#52525B]">
+                  <p className="text-xs text-[#44403C]">
                     Unlimited buildings · Unlimited assets · Priority support
                   </p>
                 </article>
@@ -1594,28 +1617,28 @@ export function SuperAdminDashboardClient({
         onConfirm={handleConfirmDeleteUser}
       />
 
-      {/* Approve / Suspend Confirmation Dialog */}
+      {/* Reactivate / Suspend Confirmation Dialog */}
       <ConfirmActionDialog
         open={Boolean(confirmState)}
         title={
           confirmState?.targetStatus === 'APPROVED'
-            ? `Approve ${confirmState?.user.organization?.name || confirmState?.user.email}?`
+            ? `Reactivate ${confirmState?.user.organization?.name || confirmState?.user.email}?`
             : `Suspend ${confirmState?.user.organization?.name || confirmState?.user.email}?`
         }
         description={
           confirmState?.targetStatus === 'APPROVED'
-            ? `This grants immediate workspace access to ${confirmState?.user.email} and logs APPROVE_USER in the audit trail.`
+            ? `This restores login access for ${confirmState?.user.email} and logs APPROVE_USER in the audit trail.`
             : `This immediately blocks ${confirmState?.user.email} from signing in or calling workspace APIs and logs SUSPEND_USER in the audit trail.`
         }
         confirmLabel={
           confirmState?.targetStatus === 'APPROVED'
-            ? 'Approve Account'
+            ? 'Reactivate Account'
             : 'Suspend Account'
         }
         variant={confirmState?.targetStatus === 'APPROVED' ? 'approve' : 'danger'}
         requireReason={confirmState?.targetStatus === 'SUSPENDED'}
         reasonLabel="Suspension reason (optional, saved to audit log)"
-        reasonPlaceholder="e.g., License verification incomplete"
+        reasonPlaceholder="e.g., Terms violation or duplicate account"
         loading={confirmBusy}
         errorMessage={confirmError}
         onCancel={() => {

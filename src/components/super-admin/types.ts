@@ -19,6 +19,8 @@ export interface OverviewMetrics {
   totalUsers: number;
   totalAgencies: number;
   pendingApprovals: number;
+  unpaidSignups?: number;
+  lapsedSubscriptions?: number;
   approvedUsers: number;
   suspendedUsers: number;
   activeTechnicians: number;

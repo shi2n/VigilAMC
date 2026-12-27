@@ -58,13 +58,13 @@ export function ConfirmActionDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1917]/40 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1917]/35 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-action-title"
     >
-      <div className="w-full max-w-md rounded-2xl bg-white border border-[#FED7AA] shadow-2xl overflow-hidden">
-        <div className="flex items-start justify-between gap-3 p-5 border-b border-[#1C1917]/10 bg-[#FFF8F2]">
+      <div className="glass-dialog w-full max-w-md rounded-3xl overflow-hidden">
+        <div className="flex items-start justify-between gap-3 p-5 border-b border-[#FED7AA]/50 bg-white/55">
           <div className="flex items-start gap-3">
             <div
               className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${iconWrapClass}`}
@@ -80,7 +80,7 @@ export function ConfirmActionDialog({
             <div>
               <h3
                 id="confirm-action-title"
-                className="text-base font-bold text-[#1C1917]"
+                className="font-display text-base font-bold text-[#1C1917]"
               >
                 {title}
               </h3>
@@ -93,7 +93,7 @@ export function ConfirmActionDialog({
             type="button"
             onClick={onCancel}
             disabled={loading}
-            className="p-1.5 rounded-lg text-[#44403C] hover:bg-white hover:text-[#1C1917] transition-colors disabled:opacity-50"
+            className="p-1.5 rounded-xl text-[#44403C] hover:bg-white/80 hover:text-[#1C1917] transition-colors disabled:opacity-50 cursor-pointer"
             aria-label="Close confirmation dialog"
           >
             <X className="w-4 h-4" />
@@ -112,13 +112,13 @@ export function ConfirmActionDialog({
                 onChange={(e) => setReason(e.target.value)}
                 placeholder={reasonPlaceholder}
                 disabled={loading}
-                className="w-full rounded-xl border border-[#1C1917]/15 bg-white px-3 py-2 text-sm text-[#1C1917] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#EA580C]/30 focus:border-[#EA580C]"
+                className="w-full rounded-xl border px-3 py-2 text-sm text-[#1C1917] placeholder:text-[#64748B]"
               />
             </div>
           )}
 
           {errorMessage && (
-            <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs font-medium text-[#DC2626]">
+            <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3.5 py-2.5 text-xs font-medium text-[#DC2626]">
               {errorMessage}
             </div>
           )}
@@ -128,7 +128,7 @@ export function ConfirmActionDialog({
               type="button"
               onClick={onCancel}
               disabled={loading}
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-[#44403C] bg-white border border-[#1C1917]/15 hover:bg-[#FFF8F2] transition-colors disabled:opacity-50"
+              className="btn-liquid-secondary px-4 py-2 rounded-xl text-xs font-bold disabled:opacity-50 cursor-pointer"
             >
               Cancel
             </button>
@@ -136,7 +136,7 @@ export function ConfirmActionDialog({
               type="button"
               onClick={() => onConfirm(reason.trim() || undefined)}
               disabled={loading}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold shadow-xs transition-colors disabled:opacity-60 ${confirmBtnClass}`}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold shadow-xs transition-colors disabled:opacity-60 cursor-pointer ${confirmBtnClass}`}
             >
               {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               <span>{confirmLabel}</span>

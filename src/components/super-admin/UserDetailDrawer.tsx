@@ -142,7 +142,7 @@ export function UserDetailDrawer({
 
   // Subscription override form state
   const [plan, setPlan] = useState<'FREE' | 'BASIC' | 'PRO' | 'ADVANCED' | 'ENTERPRISE'>('BASIC');
-  const [subStatus, setSubStatus] = useState<'ACTIVE' | 'TRIAL' | 'CANCELLED' | 'EXPIRED'>('ACTIVE');
+  const [subStatus, setSubStatus] = useState<'ACTIVE' | 'TRIAL' | 'INACTIVE' | 'CANCELLED' | 'EXPIRED'>('ACTIVE');
   const [billingCycle, setBillingCycle] = useState<'MONTHLY' | 'ANNUAL'>('MONTHLY');
   const [expiresAtInput, setExpiresAtInput] = useState('');
   const [notes, setNotes] = useState('');
@@ -172,9 +172,9 @@ export function UserDetailDrawer({
       setAuditLogs(json.auditLogs || []);
       setPlan(u.subscription?.plan || 'FREE');
       setSubStatus(
-        (['ACTIVE', 'TRIAL', 'CANCELLED', 'EXPIRED'].includes(u.subscription?.status || '')
+        (['ACTIVE', 'TRIAL', 'INACTIVE', 'CANCELLED', 'EXPIRED'].includes(u.subscription?.status || '')
           ? u.subscription.status
-          : 'ACTIVE') as 'ACTIVE' | 'TRIAL' | 'CANCELLED' | 'EXPIRED'
+          : 'ACTIVE') as 'ACTIVE' | 'TRIAL' | 'INACTIVE' | 'CANCELLED' | 'EXPIRED'
       );
       setBillingCycle(
         u.subscription?.billingCycle === 'ANNUAL' ? 'ANNUAL' : 'MONTHLY'
@@ -291,20 +291,20 @@ export function UserDetailDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-[#1C1917]/35 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex justify-end bg-[#1C1917]/35 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="User Profile & Subscription Manager"
     >
-      <div className="w-full max-w-2xl h-full bg-[#FFF8F2] border-l border-[#FED7AA] shadow-2xl flex flex-col overflow-hidden">
+      <div className="glass-dialog w-full max-w-2xl h-full border-l border-[#FED7AA] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-6 py-4 bg-white border-b border-[#1C1917]/10 shrink-0">
+        <div className="flex items-center justify-between gap-3 px-6 py-4 bg-white/60 border-b border-[#FED7AA]/50 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-[#FFF0E6] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center shrink-0">
               <User className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-base font-bold text-[#1C1917] truncate">
+              <h2 className="font-display text-base font-bold text-[#1C1917] truncate">
                 {userDetail?.organization?.name || userDetail?.fullName || userDetail?.email || 'Loading agency...'}
               </h2>
               <p className="text-xs text-[#44403C] truncate">
@@ -317,7 +317,7 @@ export function UserDetailDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-[#44403C] hover:bg-[#FFF0E6] hover:text-[#1C1917] transition-colors"
+            className="p-2 rounded-xl text-[#44403C] hover:bg-white/80 hover:text-[#1C1917] transition-colors cursor-pointer"
             aria-label="Close agency details"
           >
             <X className="w-5 h-5" />
@@ -326,14 +326,12 @@ export function UserDetailDrawer({
 
         {/* Section Tabs (Agency Overview / Technicians / Client Portal) */}
         {userDetail && (
-          <div className="px-6 py-2.5 bg-white border-b border-[#1C1917]/10 flex items-center gap-2 overflow-x-auto shrink-0">
+          <div className="px-6 py-2.5 bg-white/45 border-b border-[#FED7AA]/45 flex items-center gap-2 overflow-x-auto shrink-0">
             <button
               type="button"
               onClick={() => setActiveTab('OVERVIEW')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
-                activeTab === 'OVERVIEW'
-                  ? 'bg-[#C84B11] text-white'
-                  : 'bg-[#FAF7F2] text-[#52525B] hover:bg-[#F7F0E8] hover:text-[#18181B]'
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                activeTab === 'OVERVIEW' ? 'lg-chip-active' : 'lg-chip'
               }`}
             >
               <Building2 className="w-3.5 h-3.5" />
@@ -342,42 +340,26 @@ export function UserDetailDrawer({
             <button
               type="button"
               onClick={() => setActiveTab('TECHNICIANS')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
-                activeTab === 'TECHNICIANS'
-                  ? 'bg-[#C84B11] text-white'
-                  : 'bg-[#FAF7F2] text-[#52525B] hover:bg-[#F7F0E8] hover:text-[#18181B]'
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                activeTab === 'TECHNICIANS' ? 'lg-chip-active' : 'lg-chip'
               }`}
             >
               <Wrench className="w-3.5 h-3.5" />
               Technicians
-              <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
-                  activeTab === 'TECHNICIANS'
-                    ? 'bg-white/20 text-white'
-                    : 'bg-white text-[#18181B] border border-[#E4DDD4]'
-                }`}
-              >
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums bg-white/80 text-[#1C1917] border border-[#FED7AA]/60">
                 {agencyDetails?.technicians.length ?? 0}
               </span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('PORTAL')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
-                activeTab === 'PORTAL'
-                  ? 'bg-[#C84B11] text-white'
-                  : 'bg-[#FAF7F2] text-[#52525B] hover:bg-[#F7F0E8] hover:text-[#18181B]'
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                activeTab === 'PORTAL' ? 'lg-chip-active' : 'lg-chip'
               }`}
             >
               <Globe className="w-3.5 h-3.5" />
               Portal &amp; Clients
-              <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
-                  activeTab === 'PORTAL'
-                    ? 'bg-white/20 text-white'
-                    : 'bg-white text-[#18181B] border border-[#E4DDD4]'
-                }`}
-              >
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums bg-white/80 text-[#1C1917] border border-[#FED7AA]/60">
                 {(agencyDetails?.portalUsers.length ?? 0) + (agencyDetails?.portalRoleUsers.length ?? 0)}
               </span>
             </button>
@@ -413,19 +395,17 @@ export function UserDetailDrawer({
           {userDetail && activeTab === 'OVERVIEW' && (
             <>
               {/* Account Metadata Card */}
-              <div className="rounded-2xl bg-white border border-[#1C1917]/10 p-5 shadow-xs space-y-4">
+              <div className="glass-panel rounded-2xl p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${
-                        userDetail.status === 'APPROVED'
-                          ? 'bg-emerald-50 text-[#059669] border-emerald-200'
-                          : userDetail.status === 'PENDING'
-                          ? 'bg-amber-50 text-[#D97706] border-amber-200'
-                          : 'bg-red-50 text-[#DC2626] border-red-200'
+                        userDetail.status === 'SUSPENDED'
+                          ? 'bg-red-50 text-[#DC2626] border-red-200'
+                          : 'bg-emerald-50 text-[#059669] border-emerald-200'
                       }`}
                     >
-                      {userDetail.status}
+                      {userDetail.status === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE'}
                     </span>
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#FFF0E6] text-[#C2410C] border border-[#FED7AA]">
                       <ShieldCheck className="w-3.5 h-3.5" />
@@ -439,16 +419,16 @@ export function UserDetailDrawer({
                     )}
                   </div>
 
-                  {/* Quick Approval / Suspend Actions */}
+                  {/* Quick Account Access Actions */}
                   <div className="flex items-center gap-2">
-                    {userDetail.status !== 'APPROVED' && (
+                    {userDetail.status === 'SUSPENDED' && (
                       <button
                         type="button"
                         onClick={() => onRequestStatusChange(userDetail, 'APPROVED')}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#059669] hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
+                        className="btn-glass-emerald inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        Approve
+                        Reactivate
                       </button>
                     )}
                     {userDetail.status !== 'SUSPENDED' && (
@@ -647,10 +627,11 @@ export function UserDetailDrawer({
                     <select
                       value={subStatus}
                       onChange={(e) => setSubStatus(e.target.value as any)}
-                      className="w-full rounded-xl border border-[#1C1917]/15 bg-white px-3 py-2 text-xs font-semibold text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#EA580C]/30"
+                      className="w-full rounded-xl border px-3 py-2 text-xs font-semibold text-[#1C1917]"
                     >
                       <option value="ACTIVE">ACTIVE</option>
                       <option value="TRIAL">TRIAL</option>
+                      <option value="INACTIVE">INACTIVE (Unpaid)</option>
                       <option value="CANCELLED">CANCELLED</option>
                       <option value="EXPIRED">EXPIRED</option>
                     </select>
@@ -755,7 +736,7 @@ export function UserDetailDrawer({
                   <button
                     type="submit"
                     disabled={savingSub}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold shadow-xs transition-colors disabled:opacity-60"
+                    className="btn-flame inline-flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                   >
                     {savingSub && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     Save Subscription Override
@@ -764,7 +745,7 @@ export function UserDetailDrawer({
               </form>
 
               {/* User Audit Trail */}
-              <div className="rounded-2xl bg-white border border-[#1C1917]/10 p-5 shadow-xs space-y-3">
+              <div className="glass-panel rounded-2xl p-5 space-y-3">
                 <div className="flex items-center gap-2">
                   <History className="w-4 h-4 text-[#EA580C]" />
                   <h3 className="text-sm font-bold text-[#1C1917]">Recent Admin Actions</h3>
