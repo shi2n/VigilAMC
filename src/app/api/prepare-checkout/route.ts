@@ -28,6 +28,8 @@ async function lookupCouponByCode(code: string): Promise<CouponRow | null> {
       code: true,
       discountType: true,
       discountValue: true,
+      applicableCycle: true,
+      yearlyDiscountValue: true,
       maxUses: true,
       timesUsed: true,
       expiresAt: true,
@@ -42,6 +44,11 @@ async function lookupCouponByCode(code: string): Promise<CouponRow | null> {
     code: String(row.code),
     discount_type: String(row.discountType),
     discount_value: Number(row.discountValue),
+    applicable_cycle: row.applicableCycle ? String(row.applicableCycle) : 'both',
+    yearly_discount_value:
+      row.yearlyDiscountValue !== null && row.yearlyDiscountValue !== undefined
+        ? Number(row.yearlyDiscountValue)
+        : null,
     max_uses: row.maxUses ?? null,
     times_used: row.timesUsed ?? 0,
     expires_at: row.expiresAt ? new Date(row.expiresAt).toISOString() : null,

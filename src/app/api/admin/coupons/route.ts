@@ -23,6 +23,11 @@ function serializeCoupon(c: any) {
     code: c.code,
     discountType: String(c.discountType || 'percentage').toUpperCase() as 'PERCENTAGE' | 'FIXED',
     discountValue: Number(c.discountValue),
+    applicableCycle: String(c.applicableCycle || 'both').toUpperCase() as 'BOTH' | 'MONTHLY' | 'YEARLY',
+    yearlyDiscountValue:
+      c.yearlyDiscountValue !== null && c.yearlyDiscountValue !== undefined
+        ? Number(c.yearlyDiscountValue)
+        : null,
     maxUses,
     usedCount,
     timesUsed: usedCount,
@@ -90,6 +95,11 @@ export async function POST(request: Request) {
         code: parsed.code,
         discountType: parsed.discountType, // 'percentage' | 'fixed' (matches public.coupons CHECK constraint)
         discountValue: parsed.discountValue,
+        applicableCycle: parsed.applicableCycle,
+        yearlyDiscountValue:
+          parsed.applicableCycle === 'monthly'
+            ? null
+            : parsed.yearlyDiscountValue ?? null,
         maxUses: parsed.maxUses ?? null,
         expiresAt: parsed.expiresAt ? new Date(parsed.expiresAt) : null,
         isActive: parsed.isActive,
@@ -107,6 +117,11 @@ export async function POST(request: Request) {
         code: created.code,
         discountType: parsed.discountType.toUpperCase(),
         discountValue: Number(created.discountValue),
+        applicableCycle: String(created.applicableCycle || 'both').toUpperCase(),
+        yearlyDiscountValue:
+          created.yearlyDiscountValue !== null && created.yearlyDiscountValue !== undefined
+            ? Number(created.yearlyDiscountValue)
+            : null,
         maxUses: created.maxUses,
         expiresAt: created.expiresAt,
         isActive: created.isActive,

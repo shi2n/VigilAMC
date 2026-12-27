@@ -6,6 +6,7 @@ import {
   getAuthoritativeBaseAmount,
   isValidBillingCycle,
   isValidPlanId,
+  resolveEffectiveCouponDiscount,
   type BillingCycle,
   type CouponDiscountType,
   type SubscriptionPlanId,
@@ -25,6 +26,8 @@ interface LockedCouponRow {
   code: string;
   discount_type: string;
   discount_value: string | number;
+  applicable_cycle: string | null;
+  yearly_discount_value: string | number | null;
   max_uses: number | null;
   times_used: number | null;
   expires_at: Date | string | null;
@@ -106,7 +109,7 @@ export async function POST(request: Request) {
     const result = await db.$transaction(async (tx: any) => {
       // Lock the coupon row to prevent concurrent over-redemption beyond max_uses
       const rows = (await tx.$queryRaw`
-        SELECT id::text AS id, code, discount_type, discount_value, max_uses, times_used, expires_at, is_active
+        SELECT id::text AS id, code, discount_type, discount_value, applicable_cycle, yearly_discount_value, max_uses, times_used, expires_at, is_active
         FROM public.coupons
         WHERE code = ${normalizedCode}
         FOR UPDATE
@@ -159,10 +162,31 @@ export async function POST(request: Request) {
         );
       }
 
+      const cycleCheck = resolveEffectiveCouponDiscount(
+        {
+          code: coupon.code,
+          discountValue,
+          applicableCycle: coupon.applicable_cycle,
+          yearlyDiscountValue:
+            coupon.yearly_discount_value !== null && coupon.yearly_discount_value !== undefined
+              ? Number(coupon.yearly_discount_value)
+              : null,
+        },
+        billingCycle
+      );
+
+      if (!cycleCheck.allowed) {
+        throw new RedeemCouponError(
+          cycleCheck.message,
+          400,
+          'COUPON_CYCLE_MISMATCH'
+        );
+      }
+
       const { discountAmount, finalAmount } = calculateCouponDiscount(
         baseAmount,
         discountType as CouponDiscountType,
-        discountValue
+        cycleCheck.effectiveDiscountValue
       );
 
       if (finalAmount > 0) {

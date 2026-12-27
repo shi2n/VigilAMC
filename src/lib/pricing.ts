@@ -136,11 +136,15 @@ export const PLAN_PRICE_MATRIX: Record<
   },
 };
 
+export type CouponBillingScope = 'both' | 'monthly' | 'yearly';
+
 export interface AppliedCouponInfo {
   id?: string;
   code: string;
   discountType: CouponDiscountType;
   discountValue: number;
+  applicableCycle?: CouponBillingScope;
+  yearlyDiscountValue?: number | null;
 }
 
 export interface PrepareCheckoutSuccessResponse {
@@ -185,6 +189,63 @@ export function getAuthoritativeBaseAmount(
   billingCycle: BillingCycle
 ): number {
   return PLAN_PRICE_MATRIX[planId][billingCycle];
+}
+
+export function normalizeCouponBillingScope(value?: string | null): CouponBillingScope {
+  const clean = String(value || 'both').trim().toLowerCase();
+  if (clean === 'monthly') return 'monthly';
+  if (clean === 'yearly' || clean === 'annual') return 'yearly';
+  return 'both';
+}
+
+/**
+ * Checks whether a coupon applies to the selected billing cycle and returns
+ * the effective discount value (supporting distinct Monthly vs. Yearly values).
+ */
+export function resolveEffectiveCouponDiscount(
+  coupon: {
+    code?: string | null;
+    discountValue: number;
+    applicableCycle?: string | null;
+    yearlyDiscountValue?: number | null;
+  },
+  billingCycle: BillingCycle
+):
+  | { allowed: true; effectiveDiscountValue: number; scope: CouponBillingScope }
+  | { allowed: false; message: string; scope: CouponBillingScope } {
+  const scope = normalizeCouponBillingScope(coupon.applicableCycle);
+  const labelCode = coupon.code ? ` "${coupon.code}"` : '';
+
+  if (scope === 'monthly' && billingCycle === 'yearly') {
+    return {
+      allowed: false,
+      scope,
+      message: `Coupon${labelCode} is valid for Monthly plans only. Switch to Monthly billing to apply it.`,
+    };
+  }
+
+  if (scope === 'yearly' && billingCycle === 'monthly') {
+    return {
+      allowed: false,
+      scope,
+      message: `Coupon${labelCode} is valid for Yearly plans only. Switch to Yearly billing to apply it.`,
+    };
+  }
+
+  const yearlyVal =
+    coupon.yearlyDiscountValue !== undefined && coupon.yearlyDiscountValue !== null
+      ? Number(coupon.yearlyDiscountValue)
+      : null;
+
+  if (billingCycle === 'yearly' && yearlyVal !== null && Number.isFinite(yearlyVal) && yearlyVal > 0) {
+    return { allowed: true, effectiveDiscountValue: yearlyVal, scope };
+  }
+
+  return {
+    allowed: true,
+    effectiveDiscountValue: Number(coupon.discountValue),
+    scope,
+  };
 }
 
 /**
