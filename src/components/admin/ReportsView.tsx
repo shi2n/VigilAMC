@@ -25,6 +25,7 @@ import { formatStandardDate } from '@/lib/constants/india';
 import { toDateInputString, calendarDayDiff, fromDbDate, todayCalendarDateString, addCalendarDays, addCalendarMonths, dueChip } from '@/lib/dates';
 import { ClientPortalAdminPanel } from './ClientPortalAdminPanel';
 import { EmailReportModal } from './EmailReportModal';
+import { PlanFeatureGate } from './PlanFeatureGate';
 import { SITE_CONFIG } from '@/lib/siteConfig';
 import { formatBuildingPickerLabel } from '@/lib/buildingUtils';
 import {
@@ -41,6 +42,8 @@ interface ReportsViewProps {
   company?: any;
   equipments?: any[];
   inspections?: any[];
+  subscriptionData?: any;
+  onManageSubscription?: () => void;
   onOpenApprovalsQueue?: () => void;
 }
 
@@ -51,8 +54,21 @@ export function ReportsView({
   company,
   equipments = [],
   inspections = [],
+  subscriptionData,
+  onManageSubscription,
   onOpenApprovalsQueue,
 }: ReportsViewProps) {
+  const isSubscriptionActive = subscriptionData?.subscription?.isActive !== false;
+  const effectiveSubStatus = subscriptionData?.subscription?.effectiveStatus || 'ACTIVE';
+  const currentPlanName = subscriptionData?.plan?.name || 'Basic';
+  const clientPortalAllowed =
+    subscriptionData?.permissions !== undefined
+      ? Boolean(subscriptionData.permissions.clientPortalIncluded)
+      : true;
+  const whatsappReportsAllowed =
+    subscriptionData?.permissions !== undefined
+      ? Number(subscriptionData.permissions.whatsappReportsPerMonth || 0) > 0
+      : true;
   const [mainReportTab, setMainReportTab] = useState<
     'CERTIFICATES' | 'PORTAL'
   >('CERTIFICATES');
@@ -246,11 +262,19 @@ export function ReportsView({
 
   const handleShareWhatsApp = async (b: any) => {
     if (sharingBuildingId) return;
+    if (!whatsappReportsAllowed) {
+      toast.error(
+        !isSubscriptionActive
+          ? `Your subscription is ${effectiveSubStatus.toLowerCase().replace(/_/g, ' ')}. Renew to share WhatsApp reports.`
+          : `WhatsApp report sharing is not included in the ${currentPlanName} plan. Upgrade to Pro (10/mo) or Max (100/mo).`
+      );
+      return;
+    }
     const popup = typeof window !== 'undefined' ? window.open('about:blank', '_blank') : null;
     if (popup) popup.opener = null;
     try {
       setSharingBuildingId(b.id);
-      const res = await fetchWithAuth(`/api/report/${encodeURIComponent(b.id)}/share`, {
+      const res = await fetchWithAuth(`/api/report/${encodeURIComponent(b.id)}/share?channel=whatsapp`, {
         method: 'GET',
       });
       const json = await res.json().catch(() => ({}));
@@ -383,7 +407,19 @@ export function ReportsView({
       </div>
 
       {mainReportTab === 'PORTAL' ? (
-        <ClientPortalAdminPanel clients={clients} buildings={buildings} />
+        clientPortalAllowed ? (
+          <ClientPortalAdminPanel clients={clients} buildings={buildings} />
+        ) : (
+          <PlanFeatureGate
+            featureName="Client Portal & Receipts"
+            description="Give building managers read-only portal access and timestamped Form-B receipt acknowledgements."
+            requiredTierLabel="Pro or Max"
+            currentPlanName={currentPlanName}
+            subscriptionStatus={effectiveSubStatus}
+            isSubscriptionInactive={!isSubscriptionActive}
+            onManageSubscription={onManageSubscription}
+          />
+        )
       ) : (
         <>
           {/* Filter Bar */}

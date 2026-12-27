@@ -113,7 +113,7 @@ export const PLAN_CONFIGS: Record<string, PlanConfig> = {
   },
   ADVANCED: {
     id: 'ADVANCED',
-    name: 'Advanced',
+    name: 'Max',
     tagline: 'For large portfolios and multi-city agencies',
     maxTechnicians: 999999,
     maxTowers: 999999,
@@ -175,11 +175,21 @@ const LEGACY_PLAN_ALIASES: Record<string, CanonicalPlanId> = {
   PRO: 'PRO',
   FOUNDING_MONTHLY: 'PRO',
   FOUNDING_ANNUAL: 'PRO',
+  MAX: 'ADVANCED',
   ADVANCED: 'ADVANCED',
   BIG_AGENCY: 'ADVANCED',
   ENTERPRISE: 'ENTERPRISE',
   CUSTOM: 'ENTERPRISE',
 };
+
+const INACTIVE_SUBSCRIPTION_STATUSES = new Set([
+  'CANCELLED',
+  'EXPIRED',
+  'HALTED',
+  'PAST_DUE',
+  'PENDING',
+  'INACTIVE',
+]);
 
 export function normalizePlanId(planId?: string | null): CanonicalPlanId {
   const key = (planId || 'BASIC').trim().toUpperCase();
@@ -200,7 +210,7 @@ export function isSubscriptionActive(subscription?: {
   }
 
   const rawStatus = String(subscription.status || 'ACTIVE').toUpperCase();
-  if (rawStatus === 'CANCELLED' || rawStatus === 'EXPIRED') {
+  if (INACTIVE_SUBSCRIPTION_STATUSES.has(rawStatus)) {
     return { active: false, effectiveStatus: rawStatus, expiredByDate: false };
   }
 
@@ -338,25 +348,168 @@ export async function getAgencySubscriptionAndUsage(organizationId: string) {
 export async function checkPlanFeatureAccess(
   organizationId: string,
   feature: keyof PlanPermissions
-): Promise<{ allowed: boolean; message?: string; planName: string }> {
+): Promise<{
+  allowed: boolean;
+  message?: string;
+  code?: 'SUBSCRIPTION_INACTIVE' | 'PLAN_FEATURE_LOCKED';
+  effectiveStatus?: string;
+  planName: string;
+}> {
   const { subscription, plan, permissions } = await getAgencySubscriptionAndUsage(organizationId);
   if (!subscription.isActive) {
+    const statusLabel = subscription.effectiveStatus.toLowerCase().replace(/_/g, ' ');
     return {
       allowed: false,
-      message: `Your subscription is ${subscription.effectiveStatus.toLowerCase()}. Renew or upgrade your plan to access this feature.`,
+      code: 'SUBSCRIPTION_INACTIVE',
+      effectiveStatus: subscription.effectiveStatus,
+      message: `Your subscription is ${statusLabel}. Renew or reactivate your plan to access this feature.`,
       planName: plan.name,
     };
   }
   const value = permissions[feature];
   const allowed = typeof value === 'boolean' ? value : value > 0;
   if (!allowed) {
+    const featureLabelMap: Record<keyof PlanPermissions, string> = {
+      messagingIncluded: 'In-App Messaging',
+      clientPortalIncluded: 'Client Portal',
+      emailReportsPerMonth: 'Email Reports',
+      whatsappReportsPerMonth: 'WhatsApp Reports',
+      bulkExcelImport: 'Bulk Excel Import',
+      customBranding: 'Custom Branding',
+    };
     return {
       allowed: false,
-      message: `Your current ${plan.name} plan does not include this feature. Upgrade your plan to enable it.`,
+      code: 'PLAN_FEATURE_LOCKED',
+      effectiveStatus: subscription.effectiveStatus,
+      message: `${featureLabelMap[feature]} is not included in your ${plan.name} plan. Upgrade to Pro or Max to unlock it.`,
       planName: plan.name,
     };
   }
-  return { allowed: true, planName: plan.name };
+  return { allowed: true, effectiveStatus: subscription.effectiveStatus, planName: plan.name };
+}
+
+export async function checkActiveSubscriptionForWrite(
+  organizationId: string,
+  actionLabel = 'perform this action'
+): Promise<{
+  allowed: boolean;
+  message?: string;
+  code?: 'SUBSCRIPTION_INACTIVE';
+  effectiveStatus: string;
+  planName: string;
+}> {
+  const { subscription, plan } = await getAgencySubscriptionAndUsage(organizationId);
+  if (!subscription.isActive) {
+    const statusLabel = subscription.effectiveStatus.toLowerCase().replace(/_/g, ' ');
+    return {
+      allowed: false,
+      code: 'SUBSCRIPTION_INACTIVE',
+      effectiveStatus: subscription.effectiveStatus,
+      planName: plan.name,
+      message: `Your subscription is ${statusLabel}. Renew or reactivate your plan to ${actionLabel}.`,
+    };
+  }
+  return {
+    allowed: true,
+    effectiveStatus: subscription.effectiveStatus,
+    planName: plan.name,
+  };
+}
+
+export async function checkMonthlyReportQuota(
+  organizationId: string,
+  channel: 'email' | 'whatsapp'
+): Promise<{
+  allowed: boolean;
+  code?: 'SUBSCRIPTION_INACTIVE' | 'PLAN_FEATURE_LOCKED' | 'PLAN_QUOTA_EXCEEDED';
+  message?: string;
+  used: number;
+  max: number;
+  planName: string;
+  effectiveStatus: string;
+}> {
+  const { subscription, plan, permissions } = await getAgencySubscriptionAndUsage(organizationId);
+  if (!subscription.isActive) {
+    const statusLabel = subscription.effectiveStatus.toLowerCase().replace(/_/g, ' ');
+    return {
+      allowed: false,
+      code: 'SUBSCRIPTION_INACTIVE',
+      message: `Your subscription is ${statusLabel}. Renew or reactivate your plan to send ${channel === 'whatsapp' ? 'WhatsApp' : 'email'} reports.`,
+      used: 0,
+      max: 0,
+      planName: plan.name,
+      effectiveStatus: subscription.effectiveStatus,
+    };
+  }
+
+  const max =
+    channel === 'whatsapp'
+      ? permissions.whatsappReportsPerMonth
+      : permissions.emailReportsPerMonth;
+
+  if (max <= 0) {
+    return {
+      allowed: false,
+      code: 'PLAN_FEATURE_LOCKED',
+      message:
+        channel === 'whatsapp'
+          ? `WhatsApp report sharing is not included in the ${plan.name} plan. Upgrade to Pro (10/month) or Max (100/month) to unlock it.`
+          : `Email reports are not included in your ${plan.name} plan. Upgrade to unlock email reports.`,
+      used: 0,
+      max: 0,
+      planName: plan.name,
+      effectiveStatus: subscription.effectiveStatus,
+    };
+  }
+
+  const now = new Date();
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0));
+
+  const used =
+    channel === 'whatsapp'
+      ? await (db as any).activityLog
+          .count({
+            where: {
+              organizationId,
+              action: 'REPORT_WHATSAPP_SHARED',
+              createdAt: { gte: monthStart },
+            },
+          })
+          .catch(() => 0)
+      : await (db as any).emailLog
+          .count({
+            where: {
+              organizationId,
+              sentAt: { gte: monthStart },
+            },
+          })
+          .catch(() => 0);
+
+  if (used >= max) {
+    const nextTierHint =
+      plan.id === 'BASIC'
+        ? 'Upgrade to Pro or Max for higher monthly limits.'
+        : plan.id === 'PRO'
+        ? 'Upgrade to Max for higher monthly limits.'
+        : 'Contact support to increase your monthly quota.';
+    return {
+      allowed: false,
+      code: 'PLAN_QUOTA_EXCEEDED',
+      message: `Monthly ${channel === 'whatsapp' ? 'WhatsApp' : 'email'} report limit reached (${used}/${max} on ${plan.name}). ${nextTierHint}`,
+      used,
+      max,
+      planName: plan.name,
+      effectiveStatus: subscription.effectiveStatus,
+    };
+  }
+
+  return {
+    allowed: true,
+    used,
+    max,
+    planName: plan.name,
+    effectiveStatus: subscription.effectiveStatus,
+  };
 }
 
 export async function checkPlanLimit(

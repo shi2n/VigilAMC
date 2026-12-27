@@ -9,6 +9,7 @@ import {
   AgencyMessagesPanel,
   readCachedAgencyThreads,
 } from '@/components/messaging/AgencyMessagesPanel';
+import { PlanFeatureGate } from '@/components/admin/PlanFeatureGate';
 
 export default function DashboardMessagesPage() {
   const router = useRouter();
@@ -24,6 +25,13 @@ export default function DashboardMessagesPage() {
   const [userProfile, setUserProfile] = useState<any>(initialCache?.profile || null);
   const [userEmail, setUserEmail] = useState<string>(initialCache?.profile?.email || '');
   const [totalUnread, setTotalUnread] = useState<number>(initialCache?.totalUnread ?? 0);
+  const [planCheckDone, setPlanCheckDone] = useState<boolean>(false);
+  const [messagingAllowed, setMessagingAllowed] = useState<boolean>(false);
+  const [planMeta, setPlanMeta] = useState<{
+    planName: string;
+    effectiveStatus: string;
+    isActive: boolean;
+  }>({ planName: 'Basic', effectiveStatus: 'ACTIVE', isActive: true });
 
   useEffect(() => {
     document.documentElement.classList.remove('dark');
@@ -31,6 +39,29 @@ export default function DashboardMessagesPage() {
       const saved = localStorage.getItem('vigilamc_admin_language');
       if (saved) setCurrentLanguage(saved);
     } catch {}
+
+    let active = true;
+    fetch('/api/admin/subscription', { credentials: 'include', cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active) return;
+        if (json) {
+          setMessagingAllowed(Boolean(json.permissions?.messagingIncluded));
+          setPlanMeta({
+            planName: json.plan?.name || 'Basic',
+            effectiveStatus: json.subscription?.effectiveStatus || json.subscription?.status || 'ACTIVE',
+            isActive: json.subscription?.isActive !== false,
+          });
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setPlanCheckDone(true);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleMetaLoaded = useCallback(
@@ -87,18 +118,39 @@ export default function DashboardMessagesPage() {
         userProfile={userProfile}
         onLogout={handleLogout}
         unreadMessagesCount={totalUnread}
+        lockedTabs={
+          planCheckDone && !messagingAllowed
+            ? { MESSAGES: !planMeta.isActive ? 'Locked' : 'Pro' }
+            : undefined
+        }
         currentLanguage={currentLanguage}
         t={adminT}
       />
 
-      <main className="flex-1 min-w-0 h-full flex flex-col bg-white">
-        <AgencyMessagesPanel
-          embedded={false}
-          language={currentLanguage}
-          onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
-          onUnreadCountChange={setTotalUnread}
-          onMetaLoaded={handleMetaLoaded}
-        />
+      <main className="flex-1 min-w-0 h-full flex flex-col bg-white overflow-y-auto p-4 sm:p-6">
+        {!planCheckDone ? (
+          <div className="flex-1 flex items-center justify-center text-xs font-semibold text-[#44403C]">
+            Checking subscription entitlements...
+          </div>
+        ) : messagingAllowed ? (
+          <AgencyMessagesPanel
+            embedded={false}
+            language={currentLanguage}
+            onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+            onUnreadCountChange={setTotalUnread}
+            onMetaLoaded={handleMetaLoaded}
+          />
+        ) : (
+          <PlanFeatureGate
+            featureName="In-App Team Messaging"
+            description="Coordinate directly with field technicians, share inspection photos, and broadcast site updates inside VigilAMC."
+            requiredTierLabel="Pro or Max"
+            currentPlanName={planMeta.planName}
+            subscriptionStatus={planMeta.effectiveStatus}
+            isSubscriptionInactive={!planMeta.isActive}
+            onManageSubscription={() => router.push('/dashboard?tab=SETTINGS')}
+          />
+        )}
       </main>
     </div>
   );

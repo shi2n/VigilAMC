@@ -91,6 +91,77 @@ export function getRazorpayPlanIdForTier(
   return entry.value;
 }
 
+/**
+ * Reverse-maps an incoming Razorpay `plan_id` (e.g. from webhook or fetched subscription)
+ * to our internal `(tier, billingCycle)` strictly via the 6 `RAZORPAY_PLAN_*` env vars.
+ * Zero plan IDs are hardcoded anywhere.
+ */
+export function resolveRazorpayPlanId(
+  planId: string | null | undefined
+): {
+  tier: RazorpaySubscriptionTier;
+  billingCycle: RazorpaySubscriptionBillingCycle;
+  envName: string;
+} | null {
+  const trimmed = String(planId || '').trim();
+  if (!trimmed) return null;
+
+  const candidates: Array<{
+    tier: RazorpaySubscriptionTier;
+    billingCycle: RazorpaySubscriptionBillingCycle;
+    envName: string;
+    value: string;
+  }> = [
+    { tier: 'basic', billingCycle: 'monthly', envName: 'RAZORPAY_PLAN_BASIC', value: (process.env.RAZORPAY_PLAN_BASIC || '').trim() },
+    { tier: 'basic', billingCycle: 'yearly', envName: 'RAZORPAY_PLAN_BASIC_YEARLY', value: (process.env.RAZORPAY_PLAN_BASIC_YEARLY || '').trim() },
+    { tier: 'pro', billingCycle: 'monthly', envName: 'RAZORPAY_PLAN_PRO', value: (process.env.RAZORPAY_PLAN_PRO || '').trim() },
+    { tier: 'pro', billingCycle: 'yearly', envName: 'RAZORPAY_PLAN_PRO_YEARLY', value: (process.env.RAZORPAY_PLAN_PRO_YEARLY || '').trim() },
+    { tier: 'max', billingCycle: 'monthly', envName: 'RAZORPAY_PLAN_MAX', value: (process.env.RAZORPAY_PLAN_MAX || '').trim() },
+    { tier: 'max', billingCycle: 'yearly', envName: 'RAZORPAY_PLAN_MAX_YEARLY', value: (process.env.RAZORPAY_PLAN_MAX_YEARLY || '').trim() },
+  ];
+
+  for (const c of candidates) {
+    if (c.value && c.value === trimmed) {
+      return { tier: c.tier, billingCycle: c.billingCycle, envName: c.envName };
+    }
+  }
+  return null;
+}
+
+/**
+ * Extracts safe, non-secret diagnostic details from Razorpay SDK / server errors
+ * for structured server logging and clear HTTP responses.
+ */
+export function formatSafeRazorpayError(error: unknown): {
+  statusCode: number;
+  code: string | null;
+  description: string;
+  isConfigError: boolean;
+} {
+  const err = error as Record<string, any> | null;
+  const message = error instanceof Error ? error.message : String(error || 'Unknown Razorpay error');
+  const isConfigError = /^RAZORPAY_(PLAN|CONFIG|WEBHOOK_SECRET)_MISSING/.test(message);
+
+  const rawStatus = Number(err?.statusCode || err?.error?.statusCode || 0);
+  const code =
+    typeof err?.error?.code === 'string'
+      ? err.error.code
+      : typeof err?.code === 'string'
+      ? err.code
+      : null;
+  const description =
+    typeof err?.error?.description === 'string' && err.error.description.trim()
+      ? err.error.description.trim()
+      : message;
+
+  return {
+    statusCode: rawStatus >= 400 && rawStatus < 600 ? rawStatus : isConfigError ? 503 : 502,
+    code,
+    description,
+    isConfigError,
+  };
+}
+
 export function getRazorpayConfig(): RazorpayConfig {
   const keyId = (process.env.RAZORPAY_KEY_ID || '').trim();
   const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();

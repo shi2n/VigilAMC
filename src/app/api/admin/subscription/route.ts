@@ -10,12 +10,13 @@ export async function GET(request: Request) {
     const auth = await requireAdmin(request);
     const organizationId = auth.organization.id;
 
-    const { subscription, plan, usage } = await getAgencySubscriptionAndUsage(organizationId);
+    const { subscription, plan, permissions, usage } = await getAgencySubscriptionAndUsage(organizationId);
 
     return NextResponse.json({
       success: true,
       subscription,
       plan,
+      permissions,
       usage,
       availablePlans: Object.values(PLAN_CONFIGS),
     });
@@ -34,7 +35,9 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { plan: targetPlanId, billingCycle = 'MONTHLY' } = body;
 
-    const normalizedPlan = (targetPlanId || '').toUpperCase();
+    const normalizedPlan = (targetPlanId || '').toUpperCase() === 'MAX'
+      ? 'ADVANCED'
+      : (targetPlanId || '').toUpperCase();
     if (!PLAN_CONFIGS[normalizedPlan]) {
       return NextResponse.json(
         { error: `Invalid plan specified. Valid plans are: ${Object.keys(PLAN_CONFIGS).join(', ')}` },
@@ -45,9 +48,16 @@ export async function POST(request: Request) {
     const targetConfig = PLAN_CONFIGS[normalizedPlan];
     const { subscription: currentSub, usage } = await getAgencySubscriptionAndUsage(organizationId);
 
+    const planRank: Record<string, number> = {
+      FREE: 0,
+      BASIC: 1,
+      PRO: 2,
+      ADVANCED: 3,
+      ENTERPRISE: 4,
+    };
     const isDowngrade =
-      (currentSub.plan === 'ENTERPRISE' && (normalizedPlan === 'PRO' || normalizedPlan === 'BASIC')) ||
-      (currentSub.plan === 'PRO' && normalizedPlan === 'BASIC');
+      Boolean(currentSub.isActive) &&
+      (planRank[currentSub.plan] ?? 1) > (planRank[normalizedPlan] ?? 1);
 
     const calculatedAmount =
       billingCycle === 'ANNUAL' ? targetConfig.priceAnnualMonthly : targetConfig.priceMonthly;

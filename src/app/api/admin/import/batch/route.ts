@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { requireAdmin, logAuditActivity } from '@/lib/auth';
+import { checkPlanFeatureAccess, checkPlanLimit } from '@/lib/plans';
 import { ImportType, DuplicateStrategy } from '@/lib/excelImport';
 import { logEquipmentHistory } from '@/lib/equipmentHistory';
 import {
@@ -66,6 +67,63 @@ export async function POST(request: Request) {
         { error: `Batch size exceeds maximum limit of ${MAX_BATCH_ROWS} rows per request.` },
         { status: 400 }
       );
+    }
+
+    // Enforce active subscription + Bulk Excel Import entitlement + tier capacity limits
+    const importAccess = await checkPlanFeatureAccess(organizationId, 'bulkExcelImport');
+    if (!importAccess.allowed) {
+      return NextResponse.json(
+        {
+          error: importAccess.message,
+          code: importAccess.code || 'PLAN_FEATURE_LOCKED',
+          planName: importAccess.planName,
+        },
+        { status: 403 }
+      );
+    }
+
+    if (type === 'BUILDINGS' && rows.length > 0) {
+      const limitCheck = await checkPlanLimit(organizationId, 'towers', rows.length);
+      if (!limitCheck.allowed) {
+        return NextResponse.json(
+          {
+            error: limitCheck.message,
+            code: 'PLAN_LIMIT_EXCEEDED',
+            current: limitCheck.current,
+            max: limitCheck.max,
+            planName: limitCheck.planName,
+          },
+          { status: 403 }
+        );
+      }
+    } else if (type === 'FIRE_ASSETS' && rows.length > 0) {
+      const limitCheck = await checkPlanLimit(organizationId, 'assets', rows.length);
+      if (!limitCheck.allowed) {
+        return NextResponse.json(
+          {
+            error: limitCheck.message,
+            code: 'PLAN_LIMIT_EXCEEDED',
+            current: limitCheck.current,
+            max: limitCheck.max,
+            planName: limitCheck.planName,
+          },
+          { status: 403 }
+        );
+      }
+    } else if (type === 'TECHNICIANS' && rows.length > 0) {
+      const limitCheck = await checkPlanLimit(organizationId, 'technicians', rows.length);
+      if (!limitCheck.allowed) {
+        return NextResponse.json(
+          {
+            error: limitCheck.message,
+            code: 'PLAN_LIMIT_EXCEEDED',
+            current: limitCheck.current,
+            max: limitCheck.max,
+            planName: limitCheck.planName,
+          },
+          { status: 403 }
+        );
+      }
     }
 
     let importedCount = 0;

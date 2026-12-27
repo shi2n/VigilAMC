@@ -17,6 +17,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   MessageSquare,
+  Lock,
 } from 'lucide-react';
 import Link from 'next/link';
 import { AdminDictionary } from '@/lib/i18n/admin';
@@ -55,6 +56,7 @@ interface AdminSidebarProps {
   onLogout: () => void;
   openRepairsCount?: number;
   unreadMessagesCount?: number;
+  lockedTabs?: Partial<Record<AdminNavTab, string>>;
   currentLanguage?: string;
   isDarkMode?: boolean;
   onToggleDarkMode?: () => void;
@@ -74,6 +76,7 @@ export function AdminSidebar({
   onLogout,
   openRepairsCount = 0,
   unreadMessagesCount = 0,
+  lockedTabs,
   currentLanguage,
   t,
 }: AdminSidebarProps) {
@@ -146,11 +149,25 @@ export function AdminSidebar({
       id: 'MESSAGES',
       label: msgT.navMessages,
       icon: MessageSquare,
-      badge: unreadMessagesCount > 0 ? unreadMessagesCount : undefined,
-      badgeColor: 'bg-[#C2410C] text-white',
+      badge: lockedTabs?.MESSAGES
+        ? lockedTabs.MESSAGES
+        : unreadMessagesCount > 0
+        ? unreadMessagesCount
+        : undefined,
+      badgeColor: lockedTabs?.MESSAGES
+        ? 'bg-[#FFF0E6] text-[#C2410C] border border-[#FED7AA]'
+        : 'bg-[#C2410C] text-white',
     },
     { id: 'REPORTS', label: t?.navReports || 'Reports', icon: FileText },
-    { id: 'CLIENT_PORTAL', label: t?.portalNavTab || 'Client Portal', icon: ShieldCheck },
+    {
+      id: 'CLIENT_PORTAL',
+      label: t?.portalNavTab || 'Client Portal',
+      icon: ShieldCheck,
+      badge: lockedTabs?.CLIENT_PORTAL ? lockedTabs.CLIENT_PORTAL : undefined,
+      badgeColor: lockedTabs?.CLIENT_PORTAL
+        ? 'bg-[#FFF0E6] text-[#C2410C] border border-[#FED7AA]'
+        : undefined,
+    },
     {
       id: 'SETTINGS',
       label: t?.navSettings || 'Settings',
@@ -278,12 +295,19 @@ export function AdminSidebar({
               {/* Badge when expanded */}
               {!collapsed && item.badge && (
                 <span
-                  data-testid={item.id === 'MESSAGES' ? 'sidebar-messages-unread-badge' : undefined}
-                  className={`relative z-10 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${
+                  data-testid={
+                    lockedTabs?.[item.id]
+                      ? `sidebar-lock-badge-${item.id.toLowerCase()}`
+                      : item.id === 'MESSAGES'
+                      ? 'sidebar-messages-unread-badge'
+                      : undefined
+                  }
+                  className={`relative z-10 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${
                     item.badgeColor || 'bg-[#FFF0E6] text-[#C2410C]'
                   }`}
                 >
-                  {item.badge}
+                  {lockedTabs?.[item.id] && <Lock className="w-2.5 h-2.5" aria-hidden="true" />}
+                  <span>{item.badge}</span>
                 </span>
               )}
 

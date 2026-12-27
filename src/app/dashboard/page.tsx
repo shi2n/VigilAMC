@@ -78,6 +78,10 @@ import {
   AgencyMessagesPanel,
   prefetchAgencyMessageThreads,
 } from '@/components/messaging/AgencyMessagesPanel';
+import {
+  PlanFeatureGate,
+  SubscriptionStatusBanner,
+} from '@/components/admin/PlanFeatureGate';
 
 const DashboardOverview = dynamic(
   () => import('@/components/admin/DashboardOverview').then((m) => m.DashboardOverview),
@@ -281,10 +285,22 @@ export default function AdminDashboardPage() {
     ensureMessageSoundHookRegistered();
   }, []);
 
+  // Subscription state (declared before messaging effect so Basic/Inactive plans skip messaging polls cleanly)
+  const [subscriptionData, setSubscriptionData] = useState<any>(null);
+  const subscriptionIsActive = subscriptionData?.subscription?.isActive !== false;
+  const effectiveSubStatus: string = subscriptionData?.subscription?.effectiveStatus || 'ACTIVE';
+  const currentPlanName: string = subscriptionData?.plan?.name || 'Basic';
+  const messagingAllowed = subscriptionData?.permissions?.messagingIncluded === true;
+  const clientPortalAllowed =
+    subscriptionData?.permissions !== undefined
+      ? Boolean(subscriptionData.permissions.clientPortalIncluded)
+      : true;
+
   // Live Unread Messages Badge + Realtime subscription for sidebar
   const [unreadMessagesCount, setUnreadMessagesCount] = useState<number>(0);
 
   const fetchUnreadMessages = useCallback(async () => {
+    if (!messagingAllowed) return;
     try {
       const res = await fetch('/api/messages/unread', { credentials: 'include', cache: 'no-store' });
       if (res.ok) {
@@ -294,11 +310,14 @@ export default function AdminDashboardPage() {
     } catch {
       // Non-fatal badge poll
     }
-  }, []);
+  }, [messagingAllowed]);
 
   useEffect(() => {
     const orgId = data?.profile?.organizationId || data?.organization?.id || data?.company?.id;
-    if (!orgId) return;
+    if (!orgId || !messagingAllowed) {
+      setUnreadMessagesCount(0);
+      return;
+    }
     // Warm the full threads cache + unread badge in a single fast request so Messages opens instantly
     prefetchAgencyMessageThreads()
       .then((payload) => {
@@ -342,7 +361,7 @@ export default function AdminDashboardPage() {
     return () => {
       handle.unsubscribe().catch(() => null);
     };
-  }, [data?.profile?.organizationId, data?.organization?.id, data?.company?.id, fetchUnreadMessages, currentLanguage]);
+  }, [data?.profile?.organizationId, data?.organization?.id, data?.company?.id, messagingAllowed, fetchUnreadMessages, currentLanguage]);
 
   // Authenticated Admin Navigation Tab (6 Core Groups)
   const [activeTab, setActiveTab] = useState<AdminNavTab>('OVERVIEW');
@@ -362,7 +381,6 @@ export default function AdminDashboardPage() {
   const [isSubmittingBuilding, setIsSubmittingBuilding] = useState(false);
   const [isSubmittingEquip, setIsSubmittingEquip] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [subscriptionData, setSubscriptionData] = useState<any>(null);
 
   // Export Modal Dialog State
   const [exportModalOpen, setExportModalOpen] = useState(false);
@@ -1978,7 +1996,7 @@ export default function AdminDashboardPage() {
           setMobileSidebarOpen(false);
         }}
         onHoverTab={(tab) => {
-          if (tab === 'MESSAGES') {
+          if (tab === 'MESSAGES' && messagingAllowed) {
             void prefetchAgencyMessageThreads();
           }
         }}
@@ -1990,12 +2008,31 @@ export default function AdminDashboardPage() {
         onLogout={handleLogout}
         openRepairsCount={liveOpenRepairsCount}
         unreadMessagesCount={unreadMessagesCount}
+        lockedTabs={
+          subscriptionData
+            ? {
+                ...(!messagingAllowed
+                  ? { MESSAGES: !subscriptionIsActive ? 'Locked' : 'Pro' }
+                  : {}),
+                ...(!clientPortalAllowed
+                  ? { CLIENT_PORTAL: !subscriptionIsActive ? 'Locked' : 'Pro' }
+                  : {}),
+              }
+            : undefined
+        }
         currentLanguage={currentLanguage}
         t={t}
       />
 
       {/* Main Content Area */}
       <main ref={mainRef} className="flex-1 min-w-0 h-full p-4 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 overflow-y-auto">
+        {subscriptionData?.subscription && !subscriptionIsActive && (
+          <SubscriptionStatusBanner
+            effectiveStatus={effectiveSubStatus}
+            planName={currentPlanName}
+            onManageSubscription={() => handleOpenTab('SETTINGS')}
+          />
+        )}
         
         {/* Top Header Bar permanently mounted */}
         <div data-testid="dashboard-glass-topbar" className="relative z-40 glass-panel-dense rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 flex items-center justify-between gap-3 min-w-0">
@@ -2635,6 +2672,8 @@ export default function AdminDashboardPage() {
                   company={company}
                   equipments={equipmentsList}
                   inspections={inspectionsList}
+                  subscriptionData={subscriptionData}
+                  onManageSubscription={() => handleOpenTab('SETTINGS')}
                   onOpenApprovalsQueue={() => {
                     handleOpenTab('INSPECTIONS_WORK');
                     setInspectionsWorkSubTab('APPROVALS');
@@ -2648,10 +2687,22 @@ export default function AdminDashboardPage() {
             ========================================================================= */}
             {tab.id === 'CLIENT_PORTAL' && (
               <div className="space-y-4">
-                <ClientPortalAdminPanel
-                  clients={clientsList}
-                  buildings={buildings}
-                />
+                {clientPortalAllowed ? (
+                  <ClientPortalAdminPanel
+                    clients={clientsList}
+                    buildings={buildings}
+                  />
+                ) : (
+                  <PlanFeatureGate
+                    featureName="Client Portal & Receipts"
+                    description="Give building managers read-only portal access and timestamped Form-B receipt acknowledgements."
+                    requiredTierLabel="Pro or Max"
+                    currentPlanName={currentPlanName}
+                    subscriptionStatus={effectiveSubStatus}
+                    isSubscriptionInactive={!subscriptionIsActive}
+                    onManageSubscription={() => handleOpenTab('SETTINGS')}
+                  />
+                )}
               </div>
             )}
 
@@ -2659,14 +2710,26 @@ export default function AdminDashboardPage() {
                 GROUP 5B: MESSAGES (Embedded Zero-Latency Chat Workspace)
             ========================================================================= */}
             {tab.id === 'MESSAGES' && (
-              <AgencyMessagesPanel
-                embedded
-                initialOrgId={data?.profile?.organizationId || data?.organization?.id || data?.company?.id || ''}
-                initialOrgName={company?.name || data?.organization?.name || ''}
-                initialTechnicians={techniciansList}
-                language={currentLanguage}
-                onUnreadCountChange={setUnreadMessagesCount}
-              />
+              messagingAllowed ? (
+                <AgencyMessagesPanel
+                  embedded
+                  initialOrgId={data?.profile?.organizationId || data?.organization?.id || data?.company?.id || ''}
+                  initialOrgName={company?.name || data?.organization?.name || ''}
+                  initialTechnicians={techniciansList}
+                  language={currentLanguage}
+                  onUnreadCountChange={setUnreadMessagesCount}
+                />
+              ) : (
+                <PlanFeatureGate
+                  featureName="In-App Team Messaging"
+                  description="Coordinate directly with field technicians, share inspection photos, and broadcast site updates inside VigilAMC."
+                  requiredTierLabel="Pro or Max"
+                  currentPlanName={currentPlanName}
+                  subscriptionStatus={effectiveSubStatus}
+                  isSubscriptionInactive={!subscriptionIsActive}
+                  onManageSubscription={() => handleOpenTab('SETTINGS')}
+                />
+              )
             )}
 
             {/* =========================================================================

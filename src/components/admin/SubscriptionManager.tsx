@@ -17,7 +17,8 @@ import {
 } from 'lucide-react';
 import { PlanConfig } from '@/lib/plans';
 import { useWebPurchaseAllowed } from '@/lib/native/nativeBridge';
-import { startRazorpayCheckout } from '@/lib/razorpayClient';
+import { startRazorpaySubscriptionCheckout } from '@/lib/razorpayClient';
+import { formatInr, getAuthoritativeBaseAmount, type SubscriptionPlanId } from '@/lib/pricing';
 
 interface SubscriptionManagerProps {
   showToast: (msg: string) => void;
@@ -56,31 +57,45 @@ export function SubscriptionManager({ showToast, onPlanChanged }: SubscriptionMa
 
   const handleSelectPlan = async (targetPlan: PlanConfig) => {
     const currentPlanId = subData?.subscription?.plan || 'BASIC';
-    if (targetPlan.id === currentPlanId) return;
+    const isSubCurrentlyActive = subData?.subscription?.isActive !== false;
+    if (targetPlan.id === currentPlanId && isSubCurrentlyActive) return;
 
-    // Check if downgrade
+    const planRank: Record<string, number> = {
+      FREE: 0,
+      BASIC: 1,
+      PRO: 2,
+      ADVANCED: 3,
+      ENTERPRISE: 4,
+    };
     const isDowngrade =
-      (currentPlanId === 'ENTERPRISE' && (targetPlan.id === 'PRO' || targetPlan.id === 'BASIC')) ||
-      (currentPlanId === 'PRO' && targetPlan.id === 'BASIC');
+      isSubCurrentlyActive &&
+      (planRank[currentPlanId] ?? 1) > (planRank[targetPlan.id] ?? 1);
 
     if (isDowngrade) {
       setConfirmDowngradePlan(targetPlan);
       return;
     }
 
-    const payableAmount =
-      billingCycle === 'ANNUAL' ? targetPlan.priceAnnualMonthly * 12 : targetPlan.priceMonthly;
+    const cycleKey = billingCycle === 'ANNUAL' ? 'yearly' : 'monthly';
+    const tierKey =
+      targetPlan.id === 'BASIC'
+        ? 'basic'
+        : targetPlan.id === 'PRO'
+        ? 'pro'
+        : targetPlan.id === 'ADVANCED'
+        ? 'max'
+        : null;
 
-    if (payableAmount > 0) {
+    if (tierKey) {
       setUpdatingPlan(targetPlan.id);
-      await startRazorpayCheckout({
-        planId: targetPlan.id.toLowerCase(),
-        billingCycle: billingCycle === 'ANNUAL' ? 'yearly' : 'monthly',
-        description: `VigilAMC ${targetPlan.name} (${billingCycle === 'ANNUAL' ? 'Annual' : 'Monthly'})`,
+      await startRazorpaySubscriptionCheckout({
+        tier: tierKey,
+        billingCycle: cycleKey,
+        description: `VigilAMC ${targetPlan.name} (${cycleKey === 'yearly' ? 'Yearly' : 'Monthly'})`,
         onSuccess: (result) => {
           setUpdatingPlan(null);
           showToast(
-            `Payment verified (${result.payment_id}). Switched to ${targetPlan.name} (${billingCycle}).`
+            `Subscription verified (${result.payment_id}). Switched to ${targetPlan.name} (${cycleKey}).`
           );
           fetchSubscription();
           if (onPlanChanged) onPlanChanged();
@@ -91,7 +106,7 @@ export function SubscriptionManager({ showToast, onPlanChanged }: SubscriptionMa
         },
         onDismiss: () => {
           setUpdatingPlan(null);
-          showToast('Payment cancelled. Your current plan was not changed.');
+          showToast('Checkout dismissed. Your current plan was not changed.');
         },
       });
       return;
@@ -156,8 +171,14 @@ export function SubscriptionManager({ showToast, onPlanChanged }: SubscriptionMa
               <span className="text-xs uppercase font-extrabold tracking-widest text-[#C2410C] bg-[#FFF0E6] px-3 py-1 rounded-full border border-[#C2410C]/30">
                 Current Agency Subscription
               </span>
-              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
-                {subscription?.status || 'ACTIVE'}
+              <span
+                className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${
+                  subscription?.isActive === false
+                    ? 'bg-red-100 text-red-800 border-red-300'
+                    : 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                }`}
+              >
+                {subscription?.effectiveStatus || subscription?.status || 'ACTIVE'}
               </span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-black text-[#1C1917] tracking-tight">
@@ -319,9 +340,17 @@ export function SubscriptionManager({ showToast, onPlanChanged }: SubscriptionMa
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
-          {availablePlans.map((p: any) => {
-            const isCurrent = (subscription?.plan || 'BASIC') === p.id;
-            const price = billingCycle === 'ANNUAL' ? p.priceAnnualMonthly : p.priceMonthly;
+          {availablePlans
+            .filter((p: any) => ['BASIC', 'PRO', 'ADVANCED'].includes(p.id))
+            .map((p: any) => {
+            const isCurrent =
+              (subscription?.plan || 'BASIC') === p.id && subscription?.isActive !== false;
+            const pricingPlanId: SubscriptionPlanId =
+              p.id === 'BASIC' ? 'basic' : p.id === 'PRO' ? 'pro' : 'advanced';
+            const displayPrice = getAuthoritativeBaseAmount(
+              pricingPlanId,
+              billingCycle === 'ANNUAL' ? 'yearly' : 'monthly'
+            );
             const isPro = p.id === 'PRO';
 
             return (
@@ -355,12 +384,16 @@ export function SubscriptionManager({ showToast, onPlanChanged }: SubscriptionMa
 
                   <div className="pt-2 flex items-baseline gap-1">
                     <span className="text-3xl font-black text-[#1C1917] tabular-nums tracking-tight">
-                      ₹{price.toLocaleString('en-IN')}
+                      {formatInr(displayPrice)}
                     </span>
-                    <span className="text-xs text-slate-500 font-semibold">/ month</span>
+                    <span className="text-xs text-slate-500 font-semibold">
+                      / {billingCycle === 'ANNUAL' ? 'year' : 'month'}
+                    </span>
                   </div>
                   <p className="text-[11px] text-slate-500">
-                    {billingCycle === 'ANNUAL' ? 'Billed annually (Save 20%)' : 'Billed month-to-month'}
+                    {billingCycle === 'ANNUAL'
+                      ? `${formatInr(p.priceAnnualMonthly)}/month equivalent, billed yearly`
+                      : 'Billed month-to-month'}
                   </p>
 
                   <div className="pt-4 border-t border-slate-100 space-y-2.5 text-xs text-slate-700">

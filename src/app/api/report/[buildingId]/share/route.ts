@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { getCurrentUser } from '@/lib/auth';
+import { getCurrentUser, logAuditActivity } from '@/lib/auth';
 import { getPortalActor } from '@/lib/portalSession';
 import { isFounderOwner } from '@/lib/founderAuth';
 import { getBaseUrl } from '@/lib/siteConfig';
+import { checkActiveSubscriptionForWrite, checkMonthlyReportQuota } from '@/lib/plans';
 import {
   buildSharedReportUrls,
   signReportShareToken,
@@ -61,11 +62,58 @@ export async function GET(
     const url = new URL(request.url);
     const reportType = url.searchParams.get('reportType');
     const jurisdiction = url.searchParams.get('jurisdiction');
+    const channel = (url.searchParams.get('channel') || '').trim().toLowerCase();
+
+    if (auth && building.organizationId) {
+      if (channel === 'whatsapp') {
+        const waQuota = await checkMonthlyReportQuota(building.organizationId, 'whatsapp');
+        if (!waQuota.allowed) {
+          return NextResponse.json(
+            {
+              error: waQuota.message,
+              code: waQuota.code || 'PLAN_FEATURE_LOCKED',
+              used: waQuota.used,
+              max: waQuota.max,
+              planName: waQuota.planName,
+              requiredPlan: waQuota.max === 0 ? 'PRO' : 'ADVANCED',
+            },
+            { status: 403 }
+          );
+        }
+      } else {
+        const activeCheck = await checkActiveSubscriptionForWrite(
+          building.organizationId,
+          'share compliance report links'
+        );
+        if (!activeCheck.allowed) {
+          return NextResponse.json(
+            {
+              error: activeCheck.message,
+              code: activeCheck.code || 'SUBSCRIPTION_INACTIVE',
+              planName: activeCheck.planName,
+            },
+            { status: 403 }
+          );
+        }
+      }
+    }
 
     const { token, expiresAt } = signReportShareToken({
       buildingId: building.id,
       organizationId: building.organizationId,
     });
+
+    if (auth && channel === 'whatsapp' && building.organizationId) {
+      await logAuditActivity({
+        organizationId: building.organizationId,
+        userId: auth.user.id,
+        userEmail: auth.user.email,
+        action: 'REPORT_WHATSAPP_SHARED',
+        entityType: 'Building',
+        entityId: building.id,
+        details: `Generated WhatsApp report share link for building ${building.id}`,
+      });
+    }
 
     const baseUrl = getBaseUrl(request);
     const { shareUrl, downloadUrl } = buildSharedReportUrls({
