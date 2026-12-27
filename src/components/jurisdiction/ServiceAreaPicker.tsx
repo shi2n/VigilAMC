@@ -211,10 +211,10 @@ export function ServiceAreaPicker({
                 disabled={disabled}
                 onClick={() => toggleState(state.code)}
                 data-testid={`state-chip-${state.code}`}
-                className={`min-h-[52px] text-left px-3 py-2 rounded-xl border transition-all flex items-start gap-2.5 focus:outline-none focus:ring-2 focus:ring-[#EA580C] focus:ring-offset-1 ${
+                className={`min-h-[52px] text-left px-3 py-2 rounded-xl transition-all flex items-start gap-2.5 focus:outline-none focus:ring-2 focus:ring-[#EA580C] focus:ring-offset-1 ${
                   isSelected
-                    ? 'bg-[#FFF8F2] border-[#EA580C] text-[#1C1917] shadow-sm'
-                    : 'bg-white border-stone-200 text-[#44403C] hover:border-[#FF8C42]'
+                    ? 'lg-tile-active text-[#1C1917]'
+                    : 'lg-tile text-[#44403C]'
                 } ${disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
               >
                 <span
@@ -264,7 +264,7 @@ export function ServiceAreaPicker({
             return (
               <div
                 key={state.code}
-                className="p-3 rounded-xl bg-[#FFF8F2]/80 border border-[#EA580C]/25 space-y-2"
+                className="lg-card-warm p-3 rounded-xl space-y-2"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-[#1C1917] flex items-center gap-1.5">
@@ -404,7 +404,7 @@ export function ServiceAreaPicker({
                         type="button"
                         disabled={disabled}
                         onClick={() => addOtherCity(state.code)}
-                        className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                        className="btn-flame min-h-[38px] px-3 py-1.5 rounded-lg text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         Add
@@ -428,7 +428,7 @@ export function ServiceAreaPicker({
         const hq = value.find((v) => v.isHq) ?? value[0];
         const hqState = getStateRule(hq.stateCode);
         return (
-          <div className="text-xs text-[#44403C] bg-white border border-stone-200 rounded-lg px-3 py-2 flex items-center gap-2">
+          <div className="lg-pill text-xs text-[#44403C] rounded-xl px-3 py-2 flex items-center gap-2">
             <Star className="w-3.5 h-3.5 text-[#EA580C] fill-[#EA580C] shrink-0" />
             <span>
               <strong className="text-[#1C1917]">HQ:</strong> {hq.cityName},{' '}

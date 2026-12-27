@@ -324,7 +324,7 @@ export function ClientPortalAdminPanel({ clients = [], buildings = [] }: ClientP
                     type="submit"
                     disabled={inviting}
                     data-testid="portal-invite-submit-btn"
-                    className="px-4 py-2.5 bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-xs rounded-xl shadow-sm whitespace-nowrap transition-colors flex items-center gap-1.5 disabled:opacity-60"
+                    className="btn-flame px-4 py-2.5 text-white font-bold text-xs rounded-xl whitespace-nowrap flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
                   >
                     {inviting ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -360,7 +360,7 @@ export function ClientPortalAdminPanel({ clients = [], buildings = [] }: ClientP
                     type="button"
                     data-testid="copy-portal-invite-link-btn"
                     onClick={() => handleCopyLink()}
-                    className="px-3.5 py-2 bg-[#EA580C] hover:bg-[#C2410C] text-white font-semibold text-xs rounded-lg flex items-center gap-1.5 shadow-sm whitespace-nowrap"
+                    className="btn-flame px-3.5 py-2 text-white font-semibold text-xs rounded-lg flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                   >
                     {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copiedLink ? 'Copied!' : 'Copy invite link'}</span>
@@ -377,7 +377,7 @@ export function ClientPortalAdminPanel({ clients = [], buildings = [] }: ClientP
                 onClick={() => setShowManualCopyModal(null)}
               >
                 <div
-                  className="w-full max-w-md bg-white border-2 border-[#EA580C] rounded-2xl p-5 shadow-2xl space-y-3"
+                  className="glass-dialog w-full max-w-md rounded-2xl p-5 space-y-3"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="flex items-center justify-between">
@@ -407,7 +407,7 @@ export function ClientPortalAdminPanel({ clients = [], buildings = [] }: ClientP
                     <button
                       type="button"
                       onClick={() => setShowManualCopyModal(null)}
-                      className="px-4 py-2 bg-[#EA580C] text-white font-bold text-xs rounded-xl"
+                      className="btn-flame px-4 py-2 text-white font-bold text-xs rounded-xl cursor-pointer"
                     >
                       Done
                     </button>
@@ -527,7 +527,7 @@ export function ClientPortalAdminPanel({ clients = [], buildings = [] }: ClientP
                 onClick={() => setShowManualCopyModal(null)}
               >
                 <div
-                  className="w-full max-w-md bg-white border-2 border-[#EA580C] rounded-2xl p-5 shadow-2xl space-y-3"
+                  className="glass-dialog w-full max-w-md rounded-2xl p-5 space-y-3"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="flex items-center justify-between">
@@ -557,7 +557,7 @@ export function ClientPortalAdminPanel({ clients = [], buildings = [] }: ClientP
                     <button
                       type="button"
                       onClick={() => setShowManualCopyModal(null)}
-                      className="px-4 py-2 bg-[#EA580C] text-white font-bold text-xs rounded-xl"
+                      className="btn-flame px-4 py-2 text-white font-bold text-xs rounded-xl cursor-pointer"
                     >
                       Done
                     </button>

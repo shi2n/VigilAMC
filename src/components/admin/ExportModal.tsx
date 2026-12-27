@@ -108,11 +108,11 @@ export function ExportModal({
         isMinimized ? 'hidden' : ''
       }`}
     >
-      <div className="bg-white border border-[#FED7AA] rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl text-slate-800 space-y-5 animate-in fade-in zoom-in-95 duration-200">
+      <div className="glass-dialog rounded-2xl max-w-lg w-full p-5 sm:p-6 text-slate-800 space-y-5 animate-in fade-in zoom-in-95 duration-200">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#FED7AA] pb-3">
+        <div className="flex items-center justify-between border-b border-[#FED7AA]/70 pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
+            <div className="lg-icon-well w-9 h-9 rounded-xl flex items-center justify-center text-emerald-600">
               <FileSpreadsheet className="w-5 h-5" />
             </div>
             <div>
@@ -168,7 +168,7 @@ export function ExportModal({
           </div>
 
           {/* Filters: Status and Date Range */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-[#F8FAFC] rounded-xl border border-[#FED7AA]">
+          <div className="lg-card-warm grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl">
             <div>
               <label className="block text-slate-700 font-semibold mb-1 flex items-center gap-1.5">
                 <Filter className="w-3.5 h-3.5 text-[#C2410C]" />
@@ -228,7 +228,7 @@ export function ExportModal({
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 p-3 bg-[#F8FAFC] rounded-xl border border-[#FED7AA] max-h-44 overflow-y-auto">
+            <div className="lg-card-warm grid grid-cols-2 gap-2 p-3 rounded-xl max-h-44 overflow-y-auto">
               {activeConfig.columns.map((col) => {
                 const isChecked = selectedCols.includes(col.id);
                 return (
@@ -251,11 +251,11 @@ export function ExportModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#FED7AA]">
+        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#FED7AA]/70">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
+            className="btn-liquid-secondary px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
           >
             Cancel
           </button>
@@ -264,7 +264,7 @@ export function ExportModal({
             type="button"
             disabled={exporting || currentDataset.length === 0}
             onClick={handleExecuteExport}
-            className="flex items-center gap-2 px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs shadow-md transition-all"
+            className="btn-glass-emerald flex items-center gap-2 px-5 py-2 rounded-xl disabled:opacity-50 font-bold text-xs cursor-pointer"
           >
             <Download className="w-4 h-4" />
             <span>

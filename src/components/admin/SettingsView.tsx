@@ -347,7 +347,7 @@ export function SettingsView({
 
           <form
             onSubmit={handleSaveCompany}
-            className="p-5 rounded-2xl bg-white/70 border border-[#FED7AA] space-y-4 text-xs"
+            className="lg-card p-5 rounded-2xl space-y-4 text-xs"
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -438,7 +438,7 @@ export function SettingsView({
             {/* C6: White-label toggle + fee fields using ember accents */}
             <div className="pt-3 border-t border-[#1C1917]/10 space-y-3">
               {/* Org-level Client Portal and Public Verification Controls (Part 1 D2) */}
-              <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#FFF0E6]/70 border border-[#FED7AA]">
+              <div className="lg-card-warm flex items-center justify-between p-3.5 rounded-xl">
                 <div className="space-y-0.5">
                   <div className="font-bold text-[#1C1917] flex items-center gap-1.5">
                     <Users className="w-3.5 h-3.5 text-[#C2410C]" />
@@ -480,7 +480,7 @@ export function SettingsView({
                 </button>
               </div>
 
-              <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#FFF0E6]/70 border border-[#FED7AA]">
+              <div className="lg-card-warm flex items-center justify-between p-3.5 rounded-xl">
                 <div className="space-y-0.5">
                   <div className="font-bold text-[#1C1917] flex items-center gap-1.5">
                     <ShieldCheck className="w-3.5 h-3.5 text-[#C2410C]" />
@@ -513,7 +513,7 @@ export function SettingsView({
                 </button>
               </div>
 
-              <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#FFF0E6]/70 border border-[#FED7AA]">
+              <div className="lg-card-warm flex items-center justify-between p-3.5 rounded-xl">
                 <div className="space-y-0.5">
                   <div className="font-bold text-[#1C1917] flex items-center gap-1.5">
                     <FileSignature className="w-3.5 h-3.5 text-[#C2410C]" />
@@ -599,7 +599,7 @@ export function SettingsView({
 
             <form
               onSubmit={handleSaveCompany}
-              className="p-5 rounded-2xl bg-white/80 border border-[#FED7AA] space-y-4 text-xs"
+              className="lg-card p-5 rounded-2xl space-y-4 text-xs"
             >
               {/* Agency Logo upload */}
               <div className="space-y-2">
@@ -608,7 +608,7 @@ export function SettingsView({
                 </label>
                 <div className="flex items-center gap-4 flex-wrap">
                   {companyForm.brandLogoUrl ? (
-                    <div className="relative flex items-center gap-3 p-2.5 rounded-xl bg-[#FFF8F2] border border-[#FED7AA]">
+                    <div className="lg-card-warm relative flex items-center gap-3 p-2.5 rounded-xl">
                       <img
                         src={companyForm.brandLogoUrl}
                         alt="Agency Brand Logo"
@@ -626,12 +626,12 @@ export function SettingsView({
                       </button>
                     </div>
                   ) : (
-                    <div className="px-4 py-3 rounded-xl bg-[#FFF8F2] border border-dashed border-[#FED7AA] text-[#44403C]">
+                    <div className="lg-card-warm px-4 py-3 rounded-xl border-dashed text-[#44403C]">
                       No custom logo uploaded (using default statutory header)
                     </div>
                   )}
 
-                  <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FFF0E6] hover:bg-[#FED7AA] text-[#C2410C] border border-[#FED7AA] font-bold cursor-pointer transition-colors">
+                  <label className="btn-liquid-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold cursor-pointer">
                     <Upload className="w-3.5 h-3.5" />
                     <span>{uploadingLogo ? 'Uploading...' : 'Upload Logo (PNG/JPEG)'}</span>
                     <input
@@ -691,7 +691,7 @@ export function SettingsView({
                 </label>
                 <div className="flex items-center gap-4 flex-wrap">
                   {companyForm.signatorySignatureUrl ? (
-                    <div className="flex items-center gap-3 p-2.5 rounded-xl bg-[#FFF8F2] border border-[#FED7AA]">
+                    <div className="lg-card-warm flex items-center gap-3 p-2.5 rounded-xl">
                       <img
                         src={companyForm.signatorySignatureUrl}
                         alt="Signatory Signature"
@@ -712,12 +712,12 @@ export function SettingsView({
                       </button>
                     </div>
                   ) : (
-                    <div className="px-4 py-2.5 rounded-xl bg-[#FFF8F2] border border-dashed border-[#FED7AA] text-[#44403C]">
+                    <div className="lg-card-warm px-4 py-2.5 rounded-xl border-dashed text-[#44403C]">
                       No signature image uploaded
                     </div>
                   )}
 
-                  <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FFF0E6] hover:bg-[#FED7AA] text-[#C2410C] border border-[#FED7AA] font-bold cursor-pointer transition-colors">
+                  <label className="btn-liquid-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold cursor-pointer">
                     <Upload className="w-3.5 h-3.5" />
                     <span>
                       {uploadingSig ? 'Uploading...' : 'Upload Signature (PNG/JPEG)'}
@@ -752,7 +752,7 @@ export function SettingsView({
               </div>
 
               {/* Live Preview Strip */}
-              <div className="p-4 rounded-xl bg-[#FFF8F2] border border-[#FED7AA] space-y-2">
+              <div className="lg-card-warm p-4 rounded-xl space-y-2">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-[#C2410C]">
                   Signatory Block Preview (Bottom-Right of Certificate)
                 </div>
@@ -810,7 +810,7 @@ export function SettingsView({
       {activeSubTab === 'PREFERENCES' && (
         <div className="space-y-8">
           {/* Section 0: Messaging Sound Notification Toggle */}
-          <div className="max-w-2xl p-4 rounded-2xl bg-white border border-[#FED7AA] flex items-center justify-between gap-4">
+          <div className="lg-card max-w-2xl p-4 rounded-2xl flex items-center justify-between gap-4">
             <div className="min-w-0">
               <h3 className="text-sm font-bold text-[#1C1917]">{msgSoundT.soundToggleTitle}</h3>
               <p className="text-xs text-[#44403C] mt-0.5">{msgSoundT.soundToggleDesc}</p>
@@ -846,10 +846,10 @@ export function SettingsView({
                     key={lang.code}
                     type="button"
                     onClick={() => handleSelectLanguage(lang.code)}
-                    className={`p-3 rounded-xl border text-left transition-all ${
+                    className={`p-3 rounded-xl text-left transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-[#FFF0E6] border-[#EA580C] shadow-xs ring-1 ring-[#EA580C]'
-                        : 'bg-white/80 border-[#FED7AA] hover:bg-[#FFF8F2]'
+                        ? 'lg-tile-active'
+                        : 'lg-tile'
                     }`}
                   >
                     <div className="font-bold text-xs text-[#1C1917]">{lang.name}</div>
@@ -883,7 +883,7 @@ export function SettingsView({
                     data-testid="settings-run-scheduling-now-btn"
                     onClick={handleRunSchedulerNow}
                     disabled={runningNow}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#FFF0E6] text-[#1C1917] border border-[#FED7AA] text-xs font-bold shadow-xs transition-all disabled:opacity-50"
+                    className="btn-liquid-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold disabled:opacity-50 cursor-pointer"
                   >
                     <CalendarClock className="w-3.5 h-3.5 text-[#EA580C]" />
                     <span>{runningNow ? 'Running...' : 'Run scheduling now'}</span>
@@ -892,7 +892,7 @@ export function SettingsView({
                     type="submit"
                     data-testid="save-compliance-cycles-btn"
                     disabled={savingCycles}
-                    className="btn-flame inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs font-bold shadow-xs disabled:opacity-50"
+                    className="btn-flame inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs font-bold shadow-xs disabled:opacity-50 cursor-pointer"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>{savingCycles ? 'Saving...' : 'Save Cycles'}</span>
@@ -901,7 +901,7 @@ export function SettingsView({
               </div>
 
               {/* Org-level Auto-scheduling toggle */}
-              <div className="flex items-center justify-between p-4 rounded-2xl bg-[#FFF0E6]/70 border border-[#FED7AA]">
+              <div className="lg-card-warm flex items-center justify-between p-4 rounded-2xl">
                 <div className="space-y-0.5">
                   <div className="text-xs font-bold text-[#1C1917]">
                     Automatic Lead-Time Work Order Generation
@@ -1060,7 +1060,7 @@ export function SettingsView({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Import Card */}
-              <div className="p-5 rounded-2xl bg-white/75 border border-[#FED7AA] space-y-4">
+              <div className="lg-card p-5 rounded-2xl space-y-4">
                 <div className="flex items-center gap-2 font-bold text-[#1C1917] text-sm">
                   <Upload className="w-5 h-5 text-[#C2410C]" />
                   <span>Import Spreadsheets (.xlsx)</span>
@@ -1072,7 +1072,7 @@ export function SettingsView({
                   <button
                     type="button"
                     onClick={() => onOpenImport?.('CLIENTS')}
-                    className="px-3 py-2 rounded-xl bg-white hover:bg-[#FFF0E6] text-[#1C1917] text-xs font-bold transition-all border border-[#FED7AA] shadow-xs flex items-center justify-center gap-1.5"
+                    className="btn-liquid-secondary px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Upload className="w-3.5 h-3.5 text-[#C2410C]" />
                     <span>Clients</span>
@@ -1080,7 +1080,7 @@ export function SettingsView({
                   <button
                     type="button"
                     onClick={() => onOpenImport?.('BUILDINGS')}
-                    className="px-3 py-2 rounded-xl bg-white hover:bg-[#FFF0E6] text-[#1C1917] text-xs font-bold transition-all border border-[#FED7AA] shadow-xs flex items-center justify-center gap-1.5"
+                    className="btn-liquid-secondary px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Upload className="w-3.5 h-3.5 text-[#C2410C]" />
                     <span>Buildings</span>
@@ -1088,7 +1088,7 @@ export function SettingsView({
                   <button
                     type="button"
                     onClick={() => onOpenImport?.('FIRE_ASSETS')}
-                    className="px-3 py-2 rounded-xl bg-white hover:bg-[#FFF0E6] text-[#1C1917] text-xs font-bold transition-all border border-[#FED7AA] shadow-xs flex items-center justify-center gap-1.5"
+                    className="btn-liquid-secondary px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Upload className="w-3.5 h-3.5 text-[#C2410C]" />
                     <span>Equipment</span>
@@ -1096,7 +1096,7 @@ export function SettingsView({
                   <button
                     type="button"
                     onClick={() => onOpenImport?.('TECHNICIANS')}
-                    className="px-3 py-2 rounded-xl bg-white hover:bg-[#FFF0E6] text-[#1C1917] text-xs font-bold transition-all border border-[#FED7AA] shadow-xs flex items-center justify-center gap-1.5"
+                    className="btn-liquid-secondary px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Upload className="w-3.5 h-3.5 text-[#C2410C]" />
                     <span>Technicians</span>
@@ -1105,7 +1105,7 @@ export function SettingsView({
               </div>
 
               {/* Export Card */}
-              <div className="p-5 rounded-2xl bg-white/75 border border-[#FED7AA] space-y-4">
+              <div className="lg-card p-5 rounded-2xl space-y-4">
                 <div className="flex items-center gap-2 font-bold text-[#1C1917] text-sm">
                   <Download className="w-5 h-5 text-[#059669]" />
                   <span>Export Operations Data (.xlsx)</span>
@@ -1117,7 +1117,7 @@ export function SettingsView({
                   <button
                     type="button"
                     onClick={() => onOpenExport?.('CLIENTS')}
-                    className="px-3 py-2 rounded-xl bg-white hover:bg-[#FFF0E6] text-[#1C1917] text-xs font-bold transition-all border border-[#FED7AA] shadow-xs flex items-center justify-center gap-1.5"
+                    className="btn-glass-emerald px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5 text-[#059669]" />
                     <span>Clients</span>
@@ -1125,7 +1125,7 @@ export function SettingsView({
                   <button
                     type="button"
                     onClick={() => onOpenExport?.('BUILDINGS')}
-                    className="px-3 py-2 rounded-xl bg-white hover:bg-[#FFF0E6] text-[#1C1917] text-xs font-bold transition-all border border-[#FED7AA] shadow-xs flex items-center justify-center gap-1.5"
+                    className="btn-glass-emerald px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5 text-[#059669]" />
                     <span>Buildings</span>
@@ -1133,7 +1133,7 @@ export function SettingsView({
                   <button
                     type="button"
                     onClick={() => onOpenExport?.('FIRE_ASSETS')}
-                    className="px-3 py-2 rounded-xl bg-white hover:bg-[#FFF0E6] text-[#1C1917] text-xs font-bold transition-all border border-[#FED7AA] shadow-xs flex items-center justify-center gap-1.5"
+                    className="btn-glass-emerald px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5 text-[#059669]" />
                     <span>Equipment</span>
@@ -1141,7 +1141,7 @@ export function SettingsView({
                   <button
                     type="button"
                     onClick={() => onOpenExport?.('INSPECTIONS')}
-                    className="px-3 py-2 rounded-xl bg-white hover:bg-[#FFF0E6] text-[#1C1917] text-xs font-bold transition-all border border-[#FED7AA] shadow-xs flex items-center justify-center gap-1.5"
+                    className="btn-glass-emerald px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5 text-[#059669]" />
                     <span>Inspections</span>
@@ -1159,9 +1159,9 @@ export function SettingsView({
         data-testid="admin-settings-help-card"
         className="pt-6 border-t border-[#1C1917]/10"
       >
-        <div className="p-5 sm:p-6 rounded-2xl bg-[#FFF8F2] border border-[#FED7AA] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs">
+        <div className="lg-card-warm p-5 sm:p-6 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-white border border-[#FED7AA] text-[#EA580C] flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+            <div className="lg-icon-well w-10 h-10 rounded-xl text-[#EA580C] flex items-center justify-center shrink-0 mt-0.5">
               <BookOpen className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="space-y-1 min-w-0">

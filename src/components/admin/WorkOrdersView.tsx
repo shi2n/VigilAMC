@@ -396,7 +396,7 @@ export function WorkOrdersView({
         <button
           type="button"
           onClick={() => setShowHelpModal(true)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#FED7AA] text-slate-700 hover:text-[#C2410C] text-xs font-bold transition-all shadow-xs self-start sm:self-auto"
+          className="btn-liquid-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold self-start sm:self-auto cursor-pointer"
         >
           <HelpCircle className="w-3.5 h-3.5 text-[#C2410C]" />
           <span>What do these mean?</span>
@@ -413,67 +413,67 @@ export function WorkOrdersView({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search work orders..."
-              className="w-full pl-9 pr-3 py-2 bg-white border border-[#FED7AA] rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#C2410C] focus:ring-2 focus:ring-[#C2410C]/20 shadow-xs"
+              className="lg-input w-full pl-9 pr-3 py-2 rounded-xl text-xs text-slate-800 placeholder-slate-400"
             />
           </div>
 
-          <div className="flex items-center gap-1.5 p-1 bg-[#FFF8F2] rounded-xl border border-[#FED7AA] text-xs flex-wrap">
+          <div className="lg-segmented flex items-center gap-1.5 p-1 rounded-xl text-xs flex-wrap">
             <button
               onClick={() => setStatusFilter('ALL')}
-              className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
+              className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
                 statusFilter === 'ALL'
-                  ? 'bg-[#C2410C] text-white shadow-xs'
-                  : 'text-slate-600 hover:text-[#1C1917]'
+                  ? 'lg-segment-active text-white'
+                  : 'text-slate-600 hover:text-[#1C1917] hover:bg-white/70'
               }`}
             >
               All ({workOrders.length})
             </button>
             <button
               onClick={() => setStatusFilter('OPEN')}
-              className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
+              className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
                 statusFilter === 'OPEN'
-                  ? 'bg-amber-500 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-[#1C1917]'
+                  ? 'bg-gradient-to-b from-[#F59E0B] to-[#D97706] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_4px_12px_-4px_rgba(217,119,6,0.42)]'
+                  : 'text-slate-600 hover:text-[#1C1917] hover:bg-white/70'
               }`}
             >
               Open ({workOrders.filter((w) => w.status === 'OPEN').length})
             </button>
             <button
               onClick={() => setStatusFilter('ASSIGNED')}
-              className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
+              className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
                 statusFilter === 'ASSIGNED'
-                  ? 'bg-[#1C1917] text-white shadow-xs'
-                  : 'text-slate-600 hover:text-[#1C1917]'
+                  ? 'bg-gradient-to-b from-[#292524] to-[#1C1917] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_4px_12px_-4px_rgba(28,25,23,0.42)]'
+                  : 'text-slate-600 hover:text-[#1C1917] hover:bg-white/70'
               }`}
             >
               Assigned ({workOrders.filter((w) => w.status === 'ASSIGNED').length})
             </button>
             <button
               onClick={() => setStatusFilter('IN_PROGRESS')}
-              className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
+              className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
                 statusFilter === 'IN_PROGRESS'
-                  ? 'bg-[#C2410C] text-white shadow-xs'
-                  : 'text-slate-600 hover:text-[#1C1917]'
+                  ? 'lg-segment-active text-white'
+                  : 'text-slate-600 hover:text-[#1C1917] hover:bg-white/70'
               }`}
             >
               In Progress ({workOrders.filter((w) => w.status === 'IN_PROGRESS').length})
             </button>
             <button
               onClick={() => setStatusFilter('COMPLETED')}
-              className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
+              className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
                 statusFilter === 'COMPLETED'
-                  ? 'bg-[#0E9F6E] text-white shadow-xs'
-                  : 'text-slate-600 hover:text-[#1C1917]'
+                  ? 'bg-gradient-to-b from-[#10B981] to-[#059669] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_4px_12px_-4px_rgba(5,150,105,0.42)]'
+                  : 'text-slate-600 hover:text-[#1C1917] hover:bg-white/70'
               }`}
             >
               Completed ({workOrders.filter((w) => w.status === 'COMPLETED').length})
             </button>
             <button
               onClick={() => setStatusFilter('RESCHEDULED')}
-              className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
+              className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
                 statusFilter === 'RESCHEDULED'
-                  ? 'bg-amber-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-[#1C1917]'
+                  ? 'bg-gradient-to-b from-[#F59E0B] to-[#B45309] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_4px_12px_-4px_rgba(180,83,9,0.42)]'
+                  : 'text-slate-600 hover:text-[#1C1917] hover:bg-white/70'
               }`}
             >
               Re-scheduled ({workOrders.filter((w) => (w.rescheduledCount || 0) > 0).length})
@@ -487,7 +487,7 @@ export function WorkOrdersView({
             data-testid="run-scheduling-now-btn"
             onClick={handleRunSchedulingNow}
             disabled={runningScheduler}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-[#1C1917] bg-[#FFF8F2] hover:bg-[#FFF0E6] border border-[#FED7AA] transition-all disabled:opacity-50"
+            className="btn-liquid-secondary inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold disabled:opacity-50 cursor-pointer"
             title="Run compliance cycle auto-scheduler now"
           >
             <Calendar className="w-3.5 h-3.5 text-[#EA580C]" />
@@ -497,7 +497,7 @@ export function WorkOrdersView({
           {onOpenImport && (
             <button
               onClick={onOpenImport}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-[#C2410C] bg-[#FFF0E6] hover:bg-[#FED7AA] border border-[#C2410C]/30 transition-all"
+              className="btn-liquid-secondary inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer"
               title="Import Work Orders from Excel (.xlsx)"
             >
               <span>Import Orders</span>
@@ -506,7 +506,7 @@ export function WorkOrdersView({
 
           <button
             onClick={fetchWorkOrders}
-            className="p-2 rounded-xl bg-[#FFF8F2] border border-[#FED7AA] hover:bg-[#FFF0E6] text-slate-600 hover:text-[#C2410C] transition-colors"
+            className="lg-icon-btn p-2 rounded-xl text-slate-600 hover:text-[#C2410C] cursor-pointer"
             title="Refresh Orders"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#C2410C]' : ''}`} />
@@ -514,7 +514,7 @@ export function WorkOrdersView({
 
           <button
             onClick={() => setCreateModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-[#EA580C] to-[#C2410C] hover:from-[#C2410C] hover:to-[#9A3412] shadow-sm transition-all active:scale-[0.98]"
+            className="btn-flame inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Create Work Order</span>
@@ -544,7 +544,7 @@ export function WorkOrdersView({
             {!search && statusFilter === 'ALL' && (
               <button
                 onClick={() => setCreateModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#C2410C] hover:bg-[#1C1917] shadow-xs transition-all"
+                className="btn-flame inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Create First Work Order</span>
@@ -913,11 +913,11 @@ export function WorkOrdersView({
                 </div>
               </div>
 
-              <div className="p-4 border-t border-[#FED7AA] bg-[#FFF8F2]/60 flex justify-end">
+              <div className="p-4 border-t border-[#FED7AA]/70 bg-white/45 flex justify-end">
                 <button
                   type="button"
                   onClick={() => setDetailModalWO(null)}
-                  className="px-4 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-bold shadow-xs transition-colors"
+                  className="btn-flame px-4 py-2 rounded-xl text-white text-xs font-bold cursor-pointer"
                 >
                   Close
                 </button>
@@ -941,11 +941,11 @@ export function WorkOrdersView({
               exit={{ opacity: 0, scale: 0.95, y: 8 }}
               transition={{ duration: 0.15, ease: 'easeOut' }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md bg-[#FFF8F2] border border-[#FED7AA] rounded-2xl shadow-2xl overflow-hidden text-[#1C1917]"
+              className="glass-dialog w-full max-w-md rounded-2xl overflow-hidden text-[#1C1917]"
             >
-              <div className="flex items-center justify-between p-5 border-b border-[#FED7AA] bg-white/80">
+              <div className="flex items-center justify-between p-5 border-b border-[#FED7AA]/70 bg-white/50">
                 <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-xl bg-[#FFF0E6] text-[#EA580C] border border-[#EA580C]/20">
+                  <div className="lg-icon-well p-2 rounded-xl text-[#EA580C]">
                     <Calendar className="w-5 h-5" />
                   </div>
                   <div>
@@ -989,12 +989,12 @@ export function WorkOrdersView({
                 </div>
               </div>
 
-              <div className="p-4 border-t border-[#FED7AA] bg-white/60 flex items-center justify-end gap-2">
+              <div className="p-4 border-t border-[#FED7AA]/70 bg-white/45 flex items-center justify-end gap-2">
                 <button
                   type="button"
                   disabled={rescheduling}
                   onClick={() => setRescheduleModalWO(null)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
+                  className="btn-liquid-secondary px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1003,7 +1003,7 @@ export function WorkOrdersView({
                   data-testid="confirm-reschedule-btn"
                   disabled={rescheduling || !newDueDateInput}
                   onClick={handleConfirmReschedule}
-                  className="px-5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-50 text-white text-xs font-bold transition-all shadow-xs"
+                  className="btn-flame px-5 py-2 rounded-xl disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
                 >
                   {rescheduling ? 'Saving...' : 'Confirm Re-schedule'}
                 </button>
@@ -1027,12 +1027,12 @@ export function WorkOrdersView({
               exit={{ opacity: 0, scale: 0.95, y: 8 }}
               transition={{ duration: 0.15, ease: 'easeOut' }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg bg-[#FFF8F2] border border-[#FED7AA] rounded-2xl shadow-2xl overflow-hidden text-[#1C1917]"
+              className="glass-dialog w-full max-w-lg rounded-2xl overflow-hidden text-[#1C1917]"
             >
               {/* Header */}
-              <div className="flex items-center justify-between p-5 border-b border-[#FED7AA] bg-white/80">
+              <div className="flex items-center justify-between p-5 border-b border-[#FED7AA]/70 bg-white/50">
                 <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-xl bg-[#FFF0E6] text-[#EA580C] border border-[#EA580C]/20">
+                  <div className="lg-icon-well p-2 rounded-xl text-[#EA580C]">
                     <HelpCircle className="w-5 h-5" />
                   </div>
                   <div>
@@ -1131,11 +1131,11 @@ export function WorkOrdersView({
               </div>
 
               {/* Footer */}
-              <div className="p-4 border-t border-[#FED7AA] bg-white/60 flex justify-end">
+              <div className="p-4 border-t border-[#FED7AA]/70 bg-white/45 flex justify-end">
                 <button
                   type="button"
                   onClick={() => setShowHelpModal(false)}
-                  className="px-5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold transition-all shadow-xs"
+                  className="btn-flame px-5 py-2 rounded-xl text-white text-xs font-bold cursor-pointer"
                 >
                   Understood
                 </button>

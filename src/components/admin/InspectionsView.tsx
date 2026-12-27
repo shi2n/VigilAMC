@@ -260,7 +260,7 @@ export function InspectionsView({
               type="button"
               onClick={onOpenApprovalsQueue}
               data-testid="inspections-pending-approvals-cta"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FFF0E6] hover:bg-[#FED7AA] border border-[#EA580C]/30 text-[#C2410C] text-xs font-bold transition-all shadow-xs"
+              className="btn-liquid-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer"
             >
               <span>{pendingApprovalsCount} pending approval</span>
               <ChevronRight className="w-3.5 h-3.5" />
@@ -269,7 +269,7 @@ export function InspectionsView({
           <button
             type="button"
             onClick={() => setShowHelpModal(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#FED7AA] text-slate-700 hover:text-[#C2410C] text-xs font-bold transition-all shadow-xs"
+            className="btn-liquid-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer"
           >
             <HelpCircle className="w-3.5 h-3.5 text-[#C2410C]" />
             <span>What do these mean?</span>
@@ -287,37 +287,37 @@ export function InspectionsView({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by facility, equipment ID, technician..."
-              className="w-full pl-9 pr-3 py-2 bg-white border border-[#FED7AA] rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#C2410C] shadow-sm"
+              className="lg-input w-full pl-9 pr-3 py-2 rounded-xl text-xs text-slate-800 placeholder-slate-400"
             />
           </div>
 
-          <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200 text-xs">
+          <div className="lg-segmented flex items-center gap-1.5 p-1 rounded-xl text-xs">
             <button
               onClick={() => setStatusFilter('ALL')}
-              className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
+              className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
                 statusFilter === 'ALL'
-                  ? 'bg-[#C2410C] text-white shadow-sm '
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'lg-segment-active text-white'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
               }`}
             >
               {t?.filterAll || 'All'} ({approvedInspections.length})
             </button>
             <button
               onClick={() => setStatusFilter('PASSED')}
-              className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
+              className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
                 statusFilter === 'PASSED'
-                  ? 'bg-emerald-600 text-white shadow-sm '
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-gradient-to-b from-[#10B981] to-[#059669] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_4px_12px_-4px_rgba(5,150,105,0.42)]'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
               }`}
             >
               {t?.filterPassed || 'Passed'} ({approvedInspections.filter((i) => i.status === 'PASSED').length})
             </button>
             <button
               onClick={() => setStatusFilter('SERVICE_REQUIRED')}
-              className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
+              className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
                 statusFilter === 'SERVICE_REQUIRED'
-                  ? 'bg-amber-500 text-white shadow-sm '
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-gradient-to-b from-[#F59E0B] to-[#D97706] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_4px_12px_-4px_rgba(217,119,6,0.42)]'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
               }`}
             >
               {t?.filterActionNeeded || 'Action Needed'} ({approvedInspections.filter((i) => i.status === 'SERVICE_REQUIRED' || i.status === 'FAILED').length})
@@ -328,7 +328,7 @@ export function InspectionsView({
         <div className="flex items-center gap-2">
           <button
             onClick={() => setRecordModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-white bg-[#C2410C] hover:bg-[#9A3412] transition-all shadow-xs"
+            className="btn-flame inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Record Inspection</span>
@@ -337,7 +337,7 @@ export function InspectionsView({
           {onOpenImport && (
             <button
               onClick={onOpenImport}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-[#C2410C] bg-[#FFF0E6] hover:bg-[#FED7AA] border border-[#C2410C]/30 transition-all"
+              className="btn-liquid-secondary inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer"
               title="Import Inspections from Excel (.xlsx)"
             >
               <span>Import Inspections</span>
@@ -346,7 +346,7 @@ export function InspectionsView({
 
           <button
             onClick={fetchInspections}
-            className="p-2 rounded-xl bg-slate-100 border border-slate-200 hover:bg-slate-200 text-slate-600 hover:text-slate-900 transition-colors"
+            className="lg-icon-btn p-2 rounded-xl text-slate-600 hover:text-[#C2410C] cursor-pointer"
             title="Refresh Inspections"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#C2410C]' : ''}`} />
@@ -585,14 +585,14 @@ export function InspectionsView({
                 <button
                   type="button"
                   onClick={() => setRecordModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200"
+                  className="btn-liquid-secondary px-4 py-2 rounded-xl font-bold cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={uploadingPhoto || submittingInspection}
-                  className="px-5 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-50 text-white font-bold shadow-xs transition-all"
+                  className="btn-flame px-5 py-2 rounded-xl disabled:opacity-50 text-white font-bold cursor-pointer"
                 >
                   {submittingInspection ? 'Saving...' : 'Save Inspection'}
                 </button>
@@ -611,12 +611,12 @@ export function InspectionsView({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg bg-[#FFF8F2] border border-[#FED7AA] rounded-2xl shadow-2xl overflow-hidden text-[#1C1917]"
+            className="glass-dialog w-full max-w-lg rounded-2xl overflow-hidden text-[#1C1917]"
           >
             {/* Header */}
-            <div className="flex items-center justify-between p-5 border-b border-[#FED7AA] bg-white/80">
+            <div className="flex items-center justify-between p-5 border-b border-[#FED7AA]/70 bg-white/50">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-[#FFF0E6] text-[#EA580C] border border-[#EA580C]/20">
+                <div className="lg-icon-well p-2 rounded-xl text-[#EA580C]">
                   <HelpCircle className="w-5 h-5" />
                 </div>
                 <div>
@@ -691,11 +691,11 @@ export function InspectionsView({
             </div>
 
             {/* Footer */}
-            <div className="p-4 border-t border-[#FED7AA] bg-white/60 flex justify-end">
+            <div className="p-4 border-t border-[#FED7AA]/70 bg-white/45 flex justify-end">
               <button
                 type="button"
                 onClick={() => setShowHelpModal(false)}
-                className="px-5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold transition-all shadow-xs"
+                className="btn-flame px-5 py-2 rounded-xl text-white text-xs font-bold cursor-pointer"
               >
                 Understood
               </button>

@@ -185,11 +185,11 @@ export function EmailOverdueModal({
       aria-labelledby="email-overdue-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
     >
-      <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-[#FED7AA] overflow-hidden text-[#1C1917]">
+      <div className="glass-dialog relative w-full max-w-lg rounded-2xl overflow-hidden text-[#1C1917]">
         {/* Header */}
-        <div className="px-6 py-4.5 bg-gradient-to-r from-[#FFF8F2] via-white to-[#FFF8F2] border-b border-[#FED7AA] flex items-center justify-between">
+        <div className="px-6 py-4.5 bg-white/50 border-b border-[#FED7AA]/70 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-rose-100 border border-rose-200 flex items-center justify-center text-[#DC2626]">
+            <div className="lg-icon-well w-9 h-9 rounded-xl flex items-center justify-center text-[#DC2626]">
               <AlertTriangle className="w-5 h-5" />
             </div>
             <div>
@@ -361,7 +361,7 @@ export function EmailOverdueModal({
               type="button"
               disabled={sending}
               onClick={onClose}
-              className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-[#44403C] hover:bg-slate-50 transition-colors disabled:opacity-50"
+              className="btn-liquid-secondary px-4 py-2 rounded-xl text-xs font-semibold disabled:opacity-50 cursor-pointer"
             >
               Cancel
             </button>
@@ -369,10 +369,10 @@ export function EmailOverdueModal({
             <button
               type="submit"
               disabled={sending || Boolean(sentTime) || itemsIncludedCount === 0}
-              className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-extrabold text-white shadow-md transition-all ${
+              className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-extrabold text-white transition-all cursor-pointer ${
                 sentTime
                   ? 'bg-[#059669] cursor-default'
-                  : 'bg-gradient-to-r from-[#EA580C] to-[#C2410C] hover:from-[#C2410C] hover:to-[#9A3412] active:scale-[0.98]'
+                  : 'btn-flame'
               } disabled:opacity-60`}
             >
               {sending ? (

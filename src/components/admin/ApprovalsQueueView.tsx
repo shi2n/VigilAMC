@@ -278,14 +278,14 @@ export function ApprovalsQueueView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 p-1 bg-[#FFF8F2] rounded-xl border border-[#FED7AA] text-xs">
+          <div className="lg-segmented flex items-center gap-1 p-1 rounded-xl text-xs">
             <button
               type="button"
               onClick={() => setFilter('PENDING')}
-              className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+              className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
                 filter === 'PENDING'
-                  ? 'bg-[#C2410C] text-white shadow-xs'
-                  : 'text-[#44403C] hover:text-[#1C1917]'
+                  ? 'lg-segment-active text-white'
+                  : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/70'
               }`}
             >
               Pending ({pendingItems.length})
@@ -293,10 +293,10 @@ export function ApprovalsQueueView({
             <button
               type="button"
               onClick={() => setFilter('APPROVED')}
-              className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+              className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
                 filter === 'APPROVED'
-                  ? 'bg-[#059669] text-white shadow-xs'
-                  : 'text-[#44403C] hover:text-[#1C1917]'
+                  ? 'bg-gradient-to-b from-[#10B981] to-[#059669] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_4px_12px_-4px_rgba(5,150,105,0.42)]'
+                  : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/70'
               }`}
             >
               Approved ({approvedItems.length})
@@ -304,10 +304,10 @@ export function ApprovalsQueueView({
             <button
               type="button"
               onClick={() => setFilter('RETURNED')}
-              className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+              className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
                 filter === 'RETURNED'
-                  ? 'bg-[#DC2626] text-white shadow-xs'
-                  : 'text-[#44403C] hover:text-[#1C1917]'
+                  ? 'bg-gradient-to-b from-[#EF4444] to-[#DC2626] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_4px_12px_-4px_rgba(220,38,38,0.42)]'
+                  : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/70'
               }`}
             >
               Returned ({returnedItems.length})
@@ -315,10 +315,10 @@ export function ApprovalsQueueView({
             <button
               type="button"
               onClick={() => setFilter('ALL')}
-              className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+              className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
                 filter === 'ALL'
-                  ? 'bg-[#1C1917] text-white shadow-xs'
-                  : 'text-[#44403C] hover:text-[#1C1917]'
+                  ? 'bg-gradient-to-b from-[#292524] to-[#1C1917] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_4px_12px_-4px_rgba(28,25,23,0.42)]'
+                  : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/70'
               }`}
             >
               {t.filterAll} ({items.length})
@@ -331,7 +331,7 @@ export function ApprovalsQueueView({
               disabled={submitting}
               onClick={() => handleApprove(selectedIds)}
               data-testid="bulk-approve-btn"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold shadow-xs transition-all"
+              className="btn-glass-emerald inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>
@@ -344,7 +344,7 @@ export function ApprovalsQueueView({
             type="button"
             disabled={loadingQueue}
             onClick={() => void fetchApprovalsQueue()}
-            className="p-2 rounded-xl bg-white border border-[#FED7AA] hover:bg-[#FFF8F2] text-[#44403C] hover:text-[#C2410C] transition-colors"
+            className="lg-icon-btn p-2 rounded-xl text-[#44403C] hover:text-[#C2410C] cursor-pointer"
             title="Refresh approvals queue"
           >
             <RefreshCw className={`w-4 h-4 ${loadingQueue ? 'animate-spin text-[#C2410C]' : ''}`} />
@@ -642,7 +642,7 @@ export function ApprovalsQueueView({
                 <button
                   type="button"
                   onClick={() => setReturnTarget(null)}
-                  className="px-4 py-2 rounded-xl bg-[#FFF8F2] text-[#44403C] hover:text-[#1C1917] font-bold border border-[#FED7AA]"
+                  className="btn-liquid-secondary px-4 py-2 rounded-xl font-bold cursor-pointer"
                 >
                   {t.actionCancel}
                 </button>

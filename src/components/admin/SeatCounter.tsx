@@ -30,19 +30,19 @@ export function SeatCounter({
 
   return (
     <div
-      className={`rounded-2xl border p-4 sm:p-5 transition-all shadow-sm bg-white border-[#FED7AA] text-slate-800 ${className}`}
+      className={`glass-panel-dense rounded-2xl p-4 sm:p-5 text-slate-800 ${className}`}
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         {/* Left Info */}
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-[#FFF0E6] text-[#C2410C] flex items-center justify-center border border-[#C2410C]/30">
+            <div className="lg-icon-well w-8 h-8 rounded-xl text-[#C2410C] flex items-center justify-center">
               <Users className="w-4 h-4" />
             </div>
             <span className="text-xs font-semibold text-[#44403C]">
               Technician workforce
             </span>
-            <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-emerald-50/90 text-emerald-700 border border-emerald-200/80">
               Free testing access
             </span>
           </div>

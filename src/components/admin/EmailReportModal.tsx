@@ -111,11 +111,11 @@ export function EmailReportModal({
       aria-labelledby="email-report-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
     >
-      <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-[#FED7AA] overflow-hidden text-[#1C1917]">
+      <div className="glass-dialog relative w-full max-w-lg rounded-2xl overflow-hidden text-[#1C1917]">
         {/* Header */}
-        <div className="px-6 py-4.5 bg-gradient-to-r from-[#FFF8F2] via-white to-[#FFF8F2] border-b border-[#FED7AA] flex items-center justify-between">
+        <div className="px-6 py-4.5 bg-white/50 border-b border-[#FED7AA]/70 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-orange-100 border border-[#FED7AA] flex items-center justify-center text-[#EA580C]">
+            <div className="lg-icon-well w-9 h-9 rounded-xl flex items-center justify-center text-[#EA580C]">
               <Mail className="w-5 h-5" />
             </div>
             <div>
@@ -152,7 +152,7 @@ export function EmailReportModal({
           )}
 
           {/* Attachment Pill */}
-          <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[#FFF8F2] border border-[#FED7AA] text-[11px] text-[#44403C]">
+          <div className="lg-card-warm flex items-center gap-2 p-2.5 rounded-xl text-[11px] text-[#44403C]">
             <FileText className="w-4 h-4 text-[#EA580C] shrink-0" />
             <span className="font-semibold text-[#1C1917]">Attachment:</span>
             <span className="font-mono text-[#C2410C] truncate">
@@ -230,7 +230,7 @@ export function EmailReportModal({
               type="button"
               disabled={sending}
               onClick={onClose}
-              className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-[#44403C] hover:bg-slate-50 transition-colors disabled:opacity-50"
+              className="btn-liquid-secondary px-4 py-2 rounded-xl text-xs font-semibold disabled:opacity-50 cursor-pointer"
             >
               Cancel
             </button>
@@ -238,10 +238,10 @@ export function EmailReportModal({
             <button
               type="submit"
               disabled={sending || Boolean(sentTime)}
-              className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-extrabold text-white shadow-md transition-all ${
+              className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-extrabold text-white transition-all cursor-pointer ${
                 sentTime
                   ? 'bg-[#059669] cursor-default'
-                  : 'bg-gradient-to-r from-[#EA580C] to-[#C2410C] hover:from-[#C2410C] hover:to-[#9A3412] active:scale-[0.98]'
+                  : 'btn-flame'
               } disabled:opacity-70`}
             >
               {sending ? (

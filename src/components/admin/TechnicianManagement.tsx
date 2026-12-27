@@ -580,37 +580,37 @@ export function TechnicianManagement({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by name, mobile number, Staff ID..."
-              className="w-full pl-9 pr-3 py-2 bg-white border border-[#FED7AA] rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#C2410C] shadow-sm"
+              className="lg-input w-full pl-9 pr-3 py-2 rounded-xl text-xs text-slate-800 placeholder-slate-400"
             />
           </div>
 
-          <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200 text-xs">
+          <div className="lg-segmented flex items-center gap-1.5 p-1 rounded-xl text-xs">
             <button
               onClick={() => setStatusFilter('ALL')}
-              className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
+              className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
                 statusFilter === 'ALL'
-                  ? 'bg-[#C2410C] text-white shadow-sm '
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'lg-segment-active text-white'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
               }`}
             >
               All ({technicians.length})
             </button>
             <button
               onClick={() => setStatusFilter('ACTIVE')}
-              className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
+              className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
                 statusFilter === 'ACTIVE'
-                  ? 'bg-emerald-600 text-white shadow-sm '
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-gradient-to-b from-[#10B981] to-[#059669] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_4px_12px_-4px_rgba(5,150,105,0.42)]'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
               }`}
             >
               Active ({technicians.filter((t) => t.status === 'ACTIVE').length})
             </button>
             <button
               onClick={() => setStatusFilter('INACTIVE')}
-              className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
+              className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
                 statusFilter === 'INACTIVE'
-                  ? 'bg-slate-700 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-gradient-to-b from-[#44403C] to-[#1C1917] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_4px_12px_-4px_rgba(28,25,23,0.42)]'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
               }`}
             >
               Blocked ({technicians.filter((t) => t.status === 'INACTIVE').length})
@@ -622,7 +622,7 @@ export function TechnicianManagement({
           {onOpenImport && (
             <button
               onClick={onOpenImport}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-[#C2410C] bg-[#FFF0E6] hover:bg-[#FED7AA] border border-[#C2410C]/30 transition-all"
+              className="btn-liquid-secondary inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer"
               title="Import Technicians from Excel (.xlsx)"
             >
               <span>Import Technicians</span>
@@ -631,7 +631,7 @@ export function TechnicianManagement({
 
           <button
             onClick={fetchTechnicians}
-            className="p-2 rounded-xl bg-slate-100 border border-slate-200 hover:bg-slate-200 text-slate-600 hover:text-slate-900 transition-colors"
+            className="lg-icon-btn p-2 rounded-xl text-slate-600 hover:text-[#C2410C] cursor-pointer"
             title="Refresh List"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#C2410C]' : ''}`} />
@@ -639,7 +639,7 @@ export function TechnicianManagement({
 
           <button
             onClick={handleOpenAddModal}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-[#C2410C] to-[#1C1917] hover:from-[#C2410C] hover:to-[#9A3412] shadow-md transition-all active:scale-[0.98]"
+            className="btn-flame inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Add Field Technician</span>
@@ -768,7 +768,7 @@ export function TechnicianManagement({
           </div>
         ) : filteredTechnicians.length === 0 ? (
           <div className="p-12 text-center space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+            <div className="lg-icon-well w-12 h-12 rounded-2xl text-[#C2410C] flex items-center justify-center mx-auto">
               <Users className="w-6 h-6" />
             </div>
             <div className="space-y-1">
@@ -782,7 +782,7 @@ export function TechnicianManagement({
             {!search && statusFilter === 'ALL' && (
               <button
                 onClick={handleOpenAddModal}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-[#C2410C] to-[#1C1917] hover:from-[#C2410C] hover:to-[#9A3412] transition-all shadow-md"
+                className="btn-flame inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Add Your First Technician</span>
@@ -1130,14 +1130,14 @@ export function TechnicianManagement({
                 <button
                   type="button"
                   onClick={() => setAddModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-stone-300 hover:bg-stone-50 text-[#1C1917] font-bold text-xs transition-colors"
+                  className="btn-liquid-secondary px-4 py-2 rounded-xl font-bold text-xs cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={formSubmitting}
-                  className="px-5 py-2.5 rounded-xl font-bold bg-[#EA580C] hover:bg-[#C2410C] active:bg-[#9A3412] text-white shadow-md transition-all flex items-center gap-1.5 disabled:opacity-50 text-xs"
+                  className="btn-flame px-5 py-2.5 rounded-xl font-bold text-white flex items-center gap-1.5 disabled:opacity-50 text-xs cursor-pointer"
                 >
                   {formSubmitting && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
                   <span>Create Technician &amp; Get WhatsApp Link</span>
@@ -1352,17 +1352,15 @@ export function TechnicianManagement({
                 <button
                   type="button"
                   onClick={() => setEditModalTech(null)}
-                  className="px-4 py-2 rounded-xl border border-stone-300 hover:bg-stone-50 text-[#1C1917] font-bold text-xs transition-colors"
+                  className="btn-liquid-secondary px-4 py-2 rounded-xl font-bold text-xs cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={formSubmitting}
-                  className="px-5 py-2.5 rounded-xl font-bold bg-[#EA580C] hover:bg-[#C2410C] active:bg-[#9A3412] text-white shadow-md transition-all flex items-center gap-1.5 disabled:opacity-50 text-xs"
+                  className="btn-flame px-5 py-2.5 rounded-xl font-bold text-white flex items-center gap-1.5 disabled:opacity-50 text-xs cursor-pointer"
                 >
-                  {formSubmitting && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
-                  <span>Save Changes</span>
                   {formSubmitting && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
                   <span>Save Changes</span>
                 </button>
@@ -1377,7 +1375,7 @@ export function TechnicianManagement({
       ========================================================================= */}
       {resetPasswordTech && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-[#FED7AA] rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4 text-[#1C1917]">
+          <div className="glass-dialog rounded-2xl max-w-sm w-full p-6 space-y-4 text-[#1C1917]">
             <div className="flex items-center justify-between pb-3 border-b border-[#FED7AA]">
               <div className="flex items-center gap-2">
                 <KeyRound className="w-5 h-5 text-[#C2410C]" />
@@ -1430,14 +1428,14 @@ export function TechnicianManagement({
                 <button
                   type="button"
                   onClick={() => setResetPasswordTech(null)}
-                  className="px-3.5 py-2 rounded-xl border border-stone-300 hover:bg-stone-50 text-[#1C1917] font-bold text-xs transition-colors"
+                  className="btn-liquid-secondary px-3.5 py-2 rounded-xl font-bold text-xs cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={resetSubmitting}
-                  className="px-4 py-2 rounded-xl font-bold bg-[#EA580C] hover:bg-[#C2410C] active:bg-[#9A3412] text-white transition-all disabled:opacity-50 text-xs"
+                  className="btn-flame px-4 py-2 rounded-xl font-bold text-white disabled:opacity-50 text-xs cursor-pointer"
                 >
                   {resetSubmitting ? 'Updating...' : 'Save New PIN'}
                 </button>
@@ -1452,7 +1450,7 @@ export function TechnicianManagement({
       ========================================================================= */}
       {viewDetailTech && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white border border-[#FED7AA] rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-5 my-8 text-[#1C1917]">
+          <div className="glass-dialog rounded-2xl max-w-2xl w-full p-6 space-y-5 my-8 text-[#1C1917]">
             <div className="flex items-center justify-between pb-3 border-b border-[#FED7AA]">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#EA580C] to-[#C2410C] text-white flex items-center justify-center font-bold text-base shadow-md">
@@ -1609,7 +1607,7 @@ export function TechnicianManagement({
       ========================================================================= */}
       {deleteConfirmTech && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-[#FED7AA] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 text-[#1C1917]">
+          <div className="glass-dialog rounded-2xl max-w-md w-full p-6 space-y-4 text-[#1C1917]">
             <div className="flex items-center gap-3 text-[#DC2626]">
               <AlertTriangle className="w-6 h-6 shrink-0" />
               <h3 className="text-base font-bold text-[#1C1917]">Remove Technician Account?</h3>
@@ -1649,7 +1647,7 @@ export function TechnicianManagement({
       {/* Permanent Anonymization Confirmation Modal (Danger #DC2626) */}
       {confirmApproveModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-rose-200 shadow-2xl max-w-md w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+          <div className="glass-dialog rounded-3xl max-w-md w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center gap-3 text-[#DC2626]">
               <div className="w-12 h-12 rounded-2xl bg-rose-100 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-6 h-6 text-[#DC2626]" />

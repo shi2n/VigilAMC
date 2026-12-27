@@ -218,10 +218,10 @@ export function GettingStartedChecklist({
               <button
                 type="button"
                 onClick={step.onClick}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-all ${
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer ${
                   step.done
-                    ? 'text-emerald-700 hover:text-emerald-900 bg-emerald-100/60'
-                    : 'text-white bg-[#C2410C] hover:bg-[#9A3412] shadow-xs'
+                    ? 'btn-glass-emerald'
+                    : 'btn-flame text-white'
                 }`}
               >
                 <span>{step.done ? 'View' : step.actionLabel}</span>
@@ -335,7 +335,7 @@ export function GuideModal({ isOpen, onClose, onNavigateTab, t }: GuideModalProp
       <div className="glass-dialog rounded-3xl max-w-3xl w-full p-5 sm:p-6 space-y-5 max-h-[90vh] overflow-y-auto text-slate-900 shadow-2xl">
         <div className="flex items-center justify-between border-b border-[#FED7AA] pb-3">
           <div className="flex items-center gap-2.5">
-            <span className="p-2 rounded-xl bg-[#FFF0E6] text-[#C2410C] border border-[#FED7AA]">
+            <span className="lg-icon-well p-2 rounded-xl text-[#C2410C]">
               <HelpCircle className="w-5 h-5" />
             </span>
             <div>
@@ -363,7 +363,7 @@ export function GuideModal({ isOpen, onClose, onNavigateTab, t }: GuideModalProp
             return (
               <div
                 key={sec.tab}
-                className="p-4 rounded-2xl bg-white border border-[#FED7AA] space-y-2.5 hover:border-[#EA580C]/40 transition-all shadow-xs flex flex-col justify-between"
+                className="lg-card p-4 rounded-2xl space-y-2.5 flex flex-col justify-between"
               >
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 pb-1.5 border-b border-slate-100">
@@ -418,7 +418,7 @@ export function GuideModal({ isOpen, onClose, onNavigateTab, t }: GuideModalProp
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-bold text-xs shadow-xs transition-all"
+            className="btn-flame px-5 py-2.5 rounded-xl text-white font-bold text-xs cursor-pointer"
           >
             Close Guide
           </button>

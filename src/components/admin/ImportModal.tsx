@@ -703,11 +703,11 @@ export function ImportModal({
         isMinimized ? 'hidden' : ''
       }`}
     >
-      <div className="relative w-full max-w-4xl bg-white border border-[#FED7AA] rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[94vh] text-[#1C1917]">
+      <div className="glass-dialog relative w-full max-w-4xl rounded-3xl overflow-hidden flex flex-col max-h-[94vh] text-[#1C1917]">
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-[#FED7AA] bg-[#FFF8F2] shrink-0 gap-2">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-[#FED7AA]/70 bg-white/50 shrink-0 gap-2">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#FFF0E6] border border-[#C2410C]/30 flex items-center justify-center text-[#1C1917] font-bold shadow-sm shrink-0">
+            <div className="lg-icon-well w-10 h-10 rounded-xl flex items-center justify-center text-[#1C1917] font-bold shrink-0">
               <FileSpreadsheet className="w-5 h-5 text-[#C2410C]" />
             </div>
             <div className="min-w-0">
@@ -728,13 +728,13 @@ export function ImportModal({
               type="button"
               data-testid="import-audit-history-btn"
               onClick={() => setActiveTab(activeTab === 'WIZARD' ? 'HISTORY' : 'WIZARD')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'HISTORY'
-                  ? 'bg-[#1C1917] text-white border-[#1C1917] shadow-sm'
-                  : 'bg-white hover:bg-[#FFF0E6] text-[#1C1917] border-[#FED7AA]'
+                  ? 'lg-segment-active text-white'
+                  : 'btn-liquid-secondary'
               }`}
             >
-              <History className="w-3.5 h-3.5 text-[#C2410C]" />
+              <History className={`w-3.5 h-3.5 ${activeTab === 'HISTORY' ? 'text-white' : 'text-[#C2410C]'}`} />
               <span className="hidden sm:inline">Audit History</span>
             </button>
             {onMinimize && (
@@ -744,7 +744,7 @@ export function ImportModal({
                 onClick={onMinimize}
                 title="Minimize (keep my work)"
                 aria-label="Minimize (keep my work)"
-                className="w-8 h-8 rounded-xl bg-white hover:bg-[#FFF0E6] text-[#44403C] hover:text-[#C2410C] border border-[#FED7AA] flex items-center justify-center transition-colors"
+                className="lg-icon-btn w-8 h-8 rounded-xl text-[#44403C] hover:text-[#C2410C] flex items-center justify-center cursor-pointer"
               >
                 <Minus className="w-4 h-4" />
               </button>
@@ -755,7 +755,7 @@ export function ImportModal({
               onClick={handleSafeClose}
               title="Close"
               aria-label="Close"
-              className="w-8 h-8 rounded-xl bg-white hover:bg-[#FFF0E6] text-[#44403C] hover:text-[#1C1917] border border-[#FED7AA] flex items-center justify-center transition-colors"
+              className="lg-icon-btn w-8 h-8 rounded-xl text-[#44403C] hover:text-[#1C1917] flex items-center justify-center cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -993,13 +993,13 @@ export function ImportModal({
                           }}
                           className={`p-4 rounded-2xl border cursor-pointer transition-all flex flex-col justify-between gap-3 ${
                             isSelected
-                              ? 'bg-[#FFF0E6] border-[#C2410C] shadow-sm'
-                              : 'bg-[#FFF8F2] border-[#FED7AA] hover:border-[#C2410C]/60'
+                              ? 'lg-tile-active'
+                              : 'lg-tile'
                           }`}
                         >
                           <div>
                             <div className="flex items-center justify-between mb-2.5">
-                              <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-white text-[#C2410C] border border-[#FED7AA]">
+                              <div className="lg-icon-well w-9 h-9 rounded-xl flex items-center justify-center text-[#C2410C]">
                                 <Icon className="w-5 h-5" />
                               </div>
                               {isSelected && (
@@ -1016,14 +1016,14 @@ export function ImportModal({
 
                           {/* B2: Per-type Download Excel template (primary) + Download CSV template (secondary) */}
                           <div
-                            className="pt-2 border-t border-[#FED7AA] flex flex-col gap-1.5"
+                            className="pt-2 border-t border-[#FED7AA]/70 flex flex-col gap-1.5"
                             onClick={(e) => e.stopPropagation()}
                           >
                             <button
                               type="button"
                               data-testid={`download-excel-template-${item.type}`}
                               onClick={() => handleDownloadExcelTemplate(item.type)}
-                              className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-[11px] font-bold transition-colors shadow-xs"
+                              className="btn-flame w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl text-white text-[11px] font-bold cursor-pointer"
                             >
                               <Download className="w-3.5 h-3.5" />
                               <span>{dict.importDownloadExcelTemplate}</span>
@@ -1032,7 +1032,7 @@ export function ImportModal({
                               type="button"
                               data-testid={`download-csv-template-${item.type}`}
                               onClick={() => handleDownloadCsvTemplate(item.type)}
-                              className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white hover:bg-[#FFF0E6] text-[#1C1917] border border-[#C2410C]/40 text-[11px] font-bold transition-colors"
+                              className="btn-liquid-secondary w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer"
                             >
                               <FileDown className="w-3.5 h-3.5 text-[#C2410C]" />
                               <span>{dict.importDownloadCsvTemplate}</span>
@@ -1048,7 +1048,7 @@ export function ImportModal({
                       type="button"
                       data-testid="proceed-to-upload-btn"
                       onClick={() => setCurrentStep('UPLOAD_FILE')}
-                      className="px-5 py-2.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-bold flex items-center gap-2 shadow-sm transition-colors"
+                      className="btn-flame px-5 py-2.5 rounded-xl text-white text-xs font-bold flex items-center gap-2 cursor-pointer"
                     >
                       <span>Continue with {currentConfig.title}</span>
                       <ArrowRight className="w-4 h-4" />
@@ -1064,9 +1064,9 @@ export function ImportModal({
                   {renderHowToImportPanel()}
 
                   {/* Selected Entity Banner */}
-                  <div className="p-4 rounded-2xl bg-[#FFF8F2] border border-[#FED7AA] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="lg-card-warm p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-[#FFF0E6] border border-[#C2410C]/30 flex items-center justify-center text-[#C2410C] font-bold shrink-0">
+                      <div className="lg-icon-well w-9 h-9 rounded-xl flex items-center justify-center text-[#C2410C] font-bold shrink-0">
                         <FileSpreadsheet className="w-4 h-4" />
                       </div>
                       <div>
@@ -1082,7 +1082,7 @@ export function ImportModal({
                         type="button"
                         data-testid="upload-step-download-xlsx"
                         onClick={() => handleDownloadExcelTemplate(selectedType)}
-                        className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-bold transition-all shadow-xs"
+                        className="btn-flame flex items-center gap-1.5 px-3 py-2 rounded-xl text-white text-xs font-bold cursor-pointer"
                         title="Download Excel template (.xlsx) with Data & How to use sheets"
                       >
                         <Download className="w-3.5 h-3.5" />
@@ -1093,7 +1093,7 @@ export function ImportModal({
                         type="button"
                         data-testid="upload-step-download-csv"
                         onClick={() => handleDownloadCsvTemplate(selectedType)}
-                        className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-[#FFF0E6] text-[#1C1917] border border-[#C2410C]/40 text-xs font-bold transition-all"
+                        className="btn-liquid-secondary flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer"
                         title="Download CSV template (.csv)"
                       >
                         <FileDown className="w-3.5 h-3.5 text-[#C2410C]" />
@@ -1104,7 +1104,7 @@ export function ImportModal({
                         <button
                           type="button"
                           onClick={() => setCurrentStep('CHOOSE_TYPE')}
-                          className="px-3 py-2 rounded-xl bg-white hover:bg-[#FFF0E6] text-[#1C1917] border border-[#FED7AA] text-xs font-bold"
+                          className="btn-liquid-secondary px-3 py-2 rounded-xl text-xs font-bold cursor-pointer"
                         >
                           Change Type
                         </button>
@@ -1792,14 +1792,14 @@ export function ImportModal({
                     <button
                       type="button"
                       onClick={handleReset}
-                      className="px-4 py-2.5 rounded-xl bg-[#FFF8F2] hover:bg-[#FFF0E6] text-[#1C1917] border border-[#FED7AA] font-bold text-xs"
+                      className="btn-liquid-secondary px-4 py-2.5 rounded-xl font-bold text-xs cursor-pointer"
                     >
                       Import Another File
                     </button>
                     <button
                       type="button"
                       onClick={onClose}
-                      className="px-6 py-2.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-black text-xs shadow-md"
+                      className="btn-flame px-6 py-2.5 rounded-xl text-white font-black text-xs cursor-pointer"
                     >
                       Done &amp; View Dashboard
                     </button>

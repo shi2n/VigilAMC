@@ -469,7 +469,7 @@ export function SubscriptionManager({ showToast, onPlanChanged }: SubscriptionMa
       ========================================================================= */}
       {confirmDowngradePlan && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border border-[#FED7AA] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+          <div className="glass-dialog rounded-2xl max-w-md w-full p-6 space-y-4">
             <div className="flex items-center gap-3 text-amber-500">
               <AlertTriangle className="w-6 h-6 shrink-0" />
               <h3 className="text-base font-bold text-slate-900">Confirm Plan Downgrade</h3>
@@ -480,7 +480,7 @@ export function SubscriptionManager({ showToast, onPlanChanged }: SubscriptionMa
               <strong className="text-slate-900">{confirmDowngradePlan.name}</strong>?
             </p>
 
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-[#FED7AA] text-xs text-slate-600 space-y-2">
+            <div className="lg-card-warm p-3.5 rounded-xl text-xs text-slate-600 space-y-2">
               <p className="font-semibold text-slate-900 flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-500" />
                 Data Preservation Guarantee
@@ -493,14 +493,14 @@ export function SubscriptionManager({ showToast, onPlanChanged }: SubscriptionMa
             <div className="pt-2 flex justify-end gap-2 text-xs">
               <button
                 onClick={() => setConfirmDowngradePlan(null)}
-                className="px-4 py-2 rounded-xl text-slate-600 hover:text-slate-900 font-bold"
+                className="btn-liquid-secondary px-4 py-2 rounded-xl font-bold cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 onClick={() => executePlanChange(confirmDowngradePlan.id)}
                 disabled={updatingPlan !== null}
-                className="px-4 py-2 rounded-xl font-bold bg-[#C2410C] hover:bg-[#1C1917] text-white transition-colors"
+                className="btn-flame px-4 py-2 rounded-xl font-bold text-white cursor-pointer"
               >
                 {updatingPlan ? 'Updating...' : `Confirm Switch to ${confirmDowngradePlan.name}`}
               </button>

@@ -307,11 +307,11 @@ export function FloorPlansModal({
       data-testid="module-h-floor-plans-modal"
       className="fixed inset-0 z-50 bg-[#1C1917]/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4"
     >
-      <div className="bg-white border border-[#FED7AA] rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl text-xs text-[#1C1917]">
+      <div className="glass-dialog rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden text-xs text-[#1C1917]">
         {/* Modal Header */}
-        <div className="p-4 sm:p-5 border-b border-[#FED7AA] bg-[#FFF8F2] flex items-center justify-between gap-3">
+        <div className="p-4 sm:p-5 border-b border-[#FED7AA]/70 bg-white/50 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#FFF0E6] border border-[#FED7AA] flex items-center justify-center text-[#C2410C]">
+            <div className="lg-icon-well w-9 h-9 rounded-xl flex items-center justify-center text-[#C2410C]">
               <MapPin className="w-5 h-5" />
             </div>
             <div>
@@ -335,7 +335,7 @@ export function FloorPlansModal({
         </div>
 
         {/* Top Controls Bar: Floor Tabs + Upload New Plan + Layer Filter Chips */}
-        <div className="p-3.5 sm:px-5 border-b border-[#FED7AA] bg-white flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="p-3.5 sm:px-5 border-b border-[#FED7AA]/70 bg-white/35 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Floor selector tabs */}
           <div className="flex items-center gap-1.5 flex-wrap">
             {floorPlans.map((plan) => (
@@ -348,10 +348,10 @@ export function FloorPlansModal({
                   setActivePinId(null);
                   setPendingClickCoords(null);
                 }}
-                className={`px-3 py-1.5 rounded-xl font-bold transition-all ${
+                className={`px-3 py-1.5 rounded-xl font-bold transition-all cursor-pointer ${
                   activePlan?.id === plan.id
-                    ? 'bg-[#C2410C] text-white shadow-xs'
-                    : 'bg-[#FFF8F2] text-[#44403C] hover:text-[#1C1917] border border-[#FED7AA]'
+                    ? 'lg-segment-active text-white'
+                    : 'lg-chip'
                 }`}
               >
                 {plan.floorLabel} ({(plan.pins || []).length} pins)
@@ -367,11 +367,11 @@ export function FloorPlansModal({
               value={floorLabel}
               onChange={(e) => setFloorLabel(e.target.value)}
               placeholder="e.g. Ground Floor / Basement 1"
-              className="px-3 py-1.5 rounded-xl bg-[#FFF8F2] border border-[#FED7AA] text-xs text-[#1C1917] w-44"
+              className="lg-input px-3 py-1.5 rounded-xl text-xs text-[#1C1917] w-44"
             />
             <label
               data-testid="upload-floor-plan-label"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-bold cursor-pointer shadow-xs transition-all"
+              className="btn-flame inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-white font-bold cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5" />
               <span>{uploading ? 'Uploading...' : t?.floorPlansUploadBtn || 'Upload Floor Plan'}</span>

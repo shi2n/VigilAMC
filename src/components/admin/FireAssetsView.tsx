@@ -113,7 +113,7 @@ export function FireAssetsView({
           {onOpenImport && (
             <button
               onClick={onOpenImport}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FFF0E6] hover:bg-[#FED7AA] text-[#C2410C] border border-[#C2410C]/30 text-xs font-bold transition-all shadow-xs"
+              className="btn-liquid-secondary flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
               title="Import Fire Equipment from Excel (.xlsx)"
             >
               <FileSpreadsheet className="w-4 h-4" />
@@ -123,7 +123,7 @@ export function FireAssetsView({
 
           <button
             onClick={onOpenExport}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100/80 text-[#0E9F6E] border border-[#0E9F6E]/30 text-xs font-bold transition-all shadow-xs"
+            className="btn-glass-emerald flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
             title="Export Fire Equipment to Excel (.xlsx)"
           >
             <FileSpreadsheet className="w-4 h-4" />
@@ -143,8 +143,8 @@ export function FireAssetsView({
               onClick={() => setEquipStatusFilter('ALL')}
               className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
                 equipStatusFilter === 'ALL'
-                  ? 'bg-[#1C1917] text-white shadow-xs'
-                  : 'text-[#44403C] hover:text-[#1C1917] hover:bg-[#FFF0E6]'
+                  ? 'lg-segment-active text-white'
+                  : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/70'
               }`}
             >
               All ({statusCounts.all})
@@ -155,8 +155,8 @@ export function FireAssetsView({
               onClick={() => setEquipStatusFilter('OVERDUE')}
               className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
                 equipStatusFilter === 'OVERDUE'
-                  ? 'bg-[#DC2626] text-white shadow-xs'
-                  : 'text-[#DC2626] hover:bg-rose-50'
+                  ? 'bg-gradient-to-b from-[#EF4444] to-[#DC2626] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_4px_12px_-4px_rgba(220,38,38,0.42)]'
+                  : 'text-[#DC2626] hover:bg-rose-50/80'
               }`}
             >
               <span className={`w-2 h-2 rounded-full ${equipStatusFilter === 'OVERDUE' ? 'bg-white' : 'bg-[#DC2626]'}`} />
@@ -168,8 +168,8 @@ export function FireAssetsView({
               onClick={() => setEquipStatusFilter('DUE_SOON')}
               className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
                 equipStatusFilter === 'DUE_SOON'
-                  ? 'bg-[#D97706] text-white shadow-xs'
-                  : 'text-[#D97706] hover:bg-amber-50'
+                  ? 'bg-gradient-to-b from-[#F59E0B] to-[#D97706] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_4px_12px_-4px_rgba(217,119,6,0.42)]'
+                  : 'text-[#D97706] hover:bg-amber-50/80'
               }`}
             >
               <span className={`w-2 h-2 rounded-full ${equipStatusFilter === 'DUE_SOON' ? 'bg-white' : 'bg-[#D97706]'}`} />
@@ -181,8 +181,8 @@ export function FireAssetsView({
               onClick={() => setEquipStatusFilter('VERIFIED')}
               className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
                 equipStatusFilter === 'VERIFIED'
-                  ? 'bg-[#059669] text-white shadow-xs'
-                  : 'text-[#059669] hover:bg-emerald-50'
+                  ? 'bg-gradient-to-b from-[#10B981] to-[#059669] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_4px_12px_-4px_rgba(5,150,105,0.42)]'
+                  : 'text-[#059669] hover:bg-emerald-50/80'
               }`}
             >
               <span className={`w-2 h-2 rounded-full ${equipStatusFilter === 'VERIFIED' ? 'bg-white' : 'bg-[#059669]'}`} />
@@ -194,8 +194,8 @@ export function FireAssetsView({
 
       {/* Equipment Table */}
       {equipmentsList.length === 0 ? (
-        <div className="py-16 text-center text-slate-500 space-y-3 bg-[#FFF8F2]/50 rounded-xl border border-dashed border-[#FED7AA]">
-          <div className="w-12 h-12 rounded-2xl bg-[#FFF0E6] border border-[#C2410C]/20 flex items-center justify-center text-[#C2410C] mx-auto">
+        <div className="lg-card-warm py-16 text-center text-slate-500 space-y-3 rounded-2xl">
+          <div className="lg-icon-well w-12 h-12 rounded-2xl flex items-center justify-center text-[#C2410C] mx-auto">
             <Layers className="w-6 h-6" />
           </div>
           <h3 className="text-sm font-bold text-[#1C1917]">No equipment assets found</h3>
@@ -205,7 +205,7 @@ export function FireAssetsView({
           {onOpenImport && (
             <button
               onClick={onOpenImport}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#C2410C] hover:bg-[#1C1917] text-white text-xs font-bold shadow-xs transition-all"
+              className="btn-flame inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs font-bold cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Import Equipment Register</span>
@@ -213,9 +213,9 @@ export function FireAssetsView({
           )}
         </div>
       ) : (
-        <div className="bg-white rounded-xl border border-[#FED7AA] overflow-x-auto shadow-xs relative max-w-full">
+        <div className="lg-table-shell rounded-xl overflow-x-auto relative max-w-full">
           <table className="w-full min-w-[1020px] text-left text-xs border-collapse">
-            <thead className="bg-[#FFF8F2] text-[#1C1917] uppercase text-[10px] font-bold tracking-wider border-b border-[#FED7AA]">
+            <thead className="bg-white/55 text-[#1C1917] uppercase text-[10px] font-bold tracking-wider border-b border-[#FED7AA]/70">
               <tr>
                 <th className="py-3 px-4 whitespace-nowrap">Asset ID / Serial</th>
                 <th className="py-3 px-4 whitespace-nowrap">Building</th>
@@ -327,11 +327,11 @@ export function FireAssetsView({
                           : 'Not Inspected'}
                       </motion.span>
                     </td>
-                    <td className="py-3 px-4 text-right space-x-2 whitespace-nowrap sticky right-0 bg-white group-hover:bg-[#FFF6EF] z-10 shadow-[-6px_0_12px_-4px_rgba(28,25,23,0.08)] min-w-[160px]">
+                    <td className="py-3 px-4 text-right space-x-2 whitespace-nowrap sticky right-0 bg-white/90 backdrop-blur-md group-hover:bg-[#FFF6EF]/95 z-10 shadow-[-6px_0_12px_-4px_rgba(28,25,23,0.08)] min-w-[160px]">
                       <button
                         type="button"
                         onClick={() => onEditEquipment(eq)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#C2410C] hover:bg-[#1C1917] text-white text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-95"
+                        className="btn-flame inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-white text-xs font-bold cursor-pointer"
                         title="Inspect / Edit Asset & Service Dates"
                       >
                         <MapPin className="w-3 h-3 stroke-[2.5]" />

@@ -172,7 +172,7 @@ export function ServiceAreasSettingsSection({
           type="button"
           disabled={saving || loading}
           onClick={() => handleSave(false)}
-          className="min-h-[40px] px-4 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-60 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+          className="btn-flame min-h-[40px] px-4 py-2 rounded-xl disabled:opacity-60 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
         >
           {saving ? (
             <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -214,7 +214,7 @@ export function ServiceAreasSettingsSection({
                 setConflictBanner(null);
                 fetchAreas();
               }}
-              className="px-3 py-1.5 rounded-lg bg-white border border-stone-300 text-xs font-bold text-[#1C1917] cursor-pointer"
+              className="btn-liquid-secondary px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
             >
               Keep Area
             </button>
@@ -283,7 +283,7 @@ export function ServiceAreasSettingsSection({
                   return (
                     <div
                       key={code}
-                      className="p-3 rounded-xl bg-white border border-stone-200 space-y-2"
+                      className="lg-card p-3 rounded-xl space-y-2"
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-[#1C1917]">

@@ -153,7 +153,7 @@ export function CreateWorkOrderModal({
           animate={{ opacity: 1, scale: 1 }}
           exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.98 }}
           transition={{ duration: 0.2, ease: 'easeOut' }}
-          className="bg-white border border-[#FED7AA] rounded-2xl max-w-lg w-full p-6 shadow-[0_16px_48px_rgba(28,25,23,0.16)] space-y-4"
+          className="glass-dialog rounded-2xl max-w-lg w-full p-6 space-y-4"
         >
           <div className="flex items-center justify-between pb-3 border-b border-[#FED7AA]">
             <div className="flex items-center gap-2">
@@ -262,14 +262,14 @@ export function CreateWorkOrderModal({
                 type="button"
                 onClick={onClose}
                 disabled={submitting}
-                className="px-4 py-2 rounded-xl text-slate-600 hover:text-[#1C1917] font-bold"
+                className="btn-liquid-secondary px-4 py-2 rounded-xl font-bold cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-5 py-2 rounded-xl font-bold bg-gradient-to-r from-[#EA580C] to-[#C2410C] hover:from-[#C2410C] hover:to-[#9A3412] text-white disabled:opacity-50 shadow-sm transition-all"
+                className="btn-flame px-5 py-2 rounded-xl font-bold text-white disabled:opacity-50 cursor-pointer"
               >
                 {submitting ? 'Creating...' : 'Create & Assign'}
               </button>

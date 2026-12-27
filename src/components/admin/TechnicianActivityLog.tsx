@@ -243,14 +243,14 @@ export function TechnicianActivityLog({ lang = 'en' }: { lang?: string } = {}) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search audit trail by keyword, asset, or technician..."
-              className="w-full pl-9 pr-3 py-2 bg-white border border-[#FED7AA] rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#C2410C] shadow-sm"
+              className="lg-input w-full pl-9 pr-3 py-2 rounded-xl text-xs text-slate-800 placeholder-slate-400"
             />
           </div>
 
           <select
             value={selectedTech}
             onChange={(e) => setSelectedTech(e.target.value)}
-            className="px-3 py-2 bg-white border border-[#FED7AA] rounded-xl text-xs text-slate-800 focus:outline-none focus:border-[#C2410C] shadow-sm"
+            className="lg-input px-3 py-2 rounded-xl text-xs text-slate-800"
           >
             <option value="ALL">All Technicians ({technicians.length})</option>
             {technicians.map((t) => (
@@ -263,7 +263,7 @@ export function TechnicianActivityLog({ lang = 'en' }: { lang?: string } = {}) {
 
         <button
           onClick={fetchActivities}
-          className="p-2 rounded-xl bg-slate-100 border border-slate-200 hover:bg-slate-200 text-slate-600 hover:text-slate-900 transition-colors self-end sm:self-auto"
+          className="lg-icon-btn p-2 rounded-xl text-slate-600 hover:text-[#C2410C] self-end sm:self-auto cursor-pointer"
           title="Refresh Log"
         >
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#C2410C]' : ''}`} />
@@ -272,7 +272,7 @@ export function TechnicianActivityLog({ lang = 'en' }: { lang?: string } = {}) {
 
       {/* Activity Timeline List */}
       <div className="lg-table-shell rounded-2xl overflow-hidden">
-        <div className="p-4 border-b border-[#FED7AA] bg-slate-50/80 flex items-center justify-between ">
+        <div className="p-4 border-b border-[#FED7AA]/70 bg-white/45 flex items-center justify-between">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-[#C2410C]" />
             <span>Field Activity &amp; Compliance Audit Feed</span>
