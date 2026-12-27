@@ -13,6 +13,7 @@ import {
   Ticket,
   AlertTriangle,
   Ban,
+  LogIn,
   Sparkles,
   Loader2,
 } from 'lucide-react';
@@ -48,6 +49,8 @@ interface ApprovalsSplitViewProps {
   ) => Promise<void>;
   quickPlanBusyId?: string | null;
   onOpenCreateCoupon?: () => void;
+  onImpersonateAgency?: (user: AdminUserRow) => void | Promise<void>;
+  impersonatingUserId?: string | null;
 }
 
 type QueueFilter = 'UNPAID' | 'LAPSED' | 'ACTIVE' | 'SUSPENDED';
@@ -74,6 +77,8 @@ export function ApprovalsSplitView({
   onQuickActivatePlan,
   quickPlanBusyId,
   onOpenCreateCoupon,
+  onImpersonateAgency,
+  impersonatingUserId,
 }: ApprovalsSplitViewProps) {
   const [queueFilter, setQueueFilter] = useState<QueueFilter>('UNPAID');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -635,10 +640,25 @@ export function ApprovalsSplitView({
                       Issue Demo Coupon
                     </button>
                   )}
+                  {onImpersonateAgency && !isSelf && selected.role !== 'SUPER_ADMIN' && Boolean(selected.organization?.id) && (
+                    <button
+                      type="button"
+                      disabled={impersonatingUserId !== null}
+                      onClick={() => onImpersonateAgency(selected)}
+                      className="btn-flame inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                    >
+                      {impersonatingUserId === selected.id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <LogIn className="w-3.5 h-3.5" />
+                      )}
+                      <span>Login as Agency</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => onInspectFullProfile(selected.id)}
-                    className="btn-flame inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs font-bold cursor-pointer"
+                    className="btn-liquid-secondary inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
                   >
                     Manage Plan &amp; Limits
                   </button>

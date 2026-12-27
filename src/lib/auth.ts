@@ -3,7 +3,13 @@ import { headers } from 'next/headers';
 import { db } from '@/lib/db';
 import { getOrCreateAgencySubscription } from '@/lib/plans';
 import { isFounderOwner } from '@/lib/founderAuth';
-import { extractCookie, TECH_SESSION_COOKIE, verifyTechSessionToken, getAuthenticatedActor } from '@/lib/techSession';
+import {
+  extractCookie,
+  TECH_SESSION_COOKIE,
+  verifyTechSessionToken,
+  getAuthenticatedActor,
+  type ImpersonationMetadata,
+} from '@/lib/techSession';
 
 export { getAuthenticatedActor };
 
@@ -15,6 +21,7 @@ export interface AuthContext {
   profile: any;
   organization: any;
   subscription: any;
+  impersonatedBy?: ImpersonationMetadata | null;
 }
 
 export async function getCurrentUser(
@@ -53,7 +60,10 @@ export async function requireAdmin(req?: Request): Promise<AuthContext> {
     throw new Error('UNAUTHORIZED: Authentication required');
   }
 
-  if (auth.profile?.status === 'INACTIVE' || auth.profile?.status === 'SUSPENDED') {
+  if (
+    !auth.impersonatedBy &&
+    (auth.profile?.status === 'INACTIVE' || auth.profile?.status === 'SUSPENDED')
+  ) {
     throw new Error('FORBIDDEN: Your account has been suspended. Please contact support.');
   }
 
@@ -78,7 +88,10 @@ export async function requireAuth(req?: Request): Promise<AuthContext> {
     throw new Error('UNAUTHORIZED: Authentication required');
   }
 
-  if (auth.profile?.status === 'INACTIVE' || auth.profile?.status === 'SUSPENDED') {
+  if (
+    !auth.impersonatedBy &&
+    (auth.profile?.status === 'INACTIVE' || auth.profile?.status === 'SUSPENDED')
+  ) {
     throw new Error('FORBIDDEN: Your account has been suspended. Please contact support.');
   }
 

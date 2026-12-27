@@ -15,6 +15,7 @@ import {
   Cloud,
   Download,
   AlertCircle,
+  LogIn,
   LogOut,
   Loader2,
   CheckCircle2,
@@ -78,6 +79,7 @@ export function SuperAdminDashboardClient({
   const [tenantFilter, setTenantFilter] = useState<'ALL' | 'PAID' | 'TRIAL' | 'UNPAID' | 'SUSPENDED'>('ALL');
   const [planFilter, setPlanFilter] = useState<'ALL' | 'FREE' | 'BASIC' | 'PRO' | 'ADVANCED' | 'ENTERPRISE'>('ALL');
   const [quickPlanBusyId, setQuickPlanBusyId] = useState<string | null>(null);
+  const [impersonatingUserId, setImpersonatingUserId] = useState<string | null>(null);
   const [featureBusyKey, setFeatureBusyKey] = useState<string | null>(null);
 
   // Coupons state
@@ -344,6 +346,52 @@ export function SuperAdminDashboardClient({
   const openAgencyDrawer = (userId: string, tab: DrawerTab = 'OVERVIEW') => {
     setSelectedDrawerTab(tab);
     setSelectedUserId(userId);
+  };
+
+  const handleImpersonateAgency = async (user: AdminUserRow) => {
+    if (impersonatingUserId) return;
+    if (user.role === 'SUPER_ADMIN') {
+      toast.error('Cannot impersonate another Super Admin account.');
+      return;
+    }
+    if (!user.organization?.id) {
+      toast.error('This user does not have a linked agency workspace.');
+      return;
+    }
+
+    setImpersonatingUserId(user.id);
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch(`/api/admin/users/${encodeURIComponent(user.id)}/impersonate`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reason: `Support access initiated from Super Admin for ${user.organization.name}`,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Could not start support access session.');
+      }
+
+      // Clear any previous dashboard cache so the target agency loads cleanly
+      try {
+        const lastOrg = sessionStorage.getItem('vigilamc_dash_last_org');
+        if (lastOrg) {
+          sessionStorage.removeItem(`vigilamc_dash_cache_${lastOrg}`);
+          sessionStorage.removeItem(`vigilamc_dash_cache_ts_${lastOrg}`);
+        }
+        sessionStorage.removeItem('vigilamc_dash_last_org');
+      } catch {}
+
+      toast.success(
+        `Opening ${json.organizationName || user.organization.name} in Support Access mode...`
+      );
+      window.location.href = json.redirectTo || '/dashboard?support_session=1';
+    } catch (err: any) {
+      setImpersonatingUserId(null);
+      toast.error(err?.message || 'Unable to open agency workspace.');
+    }
   };
 
   const handleConfirmDeleteUser = async () => {
@@ -961,6 +1009,22 @@ export function SuperAdminDashboardClient({
                               Reactivate
                             </button>
                           )}
+                          {!isSelf && u.role !== 'SUPER_ADMIN' && Boolean(u.organization?.id) && (
+                            <button
+                              type="button"
+                              disabled={impersonatingUserId !== null}
+                              onClick={() => handleImpersonateAgency(u)}
+                              title={`Open ${u.organization?.name || u.email} workspace without password`}
+                              className="btn-flame inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                            >
+                              {impersonatingUserId === u.id ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <LogIn className="w-3.5 h-3.5" />
+                              )}
+                              <span>Login as Agency</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => openAgencyDrawer(u.id, 'OVERVIEW')}
@@ -1424,6 +1488,8 @@ export function SuperAdminDashboardClient({
               onQuickActivatePlan={(user, plan) => handleQuickPlanChange(user, plan)}
               quickPlanBusyId={quickPlanBusyId}
               onOpenCreateCoupon={() => setCouponModalOpen(true)}
+              onImpersonateAgency={handleImpersonateAgency}
+              impersonatingUserId={impersonatingUserId}
             />
           )}
 
@@ -1611,6 +1677,8 @@ export function SuperAdminDashboardClient({
           setDeleteUserError(null);
           setDeleteUserTarget(user);
         }}
+        onImpersonateAgency={handleImpersonateAgency}
+        impersonatingUserId={impersonatingUserId}
       />
 
       {/* Delete User Confirmation Dialog */}

@@ -338,6 +338,8 @@ export function SyncAuditView({
                   const badgeClass =
                     row.kind === 'SYNC_ERROR' || row.code.includes('SUSPEND') || row.code.includes('DELETE')
                       ? 'bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]'
+                      : row.code.includes('IMPERSONATE')
+                      ? 'bg-[#FFF0E6] text-[#9A3412] border border-[#EA580C]/50'
                       : row.code.includes('APPROVE') || row.code.includes('CREATE')
                       ? 'bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]'
                       : row.kind === 'SYNC_PENDING'

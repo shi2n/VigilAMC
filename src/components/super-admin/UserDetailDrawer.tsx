@@ -18,6 +18,7 @@ import {
   History,
   Sparkles,
   Lock,
+  LogIn,
   Trash2,
   Wrench,
   Globe,
@@ -59,6 +60,8 @@ interface UserDetailDrawerProps {
     targetStatus: 'APPROVED' | 'SUSPENDED'
   ) => void;
   onRequestDeleteUser?: (user: AdminUserRow) => void;
+  onImpersonateAgency?: (user: AdminUserRow) => void | Promise<void>;
+  impersonatingUserId?: string | null;
 }
 
 const PLAN_SUMMARY: Record<
@@ -132,6 +135,8 @@ export function UserDetailDrawer({
   featureBusyKey,
   onRequestStatusChange,
   onRequestDeleteUser,
+  onImpersonateAgency,
+  impersonatingUserId,
 }: UserDetailDrawerProps) {
   const [activeTab, setActiveTab] = useState<DrawerTab>(initialTab);
   const [loading, setLoading] = useState(false);
@@ -420,7 +425,22 @@ export function UserDetailDrawer({
                   </div>
 
                   {/* Quick Account Access Actions */}
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {onImpersonateAgency && !isSelf && userDetail.role !== 'SUPER_ADMIN' && Boolean(userDetail.organization?.id) && (
+                      <button
+                        type="button"
+                        disabled={impersonatingUserId !== null}
+                        onClick={() => onImpersonateAgency(userDetail)}
+                        className="btn-flame inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                      >
+                        {impersonatingUserId === userDetail.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <LogIn className="w-3.5 h-3.5" />
+                        )}
+                        Login as Agency
+                      </button>
+                    )}
                     {userDetail.status === 'SUSPENDED' && (
                       <button
                         type="button"
