@@ -18,6 +18,7 @@ export interface CheckoutAuthActor {
 }
 
 export type RazorpaySubscriptionTier = 'basic' | 'pro' | 'max';
+export type RazorpaySubscriptionBillingCycle = 'monthly' | 'yearly';
 
 export function normalizeSubscriptionTier(
   raw: unknown
@@ -29,23 +30,59 @@ export function normalizeSubscriptionTier(
   return null;
 }
 
-export function getRazorpayPlanIdForTier(tier: RazorpaySubscriptionTier): string {
-  const envMap: Record<RazorpaySubscriptionTier, { envName: string; value: string }> = {
+export function normalizeSubscriptionBillingCycle(
+  raw: unknown
+): RazorpaySubscriptionBillingCycle | null {
+  if (raw === undefined || raw === null || String(raw).trim() === '') {
+    return 'monthly';
+  }
+  const val = String(raw).trim().toLowerCase();
+  if (val === 'monthly') return 'monthly';
+  if (val === 'yearly' || val === 'annual') return 'yearly';
+  return null;
+}
+
+export function getRazorpayPlanIdForTier(
+  tier: RazorpaySubscriptionTier,
+  billingCycle: RazorpaySubscriptionBillingCycle = 'monthly'
+): string {
+  const envMap: Record<
+    RazorpaySubscriptionTier,
+    Record<RazorpaySubscriptionBillingCycle, { envName: string; value: string }>
+  > = {
     basic: {
-      envName: 'RAZORPAY_PLAN_BASIC',
-      value: (process.env.RAZORPAY_PLAN_BASIC || '').trim(),
+      monthly: {
+        envName: 'RAZORPAY_PLAN_BASIC',
+        value: (process.env.RAZORPAY_PLAN_BASIC || '').trim(),
+      },
+      yearly: {
+        envName: 'RAZORPAY_PLAN_BASIC_YEARLY',
+        value: (process.env.RAZORPAY_PLAN_BASIC_YEARLY || '').trim(),
+      },
     },
     pro: {
-      envName: 'RAZORPAY_PLAN_PRO',
-      value: (process.env.RAZORPAY_PLAN_PRO || '').trim(),
+      monthly: {
+        envName: 'RAZORPAY_PLAN_PRO',
+        value: (process.env.RAZORPAY_PLAN_PRO || '').trim(),
+      },
+      yearly: {
+        envName: 'RAZORPAY_PLAN_PRO_YEARLY',
+        value: (process.env.RAZORPAY_PLAN_PRO_YEARLY || '').trim(),
+      },
     },
     max: {
-      envName: 'RAZORPAY_PLAN_MAX',
-      value: (process.env.RAZORPAY_PLAN_MAX || '').trim(),
+      monthly: {
+        envName: 'RAZORPAY_PLAN_MAX',
+        value: (process.env.RAZORPAY_PLAN_MAX || '').trim(),
+      },
+      yearly: {
+        envName: 'RAZORPAY_PLAN_MAX_YEARLY',
+        value: (process.env.RAZORPAY_PLAN_MAX_YEARLY || '').trim(),
+      },
     },
   };
 
-  const entry = envMap[tier];
+  const entry = envMap[tier][billingCycle];
   if (!entry.value) {
     throw new Error(
       `RAZORPAY_PLAN_MISSING: Environment variable ${entry.envName} is not configured.`
@@ -59,9 +96,24 @@ export function resolveTierFromPlanId(
 ): RazorpaySubscriptionTier | null {
   const id = String(planId || '').trim();
   if (!id) return null;
-  if (id === (process.env.RAZORPAY_PLAN_BASIC || '').trim()) return 'basic';
-  if (id === (process.env.RAZORPAY_PLAN_PRO || '').trim()) return 'pro';
-  if (id === (process.env.RAZORPAY_PLAN_MAX || '').trim()) return 'max';
+  if (
+    id === (process.env.RAZORPAY_PLAN_BASIC || '').trim() ||
+    id === (process.env.RAZORPAY_PLAN_BASIC_YEARLY || '').trim()
+  ) {
+    return 'basic';
+  }
+  if (
+    id === (process.env.RAZORPAY_PLAN_PRO || '').trim() ||
+    id === (process.env.RAZORPAY_PLAN_PRO_YEARLY || '').trim()
+  ) {
+    return 'pro';
+  }
+  if (
+    id === (process.env.RAZORPAY_PLAN_MAX || '').trim() ||
+    id === (process.env.RAZORPAY_PLAN_MAX_YEARLY || '').trim()
+  ) {
+    return 'max';
+  }
   return null;
 }
 

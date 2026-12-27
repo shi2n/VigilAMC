@@ -62,6 +62,7 @@ export function RazorpayCheckoutButton({
 
       await startRazorpaySubscriptionCheckout({
         tier,
+        billingCycle,
         couponCode,
         description,
         prefillEmail,

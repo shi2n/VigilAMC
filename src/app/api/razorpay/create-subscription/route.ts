@@ -3,6 +3,7 @@ import {
   createRazorpayClient,
   getRazorpayPlanIdForTier,
   getSupabaseAdminClient,
+  normalizeSubscriptionBillingCycle,
   normalizeSubscriptionTier,
   resolveCheckoutActor,
 } from '@/lib/razorpay';
@@ -12,6 +13,7 @@ export const dynamic = 'force-dynamic';
 
 interface CreateSubscriptionBody {
   tier?: string;
+  billingCycle?: string;
   couponCode?: string | null;
 }
 
@@ -47,16 +49,26 @@ export async function POST(request: Request) {
       );
     }
 
+    // 3b. Validate billingCycle ('monthly' | 'yearly', defaulting to 'monthly')
+    const billingCycle = normalizeSubscriptionBillingCycle(body.billingCycle);
+    if (!billingCycle) {
+      return NextResponse.json(
+        { error: 'Invalid billing cycle. Expected monthly or yearly.' },
+        { status: 400 }
+      );
+    }
+
     const couponCode = String(body.couponCode || '').trim().toUpperCase() || null;
 
-    // 4. Map tier -> RAZORPAY_PLAN_* env var
-    const planId = getRazorpayPlanIdForTier(tier);
+    // 4. Map (tier, billingCycle) -> RAZORPAY_PLAN_* env var
+    const planId = getRazorpayPlanIdForTier(tier, billingCycle);
 
     // 5. Create Razorpay Subscription
     const { client, config } = createRazorpayClient();
     const notes: Record<string, string> = {
       user_id: actor.userId,
       tier,
+      billingCycle,
     };
     if (actor.email) {
       notes.user_email = actor.email;
@@ -70,7 +82,7 @@ export async function POST(request: Request) {
 
     const subscription = await client.subscriptions.create({
       plan_id: planId,
-      total_count: 120,
+      total_count: billingCycle === 'yearly' ? 10 : 120,
       quantity: 1,
       customer_notify: 1,
       notes,

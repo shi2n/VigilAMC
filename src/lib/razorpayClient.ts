@@ -247,6 +247,7 @@ export interface RazorpaySubscriptionSuccessPayload {
 
 export interface StartRazorpaySubscriptionCheckoutParams {
   tier: 'basic' | 'pro' | 'max' | 'advanced';
+  billingCycle?: 'monthly' | 'yearly';
   couponCode?: string;
   description: string;
   prefillEmail?: string;
@@ -301,6 +302,7 @@ export async function startRazorpaySubscriptionCheckout(
       credentials: 'same-origin',
       body: JSON.stringify({
         tier: normalizedTier,
+        billingCycle: params.billingCycle || 'monthly',
         couponCode: params.couponCode || undefined,
       }),
     });
