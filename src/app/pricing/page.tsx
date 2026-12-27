@@ -390,9 +390,9 @@ export default function PricingPage() {
         }
 
         savePendingCheckout(null);
+        setPreparedCheckout(data);
 
         if (params.intent === 'checkout') {
-          setPreparedCheckout(data);
           setCheckoutSummaryOpen(true);
           toast.success(
             `${getSubscriptionPlan(data.planId).name} plan checkout prepared (${formatInr(data.finalAmount)}).`
@@ -513,6 +513,16 @@ export default function PricingPage() {
     setCouponSuccess(null);
     setCheckoutError(null);
     savePendingCheckout(null);
+    setPreparedCheckout((prev) =>
+      prev
+        ? {
+            ...prev,
+            discountAmount: 0,
+            finalAmount: prev.baseAmount,
+            appliedCoupon: null,
+          }
+        : prev
+    );
     toast.success(
       removedCode ? `Coupon ${removedCode} removed.` : 'Coupon removed.'
     );
@@ -535,21 +545,6 @@ export default function PricingPage() {
       setSigningOut(false);
     }
   };
-
-  // Dynamic calculation for selected plan & billing cycle
-  const selectedPlan = getSubscriptionPlan(selectedPlanId);
-  const selectedBaseAmount = getAuthoritativeBaseAmount(
-    selectedPlanId,
-    billingCycle
-  );
-  const { discountAmount: selectedDiscountAmount, finalAmount: selectedFinalAmount } =
-    appliedCoupon
-      ? calculateCouponDiscount(
-          selectedBaseAmount,
-          appliedCoupon.discountType,
-          appliedCoupon.discountValue
-        )
-      : { discountAmount: 0, finalAmount: selectedBaseAmount };
 
   const activeCouponLabel = appliedCoupon
     ? appliedCoupon.discountType === 'percentage'
@@ -955,235 +950,6 @@ export default function PricingPage() {
             );
           })}
         </div>
-
-        {/* ============================================================
-            COUPON CODE & LIVE PAYABLE SUMMARY PANEL
-        ============================================================ */}
-        <div
-          data-testid="coupon-summary-panel"
-          className="lg-card-warm mt-12 relative rounded-3xl p-6 sm:p-8 overflow-hidden"
-        >
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Left: Coupon Input & Controls */}
-            <div className="lg:col-span-7 space-y-4">
-              <div className="flex items-center gap-2">
-                <span className="lg-icon-well w-9 h-9 rounded-xl flex items-center justify-center text-[#EA580C]">
-                  <TicketPercent className="w-5 h-5" aria-hidden="true" />
-                </span>
-                <div>
-                  <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#1C1917]">
-                    Have a coupon code?
-                  </h2>
-                  <p className="text-xs text-[#44403C]">
-                    Apply a promo or partner code to recalculate your payable total server-side.
-                  </p>
-                </div>
-              </div>
-
-              {/* Quick Plan Selector for Live Calculation */}
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-bold text-[#44403C] uppercase tracking-wider mr-1">
-                  Previewing plan:
-                </span>
-                {SUBSCRIPTION_PLANS.map((plan) => (
-                  <button
-                    key={plan.id}
-                    type="button"
-                    onClick={() => setSelectedPlanId(plan.id)}
-                    className={`min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all duration-300 cursor-pointer ${
-                      selectedPlanId === plan.id
-                        ? 'lg-segment-active text-white'
-                        : 'lg-pill text-[#44403C] hover:text-[#C2410C]'
-                    }`}
-                  >
-                    {plan.name}
-                  </button>
-                ))}
-              </div>
-
-              <form
-                onSubmit={handleApplyCoupon}
-                className="flex flex-col sm:flex-row gap-3"
-                noValidate
-              >
-                <div className="relative flex-1">
-                  <Tag
-                    className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="pricing-coupon-input"
-                    data-testid="coupon-code-input"
-                    type="text"
-                    value={couponInput}
-                    onChange={(e) => {
-                      setCouponInput(e.target.value.toUpperCase());
-                      if (couponError) setCouponError(null);
-                    }}
-                    disabled={couponLoading}
-                    placeholder="Enter coupon code (e.g. LAUNCH20)"
-                    autoComplete="off"
-                    aria-label="Coupon code"
-                    className="lg-input w-full min-h-[46px] pl-10 pr-4 py-2.5 rounded-[14px] text-sm font-mono font-bold tracking-wider uppercase text-[#1C1917] placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-[#64748B] disabled:opacity-60"
-                  />
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="submit"
-                    data-testid="apply-coupon-btn"
-                    disabled={couponLoading || !couponInput.trim()}
-                    className="btn-flame min-h-[46px] px-6 py-2.5 rounded-[15px] disabled:opacity-55 text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    {couponLoading ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Applying...</span>
-                      </>
-                    ) : (
-                      <span>Apply</span>
-                    )}
-                  </button>
-
-                  {appliedCoupon && (
-                    <button
-                      type="button"
-                      data-testid="remove-coupon-btn"
-                      onClick={handleRemoveCoupon}
-                      disabled={couponLoading}
-                      className="min-h-[46px] px-4 py-2.5 rounded-xl bg-white hover:bg-[#FEF2F2] border border-[#FECACA] text-[#DC2626] text-sm font-bold transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                      <span>Remove</span>
-                    </button>
-                  )}
-                </div>
-              </form>
-
-              {/* Inline Coupon Validation Feedback */}
-              {couponError && (
-                <div
-                  role="alert"
-                  aria-live="polite"
-                  data-testid="coupon-error-msg"
-                  className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs flex items-start gap-2"
-                >
-                  <AlertCircle className="w-4 h-4 text-[#DC2626] shrink-0 mt-0.5" />
-                  <span>{couponError}</span>
-                </div>
-              )}
-
-              {couponSuccess && appliedCoupon && (
-                <div
-                  role="status"
-                  aria-live="polite"
-                  data-testid="coupon-success-msg"
-                  className="p-3 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] text-[#047857] text-xs flex items-center justify-between gap-2 flex-wrap"
-                >
-                  <span className="inline-flex items-center gap-2 font-semibold">
-                    <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0" />
-                    <span>{couponSuccess}</span>
-                  </span>
-                  <span className="px-2 py-0.5 rounded-md bg-white border border-[#A7F3D0] text-[#047857] font-mono text-[11px] font-bold">
-                    {appliedCoupon.code}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Right: Live Payable Breakdown Card */}
-            <div className="lg-card lg:col-span-5 rounded-2xl p-5 sm:p-6 space-y-4">
-              <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#FED7AA]/50">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#C2410C]">
-                    Payable Breakdown
-                  </p>
-                  <h3 className="font-display text-base font-extrabold text-[#1C1917]">
-                    {selectedPlan.name} Plan ·{' '}
-                    {billingCycle === 'yearly' ? 'Yearly Billing' : 'Monthly Billing'}
-                  </h3>
-                </div>
-                <span className="px-2.5 py-1 rounded-lg bg-[#FFF4EC] border border-[#FED7AA] text-[#C2410C] text-[11px] font-bold uppercase">
-                  INR (₹)
-                </span>
-              </div>
-
-              <div className="space-y-2.5 text-sm">
-                <div className="flex items-center justify-between text-[#44403C]">
-                  <span>
-                    Original payable amount{' '}
-                    <span className="text-xs text-[#64748B]">
-                      ({billingCycle === 'yearly' ? '12 months' : '1 month'})
-                    </span>
-                  </span>
-                  <span
-                    data-testid="summary-base-amount"
-                    className="font-bold text-[#1C1917] tabular-nums"
-                  >
-                    {formatInr(selectedBaseAmount)}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between text-[#44403C]">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span>Coupon discount</span>
-                    {appliedCoupon && activeCouponLabel && (
-                      <span className="px-1.5 py-0.5 rounded bg-[#ECFDF5] border border-[#A7F3D0] text-[#047857] text-[10px] font-bold">
-                        {appliedCoupon.code} · {activeCouponLabel}
-                      </span>
-                    )}
-                  </span>
-                  <span
-                    data-testid="summary-discount-amount"
-                    className={`font-bold tabular-nums ${
-                      selectedDiscountAmount > 0
-                        ? 'text-[#059669]'
-                        : 'text-[#64748B]'
-                    }`}
-                  >
-                    {selectedDiscountAmount > 0
-                      ? `-${formatInr(selectedDiscountAmount)}`
-                      : '₹0'}
-                  </span>
-                </div>
-
-                <div className="pt-3 border-t border-[#FED7AA]/60 flex items-baseline justify-between">
-                  <span className="font-display font-extrabold text-[#1C1917]">
-                    Final payable amount
-                  </span>
-                  <span
-                    data-testid="summary-final-amount"
-                    className="font-display text-2xl font-black text-[#EA580C] tabular-nums"
-                  >
-                    {formatInr(selectedFinalAmount)}
-                  </span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                data-testid="summary-checkout-btn"
-                disabled={checkoutLoadingPlan !== null}
-                onClick={() => void handleSelectPlanForCheckout(selectedPlanId)}
-                className="btn-flame w-full min-h-[48px] py-2.5 px-4 rounded-[15px] disabled:opacity-60 text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
-              >
-                {checkoutLoadingPlan === selectedPlanId ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Preparing checkout...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>
-                      {selectedPlan.ctaLabel}: {formatInr(selectedFinalAmount)}
-                    </span>
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
       </section>
 
       {/* ============================================================
@@ -1317,6 +1083,111 @@ export default function PricingPage() {
                   .
                 </DialogDescription>
               </DialogHeader>
+
+              {/* Coupon Code Input (shown inside checkout modal when user clicks to pay) */}
+              {!verifiedPayment && (
+                <div
+                  data-testid="coupon-summary-panel"
+                  className="rounded-2xl bg-white border border-[#FED7AA] p-3.5 space-y-2.5"
+                >
+                  <div className="flex items-center gap-2">
+                    <TicketPercent className="w-4 h-4 text-[#EA580C] shrink-0" aria-hidden="true" />
+                    <span className="text-xs font-extrabold text-[#1C1917]">
+                      Have a coupon code?
+                    </span>
+                  </div>
+
+                  <form
+                    onSubmit={handleApplyCoupon}
+                    className="flex flex-col sm:flex-row gap-2"
+                    noValidate
+                  >
+                    <div className="relative flex-1">
+                      <Tag
+                        className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                        aria-hidden="true"
+                      />
+                      <input
+                        id="pricing-coupon-input"
+                        data-testid="coupon-code-input"
+                        type="text"
+                        value={couponInput}
+                        onChange={(e) => {
+                          setCouponInput(e.target.value.toUpperCase());
+                          if (couponError) setCouponError(null);
+                        }}
+                        disabled={couponLoading}
+                        placeholder="Enter coupon code (e.g. LAUNCH20)"
+                        autoComplete="off"
+                        aria-label="Coupon code"
+                        className="lg-input w-full min-h-[40px] pl-9 pr-3 py-2 rounded-xl text-xs font-mono font-bold tracking-wider uppercase text-[#1C1917] placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-[#64748B] disabled:opacity-60"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="submit"
+                        data-testid="apply-coupon-btn"
+                        disabled={couponLoading || !couponInput.trim()}
+                        className="btn-flame min-h-[40px] px-4 py-2 rounded-xl disabled:opacity-55 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        {couponLoading ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <span>Applying...</span>
+                          </>
+                        ) : (
+                          <span>Apply</span>
+                        )}
+                      </button>
+
+                      {appliedCoupon && (
+                        <button
+                          type="button"
+                          data-testid="remove-coupon-btn"
+                          onClick={handleRemoveCoupon}
+                          disabled={couponLoading}
+                          className="min-h-[40px] px-3 py-2 rounded-xl bg-white hover:bg-[#FEF2F2] border border-[#FECACA] text-[#DC2626] text-xs font-bold transition-all inline-flex items-center justify-center gap-1 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          <span>Remove</span>
+                        </button>
+                      )}
+                    </div>
+                  </form>
+
+                  {couponError && (
+                    <div
+                      role="alert"
+                      aria-live="polite"
+                      data-testid="coupon-error-msg"
+                      className="p-2.5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs flex items-start gap-2"
+                    >
+                      <AlertCircle className="w-3.5 h-3.5 text-[#DC2626] shrink-0 mt-0.5" />
+                      <span>{couponError}</span>
+                    </div>
+                  )}
+
+                  {couponSuccess && appliedCoupon && (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      data-testid="coupon-success-msg"
+                      className="p-2.5 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] text-[#047857] text-xs flex items-center justify-between gap-2 flex-wrap"
+                    >
+                      <span className="inline-flex items-center gap-1.5 font-semibold">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#059669] shrink-0" />
+                        <span>{couponSuccess}</span>
+                      </span>
+                      {activeCouponLabel && (
+                        <span className="px-2 py-0.5 rounded-md bg-white border border-[#A7F3D0] text-[#047857] font-mono text-[10px] font-bold">
+                          {appliedCoupon.code} · {activeCouponLabel}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="rounded-2xl bg-[#FFF8F2] border border-[#FED7AA] p-4 space-y-2.5 text-sm">
                 <div className="flex items-center justify-between text-[#44403C]">
