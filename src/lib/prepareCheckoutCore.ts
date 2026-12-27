@@ -237,14 +237,15 @@ export async function handlePrepareCheckout(
     );
   }
 
-  const rawPlanId = String(payload.planId ?? '').trim().toLowerCase();
+  const rawPlanInput = String(payload.planId ?? '').trim().toLowerCase();
+  const rawPlanId = rawPlanInput === 'max' ? 'advanced' : rawPlanInput;
   const rawBillingCycle = String(payload.billingCycle ?? '').trim().toLowerCase();
 
   if (!isValidPlanId(rawPlanId)) {
     return jsonResponse(
       {
         valid: false,
-        message: 'Invalid plan selected. Choose basic, pro, or advanced.',
+        message: 'Invalid plan selected. Choose basic, pro, or max.',
       },
       400,
       request,

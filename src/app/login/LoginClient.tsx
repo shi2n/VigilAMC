@@ -21,7 +21,6 @@ import {
   EyeOff,
   KeyRound,
   Clock,
-  MessageCircle,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { supabase as otpSupabase } from '@/lib/supabase';
@@ -38,8 +37,7 @@ export type LoginAuthMode =
   | 'SIGN_IN'
   | 'SIGN_UP'
   | 'FORGOT_PASSWORD'
-  | 'COMPLETE_PROFILE'
-  | 'PENDING_APPROVAL';
+  | 'COMPLETE_PROFILE';
 
 export interface LoginClientProps {
   initialMode?: LoginAuthMode;
@@ -92,20 +90,6 @@ export default function LoginClient({
   const [forgotResendCooldown, setForgotResendCooldown] = useState(0);
   const [resendingForgotOtp, setResendingForgotOtp] = useState(false);
 
-  // Pending Super Admin approval screen state
-  const [pendingEmail, setPendingEmail] = useState('');
-
-  const openPendingApprovalScreen = (userEmail?: string | null) => {
-    setCurrentUser(null);
-    setSignupStep('details');
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    if (userEmail && userEmail.trim()) {
-      setPendingEmail(userEmail.trim().toLowerCase());
-    }
-    setMode('PENDING_APPROVAL');
-  };
-
   useEffect(() => {
     const requestedMode = searchParams?.get('mode');
     if (requestedMode === 'signup') {
@@ -130,13 +114,11 @@ export default function LoginClient({
   useEffect(() => {
     if (typeof document === 'undefined') return;
     if (mode === 'SIGN_UP') {
-      document.title = 'Create Your Agency Account · Free 1-Month Demo | VigilAMC';
+      document.title = 'Create Your Agency Account | VigilAMC';
     } else if (mode === 'FORGOT_PASSWORD') {
       document.title = 'Reset Password | VigilAMC';
     } else if (mode === 'COMPLETE_PROFILE') {
       document.title = 'Complete Agency Setup | VigilAMC';
-    } else if (mode === 'PENDING_APPROVAL') {
-      document.title = 'Free 1-Month Access Request Sent | VigilAMC';
     } else {
       document.title = 'Agency Login | VigilAMC';
     }
@@ -185,8 +167,6 @@ export default function LoginClient({
       if (urlParams.get('reset') === 'success') {
         setSuccessMsg('Your password has been successfully updated! Please sign in with your new password.');
         setMode('SIGN_IN');
-      } else if (urlParams.get('error') === 'account_pending') {
-        openPendingApprovalScreen(urlParams.get('email'));
       } else if (
         urlParams.get('error') === 'account_suspended' ||
         urlParams.get('error') === 'account_deactivated'
@@ -230,10 +210,6 @@ export default function LoginClient({
             const blockedData = await meRes.json().catch(() => ({}));
             if (blockedData?.blocked) {
               await Promise.allSettled([supabase.auth.signOut(), otpSupabase.auth.signOut()]);
-              if (blockedData.code === 'ACCOUNT_PENDING') {
-                openPendingApprovalScreen(activeSession.user.email);
-                return;
-              }
               setCurrentUser(null);
               setErrorMsg(blockedData.error || 'Your account has been suspended.');
               setMode('SIGN_IN');
@@ -282,7 +258,11 @@ export default function LoginClient({
                 return;
               }
 
-              // Guard against redirect loops: only push to dashboard if login wasn't redirected from dashboard
+              // Guard against redirect loops: only push if login wasn't redirected from dashboard
+              if (meData.requiresPayment) {
+                router.push('/pricing?payment_required=1');
+                return;
+              }
               if (!urlParams?.get('redirect')) {
                 router.push('/dashboard');
                 return;
@@ -487,10 +467,13 @@ export default function LoginClient({
           ? redirectParam
           : null;
 
-      if (regData.pendingApproval || regData.profile?.status === 'PENDING') {
-        await Promise.allSettled([supabase.auth.signOut(), otpSupabase.auth.signOut()]);
-        openPendingApprovalScreen(currentUser?.email || email);
-        toast.success('Your request for VigilAMC Free 1-Month Access has been sent.');
+      if (regData.requiresPayment) {
+        toast.success('Agency profile saved! Choose a plan or apply a coupon code to open your dashboard.');
+        router.push(
+          safeRedirect && safeRedirect.startsWith('/pricing')
+            ? safeRedirect
+            : '/pricing?welcome=1'
+        );
         return;
       }
 
@@ -583,17 +566,7 @@ export default function LoginClient({
         const regData = await regRes.json();
         if (!regRes.ok) {
           await supabase.auth.signOut();
-          if (regData.code === 'ACCOUNT_PENDING' || regData.pendingApproval) {
-            openPendingApprovalScreen(data.user.email || resolvedAuthEmail);
-            return;
-          }
           throw new Error(regData.error || 'Failed to authenticate profile.');
-        }
-
-        if (regData.pendingApproval || regData.profile?.status === 'PENDING') {
-          await supabase.auth.signOut();
-          openPendingApprovalScreen(data.user.email || resolvedAuthEmail);
-          return;
         }
 
         const redirectParam =
@@ -608,6 +581,12 @@ export default function LoginClient({
         if (regData.profile?.role === 'TECHNICIAN') {
           await supabase.auth.signOut();
           throw new Error('Technicians: get VigilAMC Field on Google Play or the Apple App Store to sign in.');
+        } else if (regData.requiresPayment) {
+          router.push(
+            safeRedirect && safeRedirect.startsWith('/pricing')
+              ? safeRedirect
+              : '/pricing?payment_required=1'
+          );
         } else {
           router.push(safeRedirect || '/dashboard');
         }
@@ -655,10 +634,6 @@ export default function LoginClient({
       });
       const checkData = await checkRes.json().catch(() => ({}));
       if (checkRes.ok && checkData?.exists) {
-        if (checkData.status === 'PENDING') {
-          openPendingApprovalScreen(cleanEmail);
-          return;
-        }
         const msg =
           checkData.message ||
           'An account with this email already exists. Please sign in instead.';
@@ -838,10 +813,6 @@ export default function LoginClient({
       const regData = await regRes.json().catch(() => ({}));
       if (!regRes.ok || !regData.success) {
         await Promise.allSettled([supabase.auth.signOut(), otpSupabase.auth.signOut()]);
-        if (regData.pendingApproval || regData.code === 'ACCOUNT_PENDING') {
-          openPendingApprovalScreen(cleanEmail);
-          return;
-        }
         throw new Error(regData.error || 'Could not finalize your agency account.');
       }
 
@@ -901,25 +872,20 @@ export default function LoginClient({
           );
         }
 
-        // Only keep the session active if the account is already approved;
-        // newly created PENDING accounts are signed out and informed cleanly.
-        if (regData.pendingApproval || regData.profile?.status === 'PENDING') {
-          await Promise.allSettled([supabase.auth.signOut(), otpSupabase.auth.signOut()]);
-        } else {
-          // Refresh the browser session with the newly saved password so cookies stay valid
-          await supabase.auth
-            .signInWithPassword({
-              email: cleanEmail,
-              password: cleanSignupPassword,
-            })
-            .catch(() => null);
-        }
+        // Refresh the browser session with the newly saved password so cookies stay valid
+        await supabase.auth
+          .signInWithPassword({
+            email: cleanEmail,
+            password: cleanSignupPassword,
+          })
+          .catch(() => null);
       }
 
-      if (regData.pendingApproval || regData.profile?.status === 'PENDING') {
-        await Promise.allSettled([supabase.auth.signOut(), otpSupabase.auth.signOut()]);
-        openPendingApprovalScreen(cleanEmail);
-        toast.success('Your request for VigilAMC Free 1-Month Access has been sent.');
+      if (regData.requiresPayment) {
+        toast.success(
+          'Email verified! Choose a plan or apply a coupon code to activate your workspace.'
+        );
+        router.push('/pricing?welcome=1');
         return;
       }
 
@@ -1174,22 +1140,12 @@ export default function LoginClient({
     const regData = await regRes.json().catch(() => ({}));
     if (!regRes.ok) {
       await Promise.allSettled([supabase.auth.signOut(), otpSupabase.auth.signOut()]);
-      if (regData.code === 'ACCOUNT_PENDING' || regData.pendingApproval) {
-        openPendingApprovalScreen(activeUser.email);
-        return;
-      }
       throw new Error(regData.error || 'Failed to synchronize your workspace profile.');
     }
 
     if (regData.profile?.role === 'TECHNICIAN') {
       await Promise.allSettled([supabase.auth.signOut(), otpSupabase.auth.signOut()]);
       throw new Error('Technicians: get VigilAMC Field on Google Play or the Apple App Store to sign in.');
-    }
-
-    if (regData.pendingApproval || regData.profile?.status === 'PENDING') {
-      await Promise.allSettled([supabase.auth.signOut(), otpSupabase.auth.signOut()]);
-      openPendingApprovalScreen(activeUser.email);
-      return;
     }
 
     const otpNeedsProfile =
@@ -1218,6 +1174,15 @@ export default function LoginClient({
       redirectParam && redirectParam.startsWith('/') && !redirectParam.startsWith('//')
         ? redirectParam
         : null;
+
+    if (regData.requiresPayment) {
+      router.push(
+        safeRedirect && safeRedirect.startsWith('/pricing')
+          ? safeRedirect
+          : '/pricing?payment_required=1'
+      );
+      return;
+    }
 
     router.push(safeRedirect || '/dashboard');
   };
@@ -1357,7 +1322,7 @@ export default function LoginClient({
                 Proof that survives the audit.
               </h2>
               <p className="text-[11px] text-stone-200 mt-0.5">
-                {mode === 'SIGN_UP' ? 'Enjoy a Free 1-Month Demo' : 'Agency Workspace Login'}
+                {mode === 'SIGN_UP' ? 'Create Your Agency Workspace' : 'Agency Workspace Login'}
               </p>
             </div>
             <span className="inline-flex sm:hidden items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[9px] font-bold uppercase tracking-wider">
@@ -1434,7 +1399,7 @@ export default function LoginClient({
               {mode === 'SIGN_IN' &&
                 (signInMethod === 'EMAIL_OTP' ? 'EMAIL OTP LOGIN' : 'AGENCY WORKSPACE')}
               {mode === 'SIGN_UP' &&
-                (signupStep === 'verify_otp' ? 'STEP 2 OF 2 · VERIFY EMAIL OTP' : 'FREE 1-MONTH DEMO')}
+                (signupStep === 'verify_otp' ? 'STEP 2 OF 2 · VERIFY EMAIL OTP' : 'INSTANT SELF-SERVE SETUP')}
               {mode === 'FORGOT_PASSWORD' &&
                 (forgotStep === 'email'
                   ? 'STEP 1 OF 3 · PASSWORD RECOVERY'
@@ -1442,7 +1407,6 @@ export default function LoginClient({
                     ? 'STEP 2 OF 3 · RECOVERY OTP'
                     : 'STEP 3 OF 3 · SET NEW PASSWORD')}
               {mode === 'COMPLETE_PROFILE' && 'SETUP WORKSPACE'}
-              {mode === 'PENDING_APPROVAL' && 'REQUEST SENT · FREE 1-MONTH ACCESS'}
             </div>
             <h1 className="text-xl sm:text-2xl font-extrabold text-[#1C1917] tracking-tight">
               {mode === 'SIGN_IN' && 'Welcome back.'}
@@ -1463,11 +1427,6 @@ export default function LoginClient({
                     ? 'Enter your recovery code.'
                     : 'Set a new password.')}
               {mode === 'COMPLETE_PROFILE' && 'Complete agency setup.'}
-              {mode === 'PENDING_APPROVAL' && (
-                <>
-                  Your request is sent<span className="text-[#EA580C]">.</span>
-                </>
-              )}
             </h1>
             <p className="text-xs sm:text-sm text-[#44403C] leading-snug">
               {mode === 'SIGN_IN' &&
@@ -1476,8 +1435,8 @@ export default function LoginClient({
                   : 'Log in to your VigilAMC workspace.')}
               {mode === 'SIGN_UP' &&
                 (signupStep === 'verify_otp'
-                  ? `Enter the verification code sent to ${signupNormalizedEmail} to open your clean agency workspace.`
-                  : 'Create your agency account and verify with an email OTP.')}
+                  ? `Enter the verification code sent to ${signupNormalizedEmail} to continue to plan selection.`
+                  : 'Verify with email OTP, then pick a plan or apply a coupon code for a free demo.')}
               {mode === 'FORGOT_PASSWORD' &&
                 (forgotStep === 'email'
                   ? 'Enter your registered email to receive a password recovery code.'
@@ -1485,8 +1444,6 @@ export default function LoginClient({
                     ? `Enter the recovery code sent to ${forgotNormalizedEmail}.`
                     : `Recovery code verified for ${forgotNormalizedEmail}. Choose your new password below.`)}
               {mode === 'COMPLETE_PROFILE' && 'Specify your agency name and phone to initialize your workspace.'}
-              {mode === 'PENDING_APPROVAL' &&
-                'Your request to use VigilAMC Free 1-Month Access has been submitted and is awaiting admin approval. For a fast response, contact our team directly below.'}
             </p>
           </div>
 
@@ -1542,104 +1499,6 @@ export default function LoginClient({
                 >
                   <CheckCircle2 className="w-4 h-4 shrink-0 text-[#059669] mt-0.5" />
                   <span className="leading-snug">{successMsg}</span>
-                </div>
-              )}
-
-              {/* PENDING_APPROVAL Screen: Request Sent for Free 1-Month Access + Fast Response Contact Details */}
-              {mode === 'PENDING_APPROVAL' && (
-                <div className="space-y-4" data-testid="pending-approval-screen">
-                  <div className="p-4 rounded-2xl bg-[#FFF8F2] border border-[#FED7AA] space-y-2.5">
-                    <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-[#EA580C] text-white flex items-center justify-center shrink-0 shadow-sm">
-                        <Clock className="w-5 h-5" />
-                      </div>
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="text-xs font-extrabold uppercase tracking-wider text-[#C2410C]">
-                          Pending Admin Approval
-                        </div>
-                        <p className="text-xs text-[#44403C] leading-relaxed">
-                          Your request for <span className="font-bold text-[#1C1917]">VigilAMC Free 1-Month Access</span> is in review. You can sign in as soon as our team activates your account.
-                        </p>
-                      </div>
-                    </div>
-                    {pendingEmail && (
-                      <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-[#FED7AA] text-xs">
-                        <Mail className="w-3.5 h-3.5 text-[#EA580C] shrink-0" />
-                        <span className="text-[#57534E]">Account email:</span>
-                        <span className="font-bold text-[#1C1917] truncate">{pendingEmail}</span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Direct Contact Details for Fast Response */}
-                  <div className="p-4 rounded-2xl bg-white border border-[#DCE7F2] space-y-3">
-                    <div className="text-xs font-extrabold uppercase tracking-wider text-[#1C1917]">
-                      For a fast response, contact us directly
-                    </div>
-
-                    <a
-                      href={`https://wa.me/${SITE_CONFIG.WHATSAPP_NUMBER}?text=${encodeURIComponent(
-                        pendingEmail
-                          ? `Hi VigilAMC team, I created my account (${pendingEmail}) and requested Free 1-Month Access. Please approve my account.`
-                          : 'Hi VigilAMC team, I just created my agency account and requested Free 1-Month Access. Please approve my account.'
-                      )}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#059669] hover:bg-[#047857] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm transition-colors"
-                    >
-                      <MessageCircle className="w-4 h-4 shrink-0" />
-                      <span>WhatsApp Us ({SITE_CONFIG.PHONE_DISPLAY})</span>
-                    </a>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <a
-                        href={SITE_CONFIG.PHONE_TEL}
-                        className="min-h-[44px] px-3 py-2 rounded-xl bg-[#FFF8F2] hover:bg-[#FFF0E6] border border-[#FED7AA] text-xs font-semibold text-[#1C1917] flex items-center gap-2 transition-colors"
-                      >
-                        <Phone className="w-3.5 h-3.5 text-[#EA580C] shrink-0" />
-                        <span className="truncate">{SITE_CONFIG.PHONE_DISPLAY}</span>
-                      </a>
-                      <a
-                        href={SITE_CONFIG.SALES_PHONE_TEL}
-                        className="min-h-[44px] px-3 py-2 rounded-xl bg-[#FFF8F2] hover:bg-[#FFF0E6] border border-[#FED7AA] text-xs font-semibold text-[#1C1917] flex items-center gap-2 transition-colors"
-                      >
-                        <Phone className="w-3.5 h-3.5 text-[#EA580C] shrink-0" />
-                        <span className="truncate">{SITE_CONFIG.SALES_PHONE_DISPLAY}</span>
-                      </a>
-                    </div>
-
-                    <div className="space-y-1.5 pt-1 border-t border-stone-100">
-                      <a
-                        href={`mailto:${SITE_CONFIG.SUPPORT_EMAIL}?subject=${encodeURIComponent('Fast Approval Request - VigilAMC Free 1-Month Access')}`}
-                        className="flex items-center gap-2 text-xs font-semibold text-[#44403C] hover:text-[#EA580C] transition-colors py-1"
-                      >
-                        <Mail className="w-3.5 h-3.5 text-[#EA580C] shrink-0" />
-                        <span className="truncate">{SITE_CONFIG.SUPPORT_EMAIL}</span>
-                      </a>
-                      <a
-                        href={`mailto:${SITE_CONFIG.CONTACT_EMAIL}?subject=${encodeURIComponent('Fast Approval Request - VigilAMC Free 1-Month Access')}`}
-                        className="flex items-center gap-2 text-xs font-semibold text-[#44403C] hover:text-[#EA580C] transition-colors py-1"
-                      >
-                        <Mail className="w-3.5 h-3.5 text-[#EA580C] shrink-0" />
-                        <span className="truncate">{SITE_CONFIG.CONTACT_EMAIL}</span>
-                      </a>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    data-testid="pending-back-to-signin-btn"
-                    onClick={() => {
-                      setMode('SIGN_IN');
-                      setSignupStep('details');
-                      setErrorMsg(null);
-                      setSuccessMsg(null);
-                    }}
-                    className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] active:bg-[#9A3412] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
-                  >
-                    <ArrowLeft className="w-4 h-4" />
-                    <span>Back to Sign In</span>
-                  </button>
                 </div>
               )}
 
@@ -2586,7 +2445,7 @@ export default function LoginClient({
                   }}
                   className="font-bold text-[#C2410C] hover:text-[#9A3412] hover:underline"
                 >
-                  Start free testing →
+                  Create agency account →
                 </button>
               </p>
             )}

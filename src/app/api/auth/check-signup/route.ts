@@ -29,15 +29,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ exists: false });
     }
 
-    if (existing.status === 'PENDING') {
-      return NextResponse.json({
-        exists: true,
-        status: 'PENDING',
-        message:
-          'This email is already registered and awaiting admin approval. You can sign in once an administrator approves your account.',
-      });
-    }
-
     if (existing.status === 'SUSPENDED' || existing.status === 'INACTIVE') {
       return NextResponse.json({
         exists: true,
@@ -49,7 +40,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       exists: true,
-      status: existing.status || 'ACTIVE',
+      status: 'ACTIVE',
       message: 'An account with this email already exists. Please sign in instead.',
     });
   } catch (error) {

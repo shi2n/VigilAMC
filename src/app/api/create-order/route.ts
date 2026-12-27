@@ -73,7 +73,8 @@ export async function POST(request: Request) {
 
     // 3. Authoritative server-side pricing when planId is supplied
     if (body.planId) {
-      const rawPlanId = String(body.planId).trim().toLowerCase();
+      const rawPlanInput = String(body.planId).trim().toLowerCase();
+      const rawPlanId = rawPlanInput === 'max' ? 'advanced' : rawPlanInput;
       const billingCycle = normalizeBillingCycle(body.billingCycle) ?? 'yearly';
 
       let baseAmountInr = 0;
@@ -121,7 +122,7 @@ export async function POST(request: Request) {
           );
         }
 
-        if (coupon.expiresAt && new Date(coupon.expiresAt).getTime() < Date.now()) {
+        if (coupon.expiresAt && new Date(coupon.expiresAt).getTime() <= Date.now()) {
           return NextResponse.json(
             { error: 'This coupon code has expired.' },
             { status: 400 }
@@ -178,6 +179,17 @@ export async function POST(request: Request) {
     }
 
     // 4. Enforce Razorpay minimum amount (100 paise = ₹1)
+    if (amountPaise === 0 && notes.couponCode) {
+      return NextResponse.json(
+        {
+          error:
+            'This coupon covers 100% of the plan cost. Activate your free access directly without Razorpay payment.',
+          code: 'FREE_COUPON_REDEEM',
+        },
+        { status: 400 }
+      );
+    }
+
     if (amountPaise < MIN_AMOUNT_PAISE) {
       return NextResponse.json(
         { error: 'Minimum payable amount is 100 paise (₹1.00).' },

@@ -45,24 +45,19 @@ export async function GET(request: Request) {
           try {
             let profile = await (db as any).userProfile.findUnique({
               where: { id: authUser.id },
-              include: { organization: true },
+              include: { organization: { include: { subscription: true } } },
             });
 
             if (!profile && normalizedEmail) {
               profile = await (db as any).userProfile.findUnique({
                 where: { email: normalizedEmail },
-                include: { organization: true },
+                include: { organization: { include: { subscription: true } } },
               });
             }
 
             if (profile?.status === 'INACTIVE' || profile?.status === 'SUSPENDED') {
               await supabase.auth.signOut().catch(() => {});
               return NextResponse.redirect(`${origin}/login?error=account_suspended`);
-            }
-
-            if (profile?.status === 'PENDING' && profile?.role !== 'SUPER_ADMIN') {
-              await supabase.auth.signOut().catch(() => {});
-              return NextResponse.redirect(`${origin}/login?error=account_pending`);
             }
 
             if (profile?.role === 'TECHNICIAN') {
@@ -81,6 +76,15 @@ export async function GET(request: Request) {
                 completeUrl.searchParams.set('redirect', next);
               }
               return NextResponse.redirect(completeUrl.toString());
+            }
+
+            const subStatus = String(
+              profile?.organization?.subscription?.status ||
+                profile?.organization?.subscriptionStatus ||
+                ''
+            ).toUpperCase();
+            if (!isSuperAdmin && subStatus === 'INACTIVE' && !next.startsWith('/pricing')) {
+              return NextResponse.redirect(`${origin}/pricing?payment_required=1`);
             }
           } catch (lookupErr) {
             console.error('[auth/callback] Profile completeness check failed:', lookupErr);

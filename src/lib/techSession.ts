@@ -488,12 +488,28 @@ export async function getAuthenticatedActor(req?: Request): Promise<Authenticate
         const agencyName =
           (authUser.user_metadata?.agency_name as string) || `${safeFullName} Fire Agency`;
 
-        const org = await (db as any).organization.create({
-          data: {
-            name: agencyName,
-            email: authUser.email || '',
-            phone: (authUser.user_metadata?.phone as string) || '',
-          },
+        const org = await (db as any).$transaction(async (tx: any) => {
+          const createdOrg = await tx.organization.create({
+            data: {
+              name: agencyName,
+              email: authUser.email || '',
+              phone: (authUser.user_metadata?.phone as string) || '',
+              plan: 'NONE',
+              monthlyPrice: 0,
+              subscriptionStatus: 'INACTIVE',
+            },
+          });
+          await tx.subscription.create({
+            data: {
+              organizationId: createdOrg.id,
+              plan: 'FREE',
+              status: 'INACTIVE',
+              billingCycle: 'MONTHLY',
+              amount: 0,
+              currency: 'INR',
+            },
+          });
+          return createdOrg;
         });
         orgId = org.id;
       }
@@ -504,7 +520,7 @@ export async function getAuthenticatedActor(req?: Request): Promise<Authenticate
           email: authUser.email || '',
           fullName: safeFullName,
           role: serverRole,
-          status: serverRole === 'TECHNICIAN' ? 'ACTIVE' : 'PENDING',
+          status: 'ACTIVE',
           phone: authUser.user_metadata?.phone || '',
           employeeId: null,
           organizationId: orgId || null,
@@ -529,9 +545,18 @@ export async function getAuthenticatedActor(req?: Request): Promise<Authenticate
       return null;
     }
 
-    // Signup gate: block PENDING accounts on the server (SUPER_ADMIN accounts are exempt)
-    if (profile.status === 'PENDING' && profile.role !== 'SUPER_ADMIN') {
-      return null;
+    // Legacy PENDING accounts are automatically activated under the self-serve pay-first flow
+    if (profile.status === 'PENDING') {
+      profile = await (db as any).userProfile
+        .update({
+          where: { id: profile.id },
+          data: { status: 'ACTIVE', approvedAt: new Date() },
+          include: {
+            organization: { include: { subscription: true } },
+            assignedBuildings: { include: { building: true } },
+          },
+        })
+        .catch(() => ({ ...profile, status: 'ACTIVE' }));
     }
 
     // Keep lastLoginAt fresh (at most once every 15 minutes) without blocking the response
@@ -639,15 +664,6 @@ export async function getAccountAccessStatus(req?: Request): Promise<AccountAcce
         message: profile.suspensionReason
           ? `Your account has been suspended: ${profile.suspensionReason}`
           : 'Your account has been suspended. Please contact support for assistance.',
-      };
-    }
-
-    if (profile.status === 'PENDING' && profile.role !== 'SUPER_ADMIN') {
-      return {
-        blocked: true,
-        code: 'ACCOUNT_PENDING',
-        status: 'PENDING',
-        message: 'Your account is awaiting admin approval. You will be able to sign in once an administrator approves your registration.',
       };
     }
 

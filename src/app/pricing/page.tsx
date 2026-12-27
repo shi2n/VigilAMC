@@ -191,6 +191,12 @@ export default function PricingPage() {
   const [couponError, setCouponError] = useState<string | null>(null);
   const [couponSuccess, setCouponSuccess] = useState<string | null>(null);
 
+  // Onboarding / pay-first banner from query string (?welcome=1 or ?payment_required=1)
+  const [onboardingBannerMode, setOnboardingBannerMode] = useState<'welcome' | 'payment_required' | null>(null);
+
+  // Free 100% coupon activation state
+  const [redeemingFreeCoupon, setRedeemingFreeCoupon] = useState<boolean>(false);
+
   // Checkout preparation state
   const [checkoutLoadingPlan, setCheckoutLoadingPlan] =
     useState<SubscriptionPlanId | null>(null);
@@ -203,6 +209,8 @@ export default function PricingPage() {
   const [verifiedPayment, setVerifiedPayment] = useState<{
     order_id: string;
     payment_id: string;
+    activatedLabel?: string;
+    expiresAt?: string;
   } | null>(null);
 
   /**
@@ -235,6 +243,15 @@ export default function PricingPage() {
   // Hydrate auth session and any pending selection on mount
   useEffect(() => {
     let active = true;
+
+    if (typeof window !== 'undefined') {
+      const qs = new URLSearchParams(window.location.search);
+      if (qs.get('welcome') === '1') {
+        setOnboardingBannerMode('welcome');
+      } else if (qs.get('payment_required') === '1') {
+        setOnboardingBannerMode('payment_required');
+      }
+    }
 
     const restored = readPendingCheckout();
     if (restored) {
@@ -493,11 +510,20 @@ export default function PricingPage() {
       return;
     }
 
+    const targetPlanId =
+      checkoutSummaryOpen && preparedCheckout
+        ? preparedCheckout.planId
+        : selectedPlanId;
+    const targetBillingCycle =
+      checkoutSummaryOpen && preparedCheckout
+        ? preparedCheckout.billingCycle
+        : billingCycle;
+
     setSessionUser(session.user ?? null);
     await executePrepareCheckout(
       {
-        planId: selectedPlanId,
-        billingCycle,
+        planId: targetPlanId,
+        billingCycle: targetBillingCycle,
         couponCode: normalizedCode,
         intent: 'apply-coupon',
       },
@@ -527,6 +553,82 @@ export default function PricingPage() {
       removedCode ? `Coupon ${removedCode} removed.` : 'Coupon removed.'
     );
   };
+
+  const handleRedeemFreeCoupon = useCallback(async () => {
+    if (!preparedCheckout || !preparedCheckout.appliedCoupon || redeemingFreeCoupon) return;
+    setPaymentModalError(null);
+    setRedeemingFreeCoupon(true);
+
+    try {
+      const session = await getActiveSession();
+      const token = checkoutAccessToken || session?.access_token;
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
+      const res = await fetch('/api/coupons/redeem-free', {
+        method: 'POST',
+        headers,
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          planId: preparedCheckout.planId,
+          billingCycle: preparedCheckout.billingCycle,
+          couponCode: preparedCheckout.appliedCoupon.code,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        const msg = data?.error || 'Your session expired. Please sign in to continue.';
+        setPaymentModalError(msg);
+        toast.error(msg);
+        router.push('/login?redirect=/pricing');
+        return;
+      }
+
+      if (!res.ok || !data?.ok) {
+        const msg = data?.error || 'Could not activate free access with this coupon. Please try again.';
+        setPaymentModalError(msg);
+        toast.error(msg);
+        return;
+      }
+
+      // Clear any cached INACTIVE dashboard snapshot before navigating
+      if (typeof window !== 'undefined') {
+        try {
+          const lastOrg = sessionStorage.getItem('vigilamc_dash_last_org');
+          if (lastOrg) {
+            sessionStorage.removeItem(`vigilamc_dash_cache_${lastOrg}`);
+            sessionStorage.removeItem(`vigilamc_dash_cache_ts_${lastOrg}`);
+          }
+          sessionStorage.removeItem('vigilamc_dash_last_org');
+        } catch {
+          // Ignore storage errors
+        }
+      }
+
+      const planLabel = data.planName || getSubscriptionPlan(preparedCheckout.planId).name;
+      setVerifiedPayment({
+        order_id: `COUPON-${data.couponCode || preparedCheckout.appliedCoupon.code}`,
+        payment_id: `FREE-${data.couponCode || preparedCheckout.appliedCoupon.code}`,
+        activatedLabel: `${planLabel} Activated with Coupon ${data.couponCode || preparedCheckout.appliedCoupon.code}`,
+        expiresAt: data.expiresAt,
+      });
+      toast.success(
+        `${planLabel} plan activated free with coupon ${data.couponCode || preparedCheckout.appliedCoupon.code}! Redirecting to dashboard...`
+      );
+      router.push('/dashboard');
+    } catch {
+      const msg = 'Network error while activating your coupon. Please check your connection and retry.';
+      setPaymentModalError(msg);
+      toast.error(msg);
+    } finally {
+      setRedeemingFreeCoupon(false);
+    }
+  }, [checkoutAccessToken, getActiveSession, preparedCheckout, redeemingFreeCoupon, router]);
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -661,6 +763,136 @@ export default function PricingPage() {
           PLAN CARDS GRID
       ============================================================ */}
       <section className="relative py-14 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        {onboardingBannerMode && (
+          <div
+            data-testid="pricing-pay-first-banner"
+            className="lg-card-warm mb-7 max-w-4xl mx-auto p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div className="flex items-start gap-3">
+              <div className="lg-icon-well w-10 h-10 rounded-xl flex items-center justify-center text-[#EA580C] shrink-0">
+                <Sparkles className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-sm font-extrabold text-[#1C1917]">
+                  {onboardingBannerMode === 'welcome'
+                    ? 'Your agency account is ready! Activate a plan to open your dashboard.'
+                    : 'Choose a plan or apply a free demo coupon to access your dashboard.'}
+                </p>
+                <p className="text-xs text-[#44403C]">
+                  No admin approval wait. Pick Basic, Pro, or Max below, or enter a coupon code right here for an instant discount or 100% free demo access.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Prominent Coupon Code Bar (Synced with Checkout Modal) */}
+        <div
+          data-testid="pricing-top-coupon-bar"
+          className="lg-card mb-9 max-w-4xl mx-auto p-4 sm:p-5 rounded-2xl space-y-2.5"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="lg-icon-well w-9 h-9 rounded-xl flex items-center justify-center text-[#EA580C] shrink-0">
+                <TicketPercent className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="text-xs sm:text-sm font-extrabold text-[#1C1917]">
+                  Have a free demo or discount coupon code?
+                </p>
+                <p className="text-[11px] sm:text-xs text-[#44403C]">
+                  Apply your promo code to preview live savings across all plans or unlock ₹0 free demo access.
+                </p>
+              </div>
+            </div>
+
+            <form
+              onSubmit={handleApplyCoupon}
+              className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:w-[340px] shrink-0"
+              noValidate
+            >
+              <div className="relative flex-1">
+                <Tag
+                  className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  data-testid="top-coupon-code-input"
+                  type="text"
+                  value={couponInput}
+                  onChange={(e) => {
+                    setCouponInput(e.target.value.toUpperCase());
+                    if (couponError) setCouponError(null);
+                  }}
+                  disabled={couponLoading}
+                  placeholder="Enter coupon code"
+                  autoComplete="off"
+                  aria-label="Coupon code"
+                  className="lg-input w-full min-h-[42px] pl-9 pr-3 py-2 rounded-xl text-xs font-mono font-bold tracking-wider uppercase text-[#1C1917] placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-[#64748B] disabled:opacity-60"
+                />
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="submit"
+                  data-testid="top-apply-coupon-btn"
+                  disabled={couponLoading || !couponInput.trim()}
+                  className="btn-flame min-h-[42px] px-4 py-2 rounded-xl disabled:opacity-55 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  {couponLoading ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Applying...</span>
+                    </>
+                  ) : (
+                    <span>Apply</span>
+                  )}
+                </button>
+                {appliedCoupon && (
+                  <button
+                    type="button"
+                    data-testid="top-remove-coupon-btn"
+                    onClick={handleRemoveCoupon}
+                    disabled={couponLoading}
+                    className="min-h-[42px] px-3 py-2 rounded-xl bg-white hover:bg-[#FEF2F2] border border-[#FECACA] text-[#DC2626] text-xs font-bold transition-all inline-flex items-center justify-center gap-1 cursor-pointer"
+                    aria-label="Remove coupon"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </form>
+          </div>
+
+          {couponError && !checkoutSummaryOpen && (
+            <div
+              role="alert"
+              aria-live="polite"
+              className="p-2.5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs flex items-start gap-2"
+            >
+              <AlertCircle className="w-3.5 h-3.5 text-[#DC2626] shrink-0 mt-0.5" />
+              <span>{couponError}</span>
+            </div>
+          )}
+
+          {couponSuccess && appliedCoupon && !checkoutSummaryOpen && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="p-2.5 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] text-[#047857] text-xs flex items-center justify-between gap-2 flex-wrap"
+            >
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#059669] shrink-0" />
+                <span>{couponSuccess} Choose any plan below to complete activation.</span>
+              </span>
+              {activeCouponLabel && (
+                <span className="px-2 py-0.5 rounded-md bg-white border border-[#A7F3D0] text-[#047857] font-mono text-[10px] font-bold">
+                  {appliedCoupon.code} · {activeCouponLabel}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+
         {checkoutError && (
           <div
             role="alert"
@@ -1255,13 +1487,16 @@ export default function PricingPage() {
                   <div className="rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0] p-4 text-xs text-[#047857] space-y-1">
                     <p className="font-bold text-sm flex items-center gap-1.5">
                       <CheckCircle2 className="w-4 h-4 text-[#059669]" />
-                      <span>Payment Verified &amp; Plan Activated</span>
+                      <span>
+                        {verifiedPayment.activatedLabel || 'Payment Verified & Plan Activated'}
+                      </span>
                     </p>
                     <p>
-                      Payment ID:{' '}
+                      Reference:{' '}
                       <code className="font-mono font-semibold text-[#1C1917]">
                         {verifiedPayment.payment_id}
                       </code>
+                      {verifiedPayment.expiresAt ? ` · Active until ${verifiedPayment.expiresAt}` : ''}
                     </p>
                   </div>
                   <Link
@@ -1306,6 +1541,18 @@ export default function PricingPage() {
                       }}
                       onSuccess={(result) => {
                         setPaymentModalError(null);
+                        if (typeof window !== 'undefined') {
+                          try {
+                            const lastOrg = sessionStorage.getItem('vigilamc_dash_last_org');
+                            if (lastOrg) {
+                              sessionStorage.removeItem(`vigilamc_dash_cache_${lastOrg}`);
+                              sessionStorage.removeItem(`vigilamc_dash_cache_ts_${lastOrg}`);
+                            }
+                            sessionStorage.removeItem('vigilamc_dash_last_org');
+                          } catch {
+                            // Ignore storage errors
+                          }
+                        }
                         setVerifiedPayment({
                           order_id: result.subscription_id || result.order_id,
                           payment_id: result.payment_id,
@@ -1328,6 +1575,29 @@ export default function PricingPage() {
                         toast.info(msg);
                       }}
                     />
+                  ) : preparedCheckout.appliedCoupon ? (
+                    <button
+                      type="button"
+                      data-testid="activate-free-coupon-btn"
+                      disabled={redeemingFreeCoupon || couponLoading}
+                      onClick={() => void handleRedeemFreeCoupon()}
+                      className="btn-flame flex-1 min-h-[46px] py-2.5 px-4 rounded-[15px] text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                    >
+                      {redeemingFreeCoupon ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Activating free access...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="w-4 h-4" />
+                          <span>
+                            Activate Free {getSubscriptionPlan(preparedCheckout.planId).name} Access
+                          </span>
+                          <ArrowRight className="w-4 h-4" />
+                        </>
+                      )}
+                    </button>
                   ) : (
                     <Link
                       href="/dashboard"

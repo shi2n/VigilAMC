@@ -2,16 +2,16 @@ import type { Metadata } from 'next';
 import { SITE_CONFIG } from '@/lib/siteConfig';
 
 export const metadata: Metadata = {
-  title: 'Agency Login & Free 1-Month Demo | VigilAMC',
+  title: 'Agency Login & Account Setup | VigilAMC',
   description:
-    'Sign in to your VigilAMC agency dashboard or create an agency account to enjoy a free 1-month demo.',
+    'Sign in to your VigilAMC agency dashboard or create your agency account and activate a plan.',
   alternates: {
     canonical: '/login',
   },
   openGraph: {
-    title: 'Agency Login & Free 1-Month Demo | VigilAMC',
+    title: 'Agency Login & Account Setup | VigilAMC',
     description:
-      'Sign in to your VigilAMC agency dashboard or enjoy a free 1-month demo.',
+      'Sign in to your VigilAMC agency dashboard or create your agency account.',
     url: `${SITE_CONFIG.SITE_URL}/login`,
     siteName: SITE_CONFIG.COMPANY_NAME,
     locale: 'en_IN',
@@ -19,9 +19,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary',
-    title: 'Agency Login & Free 1-Month Demo | VigilAMC',
+    title: 'Agency Login & Account Setup | VigilAMC',
     description:
-      'Sign in to your VigilAMC agency dashboard or enjoy a free 1-month demo.',
+      'Sign in to your VigilAMC agency dashboard or create your agency account.',
     creator: '@vigilamc',
   },
 };

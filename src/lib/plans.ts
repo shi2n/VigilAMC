@@ -230,18 +230,27 @@ export async function getOrCreateAgencySubscription(organizationId: string) {
   });
 
   if (!subscription) {
+    const org = await (db as any).organization
+      .findUnique({
+        where: { id: organizationId },
+        select: { plan: true, subscriptionStatus: true, monthlyPrice: true },
+      })
+      .catch(() => null);
+
+    const orgStatus = String(org?.subscriptionStatus || '').trim().toUpperCase();
+    const isExistingActive = orgStatus === 'ACTIVE' || orgStatus === 'TRIAL';
     const todayStr = todayCalendarDateString();
     const renewalStr = addCalendarMonths(todayStr, 1);
 
     subscription = await (db as any).subscription.create({
       data: {
         organizationId,
-        plan: 'BASIC',
-        status: 'ACTIVE',
+        plan: isExistingActive ? normalizePlanId(org?.plan) : 'FREE',
+        status: isExistingActive ? orgStatus : 'INACTIVE',
         billingCycle: 'MONTHLY',
         startedAt: toDbDate(todayStr),
-        renewalDate: toDbDate(renewalStr),
-        amount: PLAN_CONFIGS.BASIC.priceMonthly,
+        renewalDate: isExistingActive ? toDbDate(renewalStr) : null,
+        amount: isExistingActive ? Number(org?.monthlyPrice || 0) : 0,
         currency: 'INR',
       },
     });

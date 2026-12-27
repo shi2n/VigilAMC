@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { ensureDefaultOrganizationForUser, logAuditActivity } from '@/lib/auth';
+import { ensureDefaultOrganizationForUser } from '@/lib/auth';
 import { PLAN_CONFIGS, normalizePlanId } from '@/lib/plans';
 import {
   addCalendarMonths,
@@ -125,56 +125,89 @@ export async function POST(request: Request) {
             todayStr,
             billingCycle === 'ANNUAL' ? 12 : 1
           );
+          const startedAtDate = toDbDate(todayStr);
+          const expiresAtDate = toDbDate(renewalStr);
           const paidInr = Math.round(Number(order?.amount || 0) / 100);
           const displayMonthlyAmount =
             billingCycle === 'ANNUAL'
               ? planConfig.priceAnnualMonthly
               : planConfig.priceMonthly;
 
-          updatedSubscription = await (db as any).subscription.upsert({
-            where: { organizationId },
-            update: {
-              plan: canonicalPlan,
-              billingCycle,
-              status: 'ACTIVE',
-              amount: paidInr > 0 ? paidInr : displayMonthlyAmount,
-              currency: String(order?.currency || 'INR'),
-              startedAt: toDbDate(todayStr),
-              renewalDate: toDbDate(renewalStr),
-              expiresAt: null,
-            },
-            create: {
-              organizationId,
-              plan: canonicalPlan,
-              billingCycle,
-              status: 'ACTIVE',
-              amount: paidInr > 0 ? paidInr : displayMonthlyAmount,
-              currency: String(order?.currency || 'INR'),
-              startedAt: toDbDate(todayStr),
-              renewalDate: toDbDate(renewalStr),
-            },
-          });
+          updatedSubscription = await db.$transaction(async (tx: any) => {
+            // Idempotency check so repeated verify calls never double-increment coupon usage
+            const alreadyLogged = await tx.activityLog.findFirst({
+              where: {
+                organizationId,
+                action: 'SUBSCRIPTION_PAYMENT_VERIFIED',
+                details: { contains: paymentId },
+              },
+              select: { id: true },
+            });
 
-          // Increment coupon usage count if a coupon was applied
-          if (notes.couponId) {
-            try {
-              await (db as any).coupon.update({
-                where: { id: notes.couponId },
-                data: { timesUsed: { increment: 1 } },
+            const sub = await tx.subscription.upsert({
+              where: { organizationId },
+              update: {
+                plan: canonicalPlan,
+                billingCycle,
+                status: 'ACTIVE',
+                amount: paidInr > 0 ? paidInr : displayMonthlyAmount,
+                currency: String(order?.currency || 'INR'),
+                startedAt: startedAtDate,
+                renewalDate: expiresAtDate,
+                expiresAt: expiresAtDate,
+              },
+              create: {
+                organizationId,
+                plan: canonicalPlan,
+                billingCycle,
+                status: 'ACTIVE',
+                amount: paidInr > 0 ? paidInr : displayMonthlyAmount,
+                currency: String(order?.currency || 'INR'),
+                startedAt: startedAtDate,
+                renewalDate: expiresAtDate,
+                expiresAt: expiresAtDate,
+              },
+            });
+
+            await tx.organization.update({
+              where: { id: organizationId },
+              data: {
+                plan: canonicalPlan,
+                monthlyPrice: displayMonthlyAmount,
+                subscriptionStatus: 'ACTIVE',
+                subscriptionExpiresAt: expiresAtDate,
+              },
+            });
+
+            if (!alreadyLogged) {
+              if (notes.couponId) {
+                try {
+                  await tx.$executeRaw`
+                    UPDATE public.coupons
+                    SET times_used = COALESCE(times_used, 0) + 1,
+                        updated_at = NOW()
+                    WHERE id = ${notes.couponId}::uuid
+                      AND (max_uses IS NULL OR COALESCE(times_used, 0) < max_uses)
+                  `;
+                } catch (couponErr) {
+                  console.error('Failed to increment coupon usage after payment:', couponErr);
+                }
+              }
+
+              await tx.activityLog.create({
+                data: {
+                  organizationId,
+                  userId: actor.userId,
+                  userEmail: actor.email,
+                  action: 'SUBSCRIPTION_PAYMENT_VERIFIED',
+                  entityType: 'Subscription',
+                  entityId: sub.id,
+                  details: `Razorpay payment verified (${paymentId}, order ${orderId}). Activated ${planConfig.name} (${billingCycle}), paid ₹${paidInr}${notes.couponCode ? ` with coupon ${notes.couponCode}` : ''}. Valid until ${renewalStr}.`,
+                },
               });
-            } catch (couponErr) {
-              console.error('Failed to increment coupon usage after payment:', couponErr);
             }
-          }
 
-          await logAuditActivity({
-            organizationId,
-            userId: actor.userId,
-            userEmail: actor.email,
-            action: 'SUBSCRIPTION_PAYMENT_VERIFIED',
-            entityType: 'Subscription',
-            entityId: updatedSubscription.id,
-            details: `Razorpay payment verified (${paymentId}, order ${orderId}). Activated ${planConfig.name} (${billingCycle}), paid ₹${paidInr}.`,
+            return sub;
           });
         }
       }

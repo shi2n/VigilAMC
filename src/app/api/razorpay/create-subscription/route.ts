@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   const actor = await requireAdmin(request).catch(() => null);
   if (!actor) {
     return NextResponse.json(
-      { error: 'Sign in as an approved agency admin.' },
+      { error: 'Sign in as an agency admin to subscribe.' },
       { status: 401 }
     );
   }
