@@ -852,6 +852,7 @@ export default function AdminDashboardPage() {
 
         const hasSeenLocal = typeof window !== 'undefined' && localStorage.getItem('vigilamc_welcome_seen') === 'true';
         if (
+          !json.impersonation?.active &&
           !hasSeenLocal &&
           !welcomeDismissedInSessionRef.current &&
           json.profile &&
@@ -859,18 +860,20 @@ export default function AdminDashboardPage() {
           json.profile.welcomeSeenAt === null
         ) {
           setWelcomeModalOpen(true);
-        } else if (json.profile?.welcomeSeenAt || hasSeenLocal) {
+        } else if (json.impersonation?.active || json.profile?.welcomeSeenAt || hasSeenLocal) {
           setWelcomeModalOpen(false);
         }
 
-        // Cache snapshot in sessionStorage keyed by organization/user ID
-        try {
-          const orgKey = json.company?.id || json.user?.id || 'default';
-          sessionStorage.setItem(LAST_ORG_CACHE_KEY, orgKey);
-          sessionStorage.setItem(`vigilamc_dash_cache_${orgKey}`, JSON.stringify(json));
-          sessionStorage.setItem(`vigilamc_dash_cache_ts_${orgKey}`, String(Date.now()));
-        } catch {
-          // Ignore sessionStorage quota issues
+        // Cache snapshot in sessionStorage keyed by organization/user ID (never cache impersonated support sessions)
+        if (!json.impersonation?.active) {
+          try {
+            const orgKey = json.company?.id || json.user?.id || 'default';
+            sessionStorage.setItem(LAST_ORG_CACHE_KEY, orgKey);
+            sessionStorage.setItem(`vigilamc_dash_cache_${orgKey}`, JSON.stringify(json));
+            sessionStorage.setItem(`vigilamc_dash_cache_ts_${orgKey}`, String(Date.now()));
+          } catch {
+            // Ignore sessionStorage quota issues
+          }
         }
       } catch (e) {
         console.error('Failed to refresh dashboard bootstrap:', e);
@@ -882,23 +885,38 @@ export default function AdminDashboardPage() {
     [applyBootstrapPayload, data]
   );
 
+  const [exitingSupportAccess, setExitingSupportAccess] = useState(false);
+
   // Initial mount: paint immediately from sessionStorage if available (<50ms), then revalidate silently
   useEffect(() => {
     let hydratedFromCache = false;
     let isFreshPrewarmedCache = false;
+    const isSupportSessionLaunch =
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('support_session') === '1';
+
     try {
-      const lastOrg = sessionStorage.getItem(LAST_ORG_CACHE_KEY);
-      if (lastOrg) {
-        const cachedRaw = sessionStorage.getItem(`vigilamc_dash_cache_${lastOrg}`);
-        const cachedTs = Number(sessionStorage.getItem(`vigilamc_dash_cache_ts_${lastOrg}`) || '0');
-        if (cachedRaw) {
-          const cachedJson = JSON.parse(cachedRaw);
-          if (cachedJson && cachedJson.authenticated) {
-            applyBootstrapPayload(cachedJson);
-            setLoading(false);
-            hydratedFromCache = true;
-            if (cachedTs && Date.now() - cachedTs < 8000) {
-              isFreshPrewarmedCache = true;
+      if (isSupportSessionLaunch) {
+        const lastOrg = sessionStorage.getItem(LAST_ORG_CACHE_KEY);
+        if (lastOrg) {
+          sessionStorage.removeItem(`vigilamc_dash_cache_${lastOrg}`);
+          sessionStorage.removeItem(`vigilamc_dash_cache_ts_${lastOrg}`);
+        }
+        sessionStorage.removeItem(LAST_ORG_CACHE_KEY);
+      } else {
+        const lastOrg = sessionStorage.getItem(LAST_ORG_CACHE_KEY);
+        if (lastOrg) {
+          const cachedRaw = sessionStorage.getItem(`vigilamc_dash_cache_${lastOrg}`);
+          const cachedTs = Number(sessionStorage.getItem(`vigilamc_dash_cache_ts_${lastOrg}`) || '0');
+          if (cachedRaw) {
+            const cachedJson = JSON.parse(cachedRaw);
+            if (cachedJson && cachedJson.authenticated && !cachedJson.impersonation?.active) {
+              applyBootstrapPayload(cachedJson);
+              setLoading(false);
+              hydratedFromCache = true;
+              if (cachedTs && Date.now() - cachedTs < 8000) {
+                isFreshPrewarmedCache = true;
+              }
             }
           }
         }
@@ -979,14 +997,47 @@ export default function AdminDashboardPage() {
     setExportModalOpen(true);
   };
 
+  const handleExitSupportAccess = async () => {
+    if (exitingSupportAccess) return;
+    setExitingSupportAccess(true);
+    try {
+      const lastOrg = sessionStorage.getItem(LAST_ORG_CACHE_KEY);
+      if (lastOrg) {
+        sessionStorage.removeItem(`vigilamc_dash_cache_${lastOrg}`);
+        sessionStorage.removeItem(`vigilamc_dash_cache_ts_${lastOrg}`);
+      }
+      sessionStorage.removeItem(LAST_ORG_CACHE_KEY);
+    } catch {}
+
+    try {
+      const res = await fetch('/api/admin/impersonation/stop', {
+        method: 'POST',
+        credentials: 'same-origin',
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json?.error || 'Could not exit support access mode.');
+      }
+      toast.success('Exited Support Access mode. Returning to Super Admin...');
+      window.location.href = json.redirectTo || '/super-admin';
+    } catch (e: any) {
+      setExitingSupportAccess(false);
+      toast.error(e?.message || 'Failed to exit Support Access mode. Please retry.');
+    }
+  };
+
   const handleLogout = async () => {
+    if (data?.impersonation?.active) {
+      await handleExitSupportAccess();
+      return;
+    }
     try {
       sessionStorage.removeItem(LAST_ORG_CACHE_KEY);
       const supabase = createClient();
       await supabase.auth.signOut();
       window.location.href = '/login';
-    } catch (e) {
-      console.error(e);
+    } catch (e: any) {
+      toast.error(e?.message || 'Sign out encountered an issue. Redirecting to login.');
       window.location.href = '/login';
     }
   };
@@ -2057,6 +2108,38 @@ export default function AdminDashboardPage() {
 
       {/* Main Content Area */}
       <main ref={mainRef} className="relative z-10 flex-1 min-w-0 h-full p-4 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 overflow-y-auto">
+        {data?.impersonation?.active && (
+          <div
+            data-testid="support-access-banner"
+            role="status"
+            className="rounded-2xl bg-gradient-to-r from-[#9A3412] via-[#C2410C] to-[#EA580C] text-white px-4 py-3 sm:px-5 shadow-md border border-[#FF8C42]/50 flex flex-wrap items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-4 h-4 text-white" />
+              </div>
+              <div className="text-xs sm:text-sm leading-snug min-w-0">
+                <p className="font-bold truncate">
+                  Support Access Mode · Managing {data.impersonation.targetOrgName || company?.name || 'Agency'} ({data.impersonation.targetEmail})
+                </p>
+                <p className="text-[11px] text-white/85 truncate">
+                  Audited Super Admin session (@{data.impersonation.adminUsername}) · Changes apply directly to this agency&apos;s account
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              data-testid="exit-support-access-btn"
+              disabled={exitingSupportAccess}
+              onClick={handleExitSupportAccess}
+              className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-[#9A3412] hover:bg-[#FFF8F2] text-xs font-extrabold shadow-xs transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>{exitingSupportAccess ? 'Exiting...' : 'Exit & Return to Super Admin'}</span>
+            </button>
+          </div>
+        )}
+
         {subscriptionData?.subscription && !subscriptionIsActive && (
           <SubscriptionStatusBanner
             effectiveStatus={effectiveSubStatus}

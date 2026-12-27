@@ -84,7 +84,10 @@ export async function GET(request: Request) {
     // Pay-First Onboarding Gate: brand-new unpaid agencies (status === 'INACTIVE') must
     // select a plan or redeem a valid coupon on /pricing before entering /dashboard.
     // Lapsed accounts (HALTED / CANCELLED / EXPIRED / PAST_DUE) still load read-only with upgrade banner.
-    const isSuperOrFounder = isPlatformOwner(auth) || auth.profile?.role === 'SUPER_ADMIN';
+    const isSuperOrFounder =
+      isPlatformOwner(auth) ||
+      auth.profile?.role === 'SUPER_ADMIN' ||
+      Boolean(auth.impersonatedBy);
     const rawSubStatus = String(
       auth.subscription?.status || organization?.subscriptionStatus || ''
     ).toUpperCase();
@@ -824,6 +827,16 @@ export async function GET(request: Request) {
         profile: auth.profile,
         company: organization,
         isPlatformOwner: isPlatformOwner(auth),
+        impersonation: auth.impersonatedBy
+          ? {
+              active: true,
+              adminUsername: auth.impersonatedBy.adminUsername,
+              targetEmail: auth.user.email,
+              targetOrgName: organization?.name || '',
+              expiresAt: auth.impersonatedBy.expiresAt,
+              reason: auth.impersonatedBy.reason || null,
+            }
+          : null,
         summary,
         kpis,
         buildings: buildingsWithSignedEquipments,

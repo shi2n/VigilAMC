@@ -3,6 +3,8 @@ import { db } from '@/lib/db';
 export type AdminAuditAction =
   | 'SUPER_ADMIN_LOGIN'
   | 'SUPER_ADMIN_LOGOUT'
+  | 'IMPERSONATE_USER_START'
+  | 'IMPERSONATE_USER_STOP'
   | 'CREATE_USER'
   | 'DELETE_USER'
   | 'APPROVE_USER'

@@ -287,6 +287,13 @@ export function extractSupabaseTokenFromCookies(req?: Request): string | null {
   return null;
 }
 
+export interface ImpersonationMetadata {
+  adminId: string;
+  adminUsername: string;
+  expiresAt: string;
+  reason?: string | null;
+}
+
 export interface AuthenticatedActor {
   user: {
     id: string;
@@ -295,16 +302,59 @@ export interface AuthenticatedActor {
   profile: any;
   organization: any;
   subscription: any;
+  impersonatedBy?: ImpersonationMetadata | null;
 }
 
 /**
  * Unified authentication helper for Technicians, Staff, and Admins:
- * 1. Checks HttpOnly 'vigil_tech_session' cookie -> loads Prisma UserProfile directly.
- * 2. Checks Bearer token via Supabase Auth -> loads/syncs Prisma UserProfile.
+ * 0. Checks double-locked Super Admin Support Access impersonation cookies.
+ * 1. Checks Bearer token via Supabase Auth or Tech session.
+ * 2. Checks HttpOnly 'vigil_tech_session' cookie -> loads Prisma UserProfile directly.
  * 3. Checks standard Supabase SSR cookies -> loads/syncs Prisma UserProfile.
  */
 export async function getAuthenticatedActor(req?: Request): Promise<AuthenticatedActor | null> {
   try {
+    // --- PRIORITY 0: Double-locked Super Admin Support Access Impersonation ---
+    // Only triggers when the impersonation cookie is present alongside a valid 2FA Super Admin session cookie.
+    const rawImpersonationCookie = extractCookie(req, 'vigil_admin_impersonation');
+    if (rawImpersonationCookie) {
+      const { resolveVerifiedImpersonation } = await import('@/lib/superAdminImpersonation');
+      const imp = await resolveVerifiedImpersonation(req);
+      if (imp) {
+        const targetProfile = await (db as any).userProfile.findUnique({
+          where: { id: imp.targetUserId },
+          include: {
+            organization: { include: { subscription: true } },
+            assignedBuildings: { include: { building: true } },
+          },
+        });
+
+        if (
+          targetProfile &&
+          targetProfile.role !== 'SUPER_ADMIN' &&
+          targetProfile.organizationId === imp.targetOrganizationId &&
+          targetProfile.organization
+        ) {
+          let subscription = targetProfile.organization.subscription || null;
+          if (!subscription && targetProfile.organizationId) {
+            subscription = await getOrCreateAgencySubscription(targetProfile.organizationId).catch(() => null);
+          }
+          return {
+            user: { id: targetProfile.id, email: targetProfile.email },
+            profile: sanitizeProfile(targetProfile),
+            organization: targetProfile.organization,
+            subscription,
+            impersonatedBy: {
+              adminId: imp.adminId,
+              adminUsername: imp.adminUsername,
+              expiresAt: imp.expiresAt,
+              reason: imp.reason,
+            },
+          };
+        }
+      }
+    }
+
     let acceptedPath: 'BEARER_JWT' | 'CHUNKED_SB_COOKIE' | 'VTECH_SESSION' | 'SB_SSR_COOKIE' | null = null;
 
     // --- PRIORITY 1: Bearer Access Token (Supabase auth.getUser(jwt) or Tech session) ---

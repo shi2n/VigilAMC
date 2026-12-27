@@ -4,6 +4,7 @@ import {
   clearSuperAdminSessionCookie,
   SUPER_ADMIN_NO_STORE_HEADERS,
 } from '@/lib/superAdminAuth';
+import { clearImpersonationCookie } from '@/lib/superAdminImpersonation';
 import { writeAdminAuditLog } from '@/lib/superAdminAudit';
 
 export const dynamic = 'force-dynamic';
@@ -27,5 +28,6 @@ export async function POST(request: Request) {
     { headers: SUPER_ADMIN_NO_STORE_HEADERS }
   );
   clearSuperAdminSessionCookie(response);
+  clearImpersonationCookie(response);
   return response;
 }

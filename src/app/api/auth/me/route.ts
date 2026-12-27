@@ -30,7 +30,8 @@ export async function GET(request: Request) {
     }
 
     const owner = isPlatformOwner(auth);
-    const isSuperOrFounder = owner || auth.profile?.role === 'SUPER_ADMIN';
+    const isSuperOrFounder =
+      owner || auth.profile?.role === 'SUPER_ADMIN' || Boolean(auth.impersonatedBy);
     const subscriptionStatus = String(
       auth.subscription?.status || auth.organization?.subscriptionStatus || 'INACTIVE'
     ).toUpperCase();
@@ -44,6 +45,13 @@ export async function GET(request: Request) {
       subscriptionStatus,
       requiresPayment,
       isPlatformOwner: owner,
+      impersonation: auth.impersonatedBy
+        ? {
+            active: true,
+            adminUsername: auth.impersonatedBy.adminUsername,
+            expiresAt: auth.impersonatedBy.expiresAt,
+          }
+        : null,
     });
   } catch (error: any) {
     console.error('Error fetching current user profile:', error);
