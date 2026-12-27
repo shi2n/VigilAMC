@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getAuthenticatedActor } from '@/lib/techSession';
+import { checkActiveSubscriptionForWrite } from '@/lib/plans';
 import { calendarDayDiff, dueChip, todayCalendarDateString } from '@/lib/dates';
 import { logEquipmentHistory } from '@/lib/equipmentHistory';
 import { validateTaskCompletionAction } from '@/lib/i18n/taskAction';
@@ -245,6 +246,22 @@ export async function PATCH(request: Request) {
     const organizationId = auth.organization?.id;
     if (!organizationId) {
       return NextResponse.json({ error: 'No associated organization found' }, { status: 403 });
+    }
+
+    const activeCheck = await checkActiveSubscriptionForWrite(
+      organizationId,
+      'update field tasks'
+    );
+    if (!activeCheck.allowed) {
+      return NextResponse.json(
+        {
+          error: activeCheck.message,
+          code: activeCheck.code,
+          effectiveStatus: activeCheck.effectiveStatus,
+          planName: activeCheck.planName,
+        },
+        { status: 403 }
+      );
     }
 
     const body = await request.json();

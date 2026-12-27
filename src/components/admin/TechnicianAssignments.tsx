@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { DashboardModalPortal } from './DashboardModalPortal';
 import {
   Building2,
   Users,
@@ -215,7 +216,8 @@ export function TechnicianAssignments({ showToast }: TechnicianAssignmentsProps)
 
       {/* MODAL: ASSIGN TECHNICIANS TO FACILITY */}
       {assignModalBuilding && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <DashboardModalPortal>
+        <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="glass-dialog rounded-2xl max-w-md w-full p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-[#FED7AA]">
               <div>
@@ -297,6 +299,7 @@ export function TechnicianAssignments({ showToast }: TechnicianAssignmentsProps)
             </form>
           </div>
         </div>
+        </DashboardModalPortal>
       )}
     </div>
   );

@@ -17,6 +17,7 @@ import {
   Flame,
   History as HistoryIcon,
   Layers,
+  Lock,
   MapPin,
   MessageSquare,
   Navigation,
@@ -1079,6 +1080,8 @@ interface TechnicianBottomNavProps {
   overdueCount?: number;
   unreadMessagesCount?: number;
   pendingSyncCount?: number;
+  messagingLocked?: boolean;
+  messagingLockLabel?: string;
   onSelectTab?: (tab: Exclude<TechnicianBottomTab, 'MESSAGES'>) => void;
 }
 
@@ -1087,6 +1090,8 @@ export function TechnicianBottomNav({
   overdueCount = 0,
   unreadMessagesCount = 0,
   pendingSyncCount = 0,
+  messagingLocked = false,
+  messagingLockLabel = 'Pro',
   onSelectTab,
 }: TechnicianBottomNavProps) {
   const tabClass = (isActive: boolean) =>
@@ -1167,13 +1172,23 @@ export function TechnicianBottomNav({
         >
           <div className="relative">
             <MessageSquare className="w-6 h-6" aria-hidden="true" />
-            {unreadMessagesCount > 0 && (
+            {messagingLocked ? (
               <span
-                data-testid="bottom-nav-messages-badge"
-                className="absolute -top-1.5 -right-3 min-w-[20px] h-[20px] px-1 rounded-full bg-[#D94E1F] text-white text-xs leading-[20px] font-bold text-center tabular-nums"
+                data-testid="bottom-nav-messages-lock"
+                className="absolute -top-1.5 -right-5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[#FFF0E6] border border-[#FED7AA] text-[#C2410C] text-[10px] leading-none font-extrabold"
               >
-                {unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}
+                <Lock className="w-2.5 h-2.5" aria-hidden="true" />
+                <span>{messagingLockLabel}</span>
               </span>
+            ) : (
+              unreadMessagesCount > 0 && (
+                <span
+                  data-testid="bottom-nav-messages-badge"
+                  className="absolute -top-1.5 -right-3 min-w-[20px] h-[20px] px-1 rounded-full bg-[#D94E1F] text-white text-xs leading-[20px] font-bold text-center tabular-nums"
+                >
+                  {unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}
+                </span>
+              )
             )}
           </div>
           <span className="text-sm leading-none">Messages</span>

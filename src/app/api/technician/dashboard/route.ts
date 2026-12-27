@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getAuthenticatedActor } from '@/lib/techSession';
+import { getAgencySubscriptionAndUsage } from '@/lib/plans';
 import { calendarDayDiff, addCalendarDays, fromDbDate, todayCalendarDateString } from '@/lib/dates';
 import {
   EVIDENCE_NO_STORE_HEADERS,
@@ -88,8 +89,8 @@ export async function GET(request: Request) {
       .map((a: any) => a.buildingId)
       .filter(Boolean);
 
-    // Fetch jobs, workOrders, recentInspections, and pendingDeletion in parallel
-    const [jobs, workOrders, recentInspections, pendingDeletion] = await Promise.all([
+    // Fetch jobs, workOrders, recentInspections, pendingDeletion, and subscription/permissions in parallel
+    const [jobs, workOrders, recentInspections, pendingDeletion, subData] = await Promise.all([
       (db as any).job.findMany({
         where: isAdmin
           ? { organizationId }
@@ -145,6 +146,7 @@ export async function GET(request: Request) {
         where: { userProfileId: userId, status: 'PENDING' },
         orderBy: { requestedAt: 'desc' },
       }).catch(() => null),
+      getAgencySubscriptionAndUsage(organizationId),
     ]);
 
     let assignedBuildings = assignments
@@ -307,6 +309,17 @@ export async function GET(request: Request) {
           : null,
         todayCounters: stats.todayCounters,
         stats,
+        subscription: {
+          isActive: subData.subscription.isActive,
+          effectiveStatus: subData.subscription.effectiveStatus,
+          planId: subData.plan.id,
+          planName: subData.plan.name,
+        },
+        permissions: {
+          messagingIncluded: Boolean(subData.permissions.messagingIncluded),
+          clientPortalIncluded: Boolean(subData.permissions.clientPortalIncluded),
+          canSubmitFieldWork: subData.subscription.isActive,
+        },
         assignedBuildings: signedBuildings,
         jobs,
         workOrders: signedWorkOrders,

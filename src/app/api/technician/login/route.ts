@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { verifyPin, hashPin, signTechSessionToken, TECH_SESSION_COOKIE } from '@/lib/techSession';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { getAgencySubscriptionAndUsage } from '@/lib/plans';
 
 export const dynamic = 'force-dynamic';
 
@@ -222,6 +223,56 @@ export async function POST(request: Request) {
       );
     }
 
+    // Enforce agency subscription status before issuing a technician session
+    let subscriptionSummary: {
+      isActive: boolean;
+      effectiveStatus: string;
+      planId: string;
+      planName: string;
+    } = {
+      isActive: true,
+      effectiveStatus: 'ACTIVE',
+      planId: 'BASIC',
+      planName: 'Basic',
+    };
+    let planPermissions: {
+      messagingIncluded: boolean;
+      clientPortalIncluded: boolean;
+      canSubmitFieldWork: boolean;
+    } = {
+      messagingIncluded: false,
+      clientPortalIncluded: false,
+      canSubmitFieldWork: true,
+    };
+
+    if (matchedUser.organizationId) {
+      const subData = await getAgencySubscriptionAndUsage(matchedUser.organizationId);
+      subscriptionSummary = {
+        isActive: subData.subscription.isActive,
+        effectiveStatus: subData.subscription.effectiveStatus,
+        planId: subData.plan.id,
+        planName: subData.plan.name,
+      };
+      planPermissions = {
+        messagingIncluded: Boolean(subData.permissions.messagingIncluded),
+        clientPortalIncluded: Boolean(subData.permissions.clientPortalIncluded),
+        canSubmitFieldWork: subData.subscription.isActive,
+      };
+
+      if (!subData.subscription.isActive) {
+        const statusLabel = subData.subscription.effectiveStatus.toLowerCase().replace(/_/g, ' ');
+        return NextResponse.json(
+          {
+            error: `Your agency's VigilAMC subscription is currently ${statusLabel}. Please contact your agency administrator to activate or renew the plan.`,
+            code: 'SUBSCRIPTION_INACTIVE',
+            effectiveStatus: subData.subscription.effectiveStatus,
+            planName: subData.plan.name,
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     // Update lastLoginAt
     await (db as any).userProfile
       .update({
@@ -253,6 +304,8 @@ export async function POST(request: Request) {
         organizationId: matchedUser.organizationId,
         organizationName: matchedUser.organization?.name || 'VigilAMC Fire Agency',
       },
+      subscription: subscriptionSummary,
+      permissions: planPermissions,
       token: sessionToken,
     });
 

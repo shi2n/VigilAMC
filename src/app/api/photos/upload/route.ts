@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { getAuthenticatedActor } from '@/lib/techSession';
+import { checkActiveSubscriptionForWrite } from '@/lib/plans';
 import {
   EVIDENCE_NO_STORE_HEADERS,
   MAX_EVIDENCE_PHOTO_BYTES,
@@ -57,6 +58,23 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: 'Unauthorized', requestId },
         { status: 401, headers: responseHeaders }
+      );
+    }
+
+    const activeCheck = await checkActiveSubscriptionForWrite(
+      organizationId,
+      'upload inspection photos'
+    );
+    if (!activeCheck.allowed) {
+      return NextResponse.json(
+        {
+          error: activeCheck.message,
+          code: activeCheck.code,
+          effectiveStatus: activeCheck.effectiveStatus,
+          planName: activeCheck.planName,
+          requestId,
+        },
+        { status: 403, headers: responseHeaders }
       );
     }
 

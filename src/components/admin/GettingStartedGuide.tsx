@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { DashboardModalPortal } from './DashboardModalPortal';
 import {
   CheckCircle2,
   Circle,
@@ -331,7 +332,8 @@ export function GuideModal({ isOpen, onClose, onNavigateTab, t }: GuideModalProp
   ];
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <DashboardModalPortal>
+    <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
       <div className="glass-dialog rounded-3xl max-w-3xl w-full p-5 sm:p-6 space-y-5 max-h-[90vh] overflow-y-auto text-slate-900 shadow-2xl">
         <div className="flex items-center justify-between border-b border-[#FED7AA] pb-3">
           <div className="flex items-center gap-2.5">
@@ -425,5 +427,6 @@ export function GuideModal({ isOpen, onClose, onNavigateTab, t }: GuideModalProp
         </div>
       </div>
     </div>
+    </DashboardModalPortal>
   );
 }

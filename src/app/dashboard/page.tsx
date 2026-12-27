@@ -35,6 +35,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { AdminSidebar, AdminNavTab } from '@/components/admin/AdminSidebar';
+import { DashboardModalPortal } from '@/components/admin/DashboardModalPortal';
 interface WorkspaceTabItem {
   id: AdminNavTab;
   minimized: boolean;
@@ -2064,7 +2065,7 @@ export default function AdminDashboardPage() {
 
       {/* Toast Alert */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-[#1C1917] border-2 border-[#EA580C] text-[#FAFAF9] px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-4 duration-200">
+        <div className="fixed bottom-6 right-6 z-[110] bg-[#1C1917] border-2 border-[#EA580C] text-[#FAFAF9] px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-4 duration-200">
           <CheckCircle2 className="w-5 h-5 text-emerald-400" />
           <span className="text-xs font-bold">{toastMessage}</span>
         </div>
@@ -2106,8 +2107,8 @@ export default function AdminDashboardPage() {
         t={t}
       />
 
-      {/* Main Content Area */}
-      <main ref={mainRef} className="relative z-10 flex-1 min-w-0 h-full p-4 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 overflow-y-auto">
+      {/* Main Content Area (no z-index stacking trap so overlays always sit above sidebar) */}
+      <main ref={mainRef} className="relative flex-1 min-w-0 h-full p-4 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 overflow-y-auto">
         {data?.impersonation?.active && (
           <div
             data-testid="support-access-banner"
@@ -2149,7 +2150,7 @@ export default function AdminDashboardPage() {
         )}
         
         {/* Top Header Bar permanently mounted */}
-        <div data-testid="dashboard-glass-topbar" className="relative z-40 lg-topbar rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 flex items-center justify-between gap-3 min-w-0">
+        <div data-testid="dashboard-glass-topbar" className="relative z-20 lg-topbar rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 flex items-center justify-between gap-3 min-w-0">
           <div className="flex items-center gap-3 min-w-0 flex-1 overflow-hidden">
             <button
               onClick={() => setMobileSidebarOpen(true)}
@@ -2877,6 +2878,8 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
+      </main>
+
         {/* Section Guide Modal */}
         <GuideModal
           isOpen={guideModalOpen}
@@ -2912,6 +2915,7 @@ export default function AdminDashboardPage() {
       {/* =========================================================================
           MODAL 1: ADD CLIENT & BUILDING
       ========================================================================= */}
+      <DashboardModalPortal>
       <AnimatePresence>
         {addBuildingModalOpen && !minimizedModals.includes('ADD_BUILDING') && (
           <motion.div
@@ -2920,7 +2924,7 @@ export default function AdminDashboardPage() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: prefersReducedMotion ? 0.05 : 0.2 }}
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs z-[60] flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
           >
             <motion.div
               initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 12 }}
@@ -3167,7 +3171,7 @@ export default function AdminDashboardPage() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: prefersReducedMotion ? 0.05 : 0.2 }}
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs z-[60] flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
           >
             <motion.div
               initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 12 }}
@@ -3380,7 +3384,7 @@ export default function AdminDashboardPage() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: prefersReducedMotion ? 0.05 : 0.2 }}
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs z-[60] flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
           >
             <motion.div
               initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 12 }}
@@ -3637,7 +3641,7 @@ export default function AdminDashboardPage() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: prefersReducedMotion ? 0.05 : 0.2 }}
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs z-[60] flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
           >
             <motion.div
               initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 12 }}
@@ -3742,7 +3746,7 @@ export default function AdminDashboardPage() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: prefersReducedMotion ? 0.05 : 0.2 }}
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs z-[60] flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
           >
             <motion.div
               initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 12 }}
@@ -3920,7 +3924,7 @@ export default function AdminDashboardPage() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: prefersReducedMotion ? 0.05 : 0.2 }}
-              className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+              className="fixed inset-0 bg-black/60 backdrop-blur-xs z-[60] flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
             >
               <motion.div
                 initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 12 }}
@@ -4570,6 +4574,7 @@ export default function AdminDashboardPage() {
           );
         })()}
       </AnimatePresence>
+      </DashboardModalPortal>
 
       {/* =========================================================================
           MODAL 8: FLOOR-PLAN PINS (MODULE H)
@@ -4615,8 +4620,6 @@ export default function AdminDashboardPage() {
           />
         )}
       </AnimatePresence>
-
-      </main>
 
       {/* Minimized Items Floating Tray (bottom-4 right-4 z-40) */}
       <MinimizeTray

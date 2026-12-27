@@ -26,6 +26,7 @@ import { toDateInputString, calendarDayDiff, fromDbDate, todayCalendarDateString
 import { ClientPortalAdminPanel } from './ClientPortalAdminPanel';
 import { EmailReportModal } from './EmailReportModal';
 import { PlanFeatureGate } from './PlanFeatureGate';
+import { DashboardModalPortal } from './DashboardModalPortal';
 import { SITE_CONFIG } from '@/lib/siteConfig';
 import { formatBuildingPickerLabel } from '@/lib/buildingUtils';
 import {
@@ -653,9 +654,10 @@ export function ReportsView({
 
       {/* "Build Report" Designer Sheet / Drawer (Steps 2 & 12) */}
       {designerOpen && (
+        <DashboardModalPortal>
         <div
           data-testid="build-report-designer-sheet"
-          className="fixed inset-0 z-50 bg-[#1C1917]/50 backdrop-blur-xs flex justify-end"
+          className="fixed inset-0 z-[60] bg-[#1C1917]/50 backdrop-blur-xs flex justify-end"
         >
           <div className="glass-dialog w-full max-w-md h-full p-6 overflow-y-auto flex flex-col justify-between">
             <div className="space-y-5">
@@ -816,6 +818,7 @@ export function ReportsView({
             </div>
           </div>
         </div>
+        </DashboardModalPortal>
       )}
 
       {emailModalBuilding && (

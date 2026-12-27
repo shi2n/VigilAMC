@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Wrench, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { DashboardModalPortal } from './DashboardModalPortal';
 import { createClient } from '@/lib/supabase/client';
 import { formatBuildingPickerLabel } from '@/lib/buildingUtils';
 
@@ -137,13 +138,14 @@ export function CreateWorkOrderModal({
   if (!isOpen) return null;
 
   return (
+    <DashboardModalPortal>
     <AnimatePresence>
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.15 }}
-        className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4"
+        className="fixed inset-0 z-[60] bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4"
         onClick={(e) => {
           if (e.target === e.currentTarget && !submitting) onClose();
         }}
@@ -278,5 +280,6 @@ export function CreateWorkOrderModal({
         </motion.div>
       </motion.div>
     </AnimatePresence>
+    </DashboardModalPortal>
   );
 }

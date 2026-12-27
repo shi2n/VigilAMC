@@ -247,6 +247,22 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    const activeCheck = await checkActiveSubscriptionForWrite(
+      auth.organization.id,
+      'update work orders'
+    );
+    if (!activeCheck.allowed) {
+      return NextResponse.json(
+        {
+          error: activeCheck.message,
+          code: activeCheck.code,
+          effectiveStatus: activeCheck.effectiveStatus,
+          planName: activeCheck.planName,
+        },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json().catch(() => ({}));
     const { id, status, assignedToId, dueDate, isReschedule, notes, photoUrl, photoRecords } = body;
     const rawActionTaken = body.actionTaken ?? body.action_taken;

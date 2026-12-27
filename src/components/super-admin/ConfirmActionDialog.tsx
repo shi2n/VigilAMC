@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, Trash2, X } from 'lucide-react';
+import { DashboardModalPortal } from '@/components/admin/DashboardModalPortal';
 
 export interface ConfirmActionDialogProps {
   open: boolean;
@@ -57,8 +58,9 @@ export function ConfirmActionDialog({
       : 'bg-[#EA580C] hover:bg-[#C2410C] text-white';
 
   return (
+    <DashboardModalPortal>
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1917]/35 backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[#1C1917]/35 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-action-title"
@@ -145,5 +147,6 @@ export function ConfirmActionDialog({
         </div>
       </div>
     </div>
+    </DashboardModalPortal>
   );
 }

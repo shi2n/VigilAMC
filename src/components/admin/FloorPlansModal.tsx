@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { DashboardModalPortal } from './DashboardModalPortal';
 import {
   MapPin,
   Upload,
@@ -303,9 +304,10 @@ export function FloorPlansModal({
   };
 
   return (
+    <DashboardModalPortal>
     <div
       data-testid="module-h-floor-plans-modal"
-      className="fixed inset-0 z-50 bg-[#1C1917]/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4"
+      className="fixed inset-0 z-[60] bg-[#1C1917]/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4"
     >
       <div className="glass-dialog rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden text-xs text-[#1C1917]">
         {/* Modal Header */}
@@ -671,5 +673,6 @@ export function FloorPlansModal({
         </div>
       </div>
     </div>
+    </DashboardModalPortal>
   );
 }

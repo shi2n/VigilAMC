@@ -11,10 +11,19 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   try {
-    const { actor, forbiddenReason } = await resolveMessagingActor(request);
+    const { actor, forbiddenReason, forbiddenCode, planName, effectiveStatus } =
+      await resolveMessagingActor(request);
     if (!actor) {
       if (forbiddenReason) {
-        return NextResponse.json({ error: forbiddenReason }, { status: 403, headers: NO_STORE_HEADERS });
+        return NextResponse.json(
+          {
+            error: forbiddenReason,
+            code: forbiddenCode || 'PLAN_FEATURE_LOCKED',
+            planName,
+            effectiveStatus,
+          },
+          { status: 403, headers: NO_STORE_HEADERS }
+        );
       }
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: NO_STORE_HEADERS });
     }

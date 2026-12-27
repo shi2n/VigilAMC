@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { getAdminDictionary } from '@/lib/i18n/admin';
 import { isDuplicateSubmission, clearSubmissionLock } from '@/lib/submissionGuard';
 import { createClient } from '@/lib/supabase/client';
+import { DashboardModalPortal } from './DashboardModalPortal';
 
 export interface WelcomeTestingModalProps {
   isOpen: boolean;
@@ -207,6 +208,7 @@ export function WelcomeTestingModal({
   ];
 
   return (
+    <DashboardModalPortal>
     <AnimatePresence>
       {isOpen && (
         <motion.div
@@ -349,5 +351,6 @@ export function WelcomeTestingModal({
         </motion.div>
       )}
     </AnimatePresence>
+    </DashboardModalPortal>
   );
 }

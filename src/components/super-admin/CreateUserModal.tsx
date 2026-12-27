@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Eye, EyeOff, Loader2, UserPlus, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { DashboardModalPortal } from '@/components/admin/DashboardModalPortal';
 
 interface CreateUserModalProps {
   open: boolean;
@@ -126,8 +127,9 @@ export function CreateUserModal({
   };
 
   return (
+    <DashboardModalPortal>
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1917]/35 backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[#1C1917]/35 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-user-modal-title"
@@ -384,5 +386,6 @@ export function CreateUserModal({
         </form>
       </div>
     </div>
+    </DashboardModalPortal>
   );
 }

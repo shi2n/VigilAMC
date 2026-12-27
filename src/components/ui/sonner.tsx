@@ -12,6 +12,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       position="bottom-right"
       richColors
       closeButton
+      style={{ zIndex: 99999 }}
       toastOptions={{
         duration: 5000,
         classNames: {

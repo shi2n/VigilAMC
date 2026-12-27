@@ -173,9 +173,17 @@ function buildMessagingActorFromProfile(
   };
 }
 
+export interface MessagingActorResult {
+  actor: MessagingActor | null;
+  forbiddenReason?: string;
+  forbiddenCode?: 'SUBSCRIPTION_INACTIVE' | 'PLAN_FEATURE_LOCKED';
+  planName?: string;
+  effectiveStatus?: string;
+}
+
 async function enforceMessagingPlanGate(
-  result: { actor: MessagingActor | null; forbiddenReason?: string }
-): Promise<{ actor: MessagingActor | null; forbiddenReason?: string }> {
+  result: MessagingActorResult
+): Promise<MessagingActorResult> {
   if (!result.actor) return result;
   const access = await checkPlanFeatureAccess(result.actor.organizationId, 'messagingIncluded');
   if (!access.allowed) {
@@ -184,6 +192,9 @@ async function enforceMessagingPlanGate(
       forbiddenReason:
         access.message ||
         'In-App Messaging requires an active Pro or Max subscription. Upgrade your plan to unlock it.',
+      forbiddenCode: access.code || 'PLAN_FEATURE_LOCKED',
+      planName: access.planName,
+      effectiveStatus: access.effectiveStatus,
     };
   }
   return result;
@@ -191,13 +202,35 @@ async function enforceMessagingPlanGate(
 
 /**
  * Lean messaging auth resolver with strict plan-tier & subscription-status enforcement.
- * Uses the exact same 4 auth paths and priority order as getAuthenticatedActor,
+ * Uses the exact same auth paths and priority order as getAuthenticatedActor (including
+ * double-locked Super Admin Support Access impersonation),
  * and enforces `messagingIncluded` (Pro & Max active plans only; HTTP 403 on Basic/Inactive).
  */
 export async function resolveMessagingActor(
   req: Request
-): Promise<{ actor: MessagingActor | null; forbiddenReason?: string }> {
+): Promise<MessagingActorResult> {
   try {
+    // PRIORITY 0: Double-locked Super Admin Support Access Impersonation
+    const rawImpersonationCookie = extractCookie(req, 'vigil_admin_impersonation');
+    if (rawImpersonationCookie) {
+      const { resolveVerifiedImpersonation } = await import('@/lib/superAdminImpersonation');
+      const imp = await resolveVerifiedImpersonation(req);
+      if (imp) {
+        const targetProfile = await (db as any).userProfile.findUnique({
+          where: { id: imp.targetUserId },
+          select: MESSAGING_PROFILE_SELECT,
+        });
+        if (
+          targetProfile &&
+          targetProfile.role !== 'SUPER_ADMIN' &&
+          targetProfile.organizationId === imp.targetOrganizationId
+        ) {
+          return enforceMessagingPlanGate(
+            buildMessagingActorFromProfile(targetProfile, targetProfile.email)
+          );
+        }
+      }
+    }
     let authHeader = req?.headers?.get('authorization') || req?.headers?.get('Authorization');
     if (!authHeader) {
       try {
