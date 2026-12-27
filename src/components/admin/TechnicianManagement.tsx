@@ -760,7 +760,7 @@ export function TechnicianManagement({
       )}
 
       {/* 3. Technicians Table */}
-      <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden shadow-sm">
+      <div className="lg-table-shell rounded-2xl overflow-hidden">
         {loading && technicians.length === 0 ? (
           <div className="p-12 text-center text-slate-500 space-y-3">
             <RefreshCw className="w-8 h-8 animate-spin text-[#C2410C] mx-auto" />
@@ -978,7 +978,7 @@ export function TechnicianManagement({
       ========================================================================= */}
       {addModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white border border-[#FED7AA] rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5 my-8 text-slate-900">
+          <div className="glass-dialog rounded-2xl max-w-lg w-full p-6 space-y-5 my-8 text-slate-900">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold">
@@ -1153,7 +1153,7 @@ export function TechnicianManagement({
       ========================================================================= */}
       {createdSuccessTech && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border border-[#FED7AA] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5 text-center text-slate-900">
+          <div className="glass-dialog rounded-2xl max-w-md w-full p-6 space-y-5 text-center text-slate-900">
             <div className="w-14 h-14 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center justify-center mx-auto shadow-lg">
               <CheckCircle2 className="w-8 h-8" />
             </div>
@@ -1237,7 +1237,7 @@ export function TechnicianManagement({
       ========================================================================= */}
       {editModalTech && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white border border-[#FED7AA] rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5 my-8 text-[#1C1917]">
+          <div className="glass-dialog rounded-2xl max-w-lg w-full p-6 space-y-5 my-8 text-[#1C1917]">
             <div className="flex items-center justify-between pb-3 border-b border-[#FED7AA]">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-[#FFF0E6] text-[#C2410C] border border-[#FED7AA] flex items-center justify-center font-bold">

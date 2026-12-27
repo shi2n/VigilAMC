@@ -801,12 +801,12 @@ export function AgencyMessagesPanel({
     <div
       className={
         embedded
-          ? 'flex flex-col bg-white rounded-2xl border border-[#FED7AA] shadow-sm overflow-hidden h-[calc(100vh-14.5rem)] min-h-[520px]'
-          : 'flex-1 min-w-0 h-full flex flex-col bg-white'
+          ? 'glass-panel-dense flex flex-col rounded-2xl overflow-hidden h-[calc(100vh-14.5rem)] min-h-[520px]'
+          : 'glass-panel-dense flex-1 min-w-0 h-full flex flex-col rounded-2xl overflow-hidden'
       }
     >
       {/* Top bar (fixed height to avoid CLS) */}
-      <header className="h-14 shrink-0 border-b border-[#E7E5E4] px-3 sm:px-5 flex items-center justify-between bg-white">
+      <header className="h-14 shrink-0 border-b border-white/70 px-3 sm:px-5 flex items-center justify-between bg-white/60 backdrop-blur-md">
         <div className="flex items-center gap-2.5 min-w-0">
           {!embedded && onOpenMobileSidebar && (
             <button
@@ -840,7 +840,7 @@ export function AgencyMessagesPanel({
               setSoundEnabled(next);
               setMessageSoundEnabled('DASHBOARD', next);
             }}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[#E7E5E4] bg-white hover:bg-[#FFF0E6] text-xs font-bold text-[#1C1917] transition-colors"
+            className="lg-icon-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#1C1917] cursor-pointer"
             aria-label={soundT.soundToggleTitle}
             title={soundT.soundToggleTitle}
           >
@@ -870,7 +870,7 @@ export function AgencyMessagesPanel({
           data-testid="dashboard-thread-list"
           className={`${
             showMobileThread ? 'hidden md:flex' : 'flex'
-          } w-full md:w-80 lg:w-88 shrink-0 flex-col border-r border-[#E7E5E4] bg-[#FFFDFB] h-full`}
+          } w-full md:w-80 lg:w-88 shrink-0 flex-col border-r border-white/70 bg-white/45 backdrop-blur-md h-full`}
         >
           {/* Broadcast to all row pinned on top */}
           <div className="p-3 border-b border-[#E7E5E4]">

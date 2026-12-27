@@ -1978,8 +1978,27 @@ export default function AdminDashboardPage() {
   };
 
   return (
-    <div className="relative h-screen lg:h-dvh overflow-hidden bg-[#FFF8F2] flex flex-col lg:flex-row text-[#1C1917] selection:bg-[#FFF0E6] selection:text-[#C2410C]" style={{ backgroundImage: "radial-gradient(circle at 12% 8%, rgba(232, 89, 12, 0.18) 0%, rgba(255, 140, 66, 0.12) 28%, rgba(255, 248, 242, 0) 60%), radial-gradient(circle at 86% 24%, rgba(255, 140, 66, 0.16) 0%, rgba(255, 248, 242, 0) 55%)" }}>
-      
+    <div className="dashboard-liquid-glass dashboard-liquid-canvas relative h-screen lg:h-dvh overflow-hidden flex flex-col lg:flex-row text-[#1C1917] selection:bg-[#FFF0E6] selection:text-[#C2410C]">
+      {/* Ambient liquid-glass ember glow planes (non-interactive) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed -top-24 -left-24 w-[420px] h-[420px] rounded-full opacity-70"
+        style={{
+          background:
+            'radial-gradient(circle, rgba(234, 88, 12, 0.18) 0%, rgba(255, 140, 66, 0.10) 45%, rgba(255, 246, 238, 0) 72%)',
+          filter: 'blur(64px)',
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed top-1/3 -right-28 w-[460px] h-[460px] rounded-full opacity-65"
+        style={{
+          background:
+            'radial-gradient(circle, rgba(255, 140, 66, 0.20) 0%, rgba(254, 215, 170, 0.12) 48%, rgba(255, 246, 238, 0) 74%)',
+          filter: 'blur(72px)',
+        }}
+      />
+
       {/* Toast Alert */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 bg-[#1C1917] border-2 border-[#EA580C] text-[#FAFAF9] px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-4 duration-200">
@@ -2025,7 +2044,7 @@ export default function AdminDashboardPage() {
       />
 
       {/* Main Content Area */}
-      <main ref={mainRef} className="flex-1 min-w-0 h-full p-4 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 overflow-y-auto">
+      <main ref={mainRef} className="relative z-10 flex-1 min-w-0 h-full p-4 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 overflow-y-auto">
         {subscriptionData?.subscription && !subscriptionIsActive && (
           <SubscriptionStatusBanner
             effectiveStatus={effectiveSubStatus}
@@ -2035,7 +2054,7 @@ export default function AdminDashboardPage() {
         )}
         
         {/* Top Header Bar permanently mounted */}
-        <div data-testid="dashboard-glass-topbar" className="relative z-40 glass-panel-dense rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 flex items-center justify-between gap-3 min-w-0">
+        <div data-testid="dashboard-glass-topbar" className="relative z-40 lg-topbar rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 flex items-center justify-between gap-3 min-w-0">
           <div className="flex items-center gap-3 min-w-0 flex-1 overflow-hidden">
             <button
               onClick={() => setMobileSidebarOpen(true)}
@@ -2093,7 +2112,7 @@ export default function AdminDashboardPage() {
                 type="button"
                 data-testid="topbar-help-menu-btn"
                 onClick={() => setHelpMenuOpen(!helpMenuOpen)}
-                className="p-2 rounded-xl bg-white hover:bg-[#FFF0E6] text-slate-700 hover:text-[#C2410C] border border-[#FED7AA] transition-all shadow-xs flex items-center justify-center cursor-pointer"
+                className="lg-icon-btn p-2.5 rounded-xl text-[#44403C] hover:text-[#C2410C] flex items-center justify-center cursor-pointer"
                 title="Help &amp; Resources"
                 aria-label="Help &amp; Resources"
               >
@@ -2105,7 +2124,7 @@ export default function AdminDashboardPage() {
                     className="fixed inset-0 z-40"
                     onClick={() => setHelpMenuOpen(false)}
                   />
-                  <div className="absolute right-0 mt-1 w-56 bg-white border border-[#FED7AA] rounded-2xl shadow-xl z-50 py-1.5 text-xs text-slate-700">
+                  <div className="lg-dropdown absolute right-0 mt-1.5 w-60 rounded-2xl z-50 py-1.5 text-xs text-slate-700">
                     <button
                       type="button"
                       data-testid="help-menu-guide"
@@ -2158,7 +2177,7 @@ export default function AdminDashboardPage() {
 
             <button
               onClick={handleLogout}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FFF0E6] hover:bg-[#FED7AA]/70 text-[#C2410C] border border-[#FED7AA] text-xs font-bold transition-all shadow-xs cursor-pointer"
+              className="btn-liquid-secondary flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
               title="Sign Out"
             >
               <LogOut className="w-4 h-4 text-[#C2410C]" />
@@ -2174,7 +2193,7 @@ export default function AdminDashboardPage() {
               {[1, 2, 3, 4].map((n) => (
                 <div
                   key={n}
-                  className="h-28 rounded-2xl bg-white border border-[#FED7AA] p-5 space-y-3"
+                  className="glass-panel h-28 rounded-2xl p-5 space-y-3"
                 >
                   <Skeleton className="h-3.5 w-24" />
                   <Skeleton className="h-7 w-16" />
@@ -2182,7 +2201,7 @@ export default function AdminDashboardPage() {
                 </div>
               ))}
             </div>
-            <div className="rounded-2xl bg-white border border-[#FED7AA] p-6 space-y-4">
+            <div className="glass-panel-dense rounded-2xl p-6 space-y-4">
               <Skeleton className="h-6 w-48" />
               <Skeleton className="h-14 w-full" />
               <Skeleton className="h-14 w-full" />
@@ -2255,24 +2274,24 @@ export default function AdminDashboardPage() {
             ========================================================================= */}
             {tab.id === 'CLIENTS_SITES' && (
               <div className="space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-[#FED7AA] shadow-xs">
-                  <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200 text-xs">
+                <div className="glass-panel-dense flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl">
+                  <div className="lg-segmented inline-flex items-center gap-1.5 p-1 rounded-xl text-xs">
                     <button
                       onClick={() => setClientsSitesSubTab('BUILDINGS')}
-                      className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+                      className={`px-3.5 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
                         clientsSitesSubTab === 'BUILDINGS'
-                          ? 'bg-[#C2410C] text-white shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'lg-segment-active text-white'
+                          : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/70'
                       }`}
                     >
                       Buildings ({buildings.length})
                     </button>
                     <button
                       onClick={() => setClientsSitesSubTab('CLIENTS')}
-                      className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+                      className={`px-3.5 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
                         clientsSitesSubTab === 'CLIENTS'
-                          ? 'bg-[#C2410C] text-white shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'lg-segment-active text-white'
+                          : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/70'
                       }`}
                     >
                       Clients ({clientsList.length})
@@ -2423,10 +2442,10 @@ export default function AdminDashboardPage() {
             ========================================================================= */}
             {tab.id === 'INSPECTIONS_WORK' && (
               <div className="space-y-6">
-                <div className="flex flex-col gap-3 bg-white p-4 rounded-2xl border border-[#FED7AA] shadow-xs">
+                <div className="glass-panel-dense flex flex-col gap-3 p-4 rounded-2xl">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     {/* Primary Sub-Tabs: Inspections | Repairs */}
-                    <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200 text-xs">
+                    <div className="lg-segmented inline-flex items-center gap-1.5 p-1 rounded-xl text-xs">
                       <button
                         onClick={() => {
                           setInspectionsMainTab('INSPECTIONS');
@@ -2434,10 +2453,10 @@ export default function AdminDashboardPage() {
                             setInspectionsWorkSubTab('INSPECTIONS');
                           }
                         }}
-                        className={`px-3.5 py-1.5 rounded-lg font-bold transition-all ${
+                        className={`px-3.5 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
                           inspectionsMainTab === 'INSPECTIONS'
-                            ? 'bg-[#C2410C] text-white shadow-xs'
-                            : 'text-slate-600 hover:text-slate-900'
+                            ? 'lg-segment-active text-white'
+                            : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/70'
                         }`}
                       >
                         Inspections
@@ -2449,10 +2468,10 @@ export default function AdminDashboardPage() {
                             setInspectionsWorkSubTab('REPAIRS');
                           }
                         }}
-                        className={`px-3.5 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 ${
+                        className={`px-3.5 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                           inspectionsMainTab === 'REPAIRS'
-                            ? 'bg-[#C2410C] text-white shadow-xs'
-                            : 'text-slate-600 hover:text-slate-900'
+                            ? 'lg-segment-active text-white'
+                            : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/70'
                         }`}
                       >
                         <span>Repairs</span>
@@ -2588,15 +2607,15 @@ export default function AdminDashboardPage() {
             ========================================================================= */}
             {tab.id === 'FIELD_TEAM' && (
               <div className="space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-[#FED7AA] shadow-xs">
-                  <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200 text-xs">
+                <div className="glass-panel-dense flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl">
+                  <div className="lg-segmented inline-flex items-center gap-1.5 p-1 rounded-xl text-xs">
                     <button
                       data-testid="subtab-technicians-team"
                       onClick={() => setTechniciansSubTab('TEAM')}
-                      className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+                      className={`px-3.5 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
                         techniciansSubTab === 'TEAM'
-                          ? 'bg-[#C2410C] text-white shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'lg-segment-active text-white'
+                          : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/70'
                       }`}
                     >
                       Team ({techniciansList.length})
@@ -2604,10 +2623,10 @@ export default function AdminDashboardPage() {
                     <button
                       data-testid="subtab-technicians-assignments"
                       onClick={() => setTechniciansSubTab('ASSIGNMENTS')}
-                      className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+                      className={`px-3.5 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
                         techniciansSubTab === 'ASSIGNMENTS'
-                          ? 'bg-[#C2410C] text-white shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'lg-segment-active text-white'
+                          : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/70'
                       }`}
                     >
                       Assignments
@@ -2615,10 +2634,10 @@ export default function AdminDashboardPage() {
                     <button
                       data-testid="subtab-technicians-activity"
                       onClick={() => setTechniciansSubTab('ACTIVITY')}
-                      className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+                      className={`px-3.5 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
                         techniciansSubTab === 'ACTIVITY'
-                          ? 'bg-[#C2410C] text-white shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'lg-segment-active text-white'
+                          : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/70'
                       }`}
                     >
                       Activity

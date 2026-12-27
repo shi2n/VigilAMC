@@ -67,13 +67,13 @@ export function FireAssetsView({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#FED7AA] pb-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#FFF0E6] border border-[#C2410C]/30 flex items-center justify-center text-[#C2410C]">
+            <div className="lg-icon-well w-9 h-9 rounded-xl flex items-center justify-center text-[#C2410C]">
               <Layers className="w-4 h-4" />
             </div>
             <h2 className="text-base sm:text-lg font-bold text-[#1C1917] tracking-tight">
               {t?.navEquipment || 'Fire Equipment'} Schedule &amp; Inventory
             </h2>
-            <span className="px-2.5 py-0.5 rounded-full bg-[#FFF0E6] text-[#C2410C] border border-[#C2410C]/30 text-xs font-semibold">
+            <span className="lg-pill px-2.5 py-0.5 rounded-full text-[#C2410C] text-xs font-bold">
               {equipmentsList.length} Units
             </span>
           </div>
@@ -87,7 +87,7 @@ export function FireAssetsView({
           <select
             value={equipFilterBuilding}
             onChange={(e) => setEquipFilterBuilding(e.target.value)}
-            className="bg-white border border-[#FED7AA] rounded-xl px-3 py-2 text-xs text-[#1C1917] font-medium focus:outline-none focus:border-[#C2410C] shadow-xs w-full sm:w-auto"
+            className="lg-input rounded-xl px-3 py-2 text-xs text-[#1C1917] font-medium w-full sm:w-auto"
           >
             <option value="ALL">{t?.filterAll || 'All'} Buildings</option>
             {uniqueBuildings.map((b: any) => (
@@ -105,7 +105,7 @@ export function FireAssetsView({
               placeholder="Search Asset ID or location..."
               value={equipSearch}
               onChange={(e) => setEquipSearch(e.target.value)}
-              className="w-full bg-white border border-[#FED7AA] rounded-xl pl-8 pr-3 py-2 text-xs text-[#1C1917] placeholder-[#78716C] focus:outline-none focus:border-[#C2410C] shadow-xs"
+              className="lg-input w-full rounded-xl pl-8 pr-3 py-2 text-xs text-[#1C1917] placeholder-[#78716C]"
             />
           </div>
 
@@ -136,7 +136,7 @@ export function FireAssetsView({
       {setEquipStatusFilter && (
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-xs font-bold text-[#44403C]">Status Filter:</span>
-          <div className="flex items-center gap-1.5 p-1 bg-white border border-[#FED7AA] rounded-xl text-xs font-bold overflow-x-auto shadow-2xs">
+          <div className="lg-segmented flex items-center gap-1.5 p-1 rounded-xl text-xs font-bold overflow-x-auto">
             <button
               type="button"
               data-testid="equip-filter-all"

@@ -107,7 +107,7 @@ export default function DashboardMessagesPage() {
   };
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-[#FFF8F2] text-[#1C1917]">
+    <div className="dashboard-liquid-glass dashboard-liquid-canvas flex h-screen w-full overflow-hidden text-[#1C1917]">
       <AdminSidebar
         activeTab="MESSAGES"
         onSelectTab={handleSelectTab}
@@ -127,7 +127,7 @@ export default function DashboardMessagesPage() {
         t={adminT}
       />
 
-      <main className="flex-1 min-w-0 h-full flex flex-col bg-white overflow-y-auto p-4 sm:p-6">
+      <main className="flex-1 min-w-0 h-full flex flex-col overflow-y-auto p-4 sm:p-6">
         {!planCheckDone ? (
           <div className="flex-1 flex items-center justify-center text-xs font-semibold text-[#44403C]">
             Checking subscription entitlements...

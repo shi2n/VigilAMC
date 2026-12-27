@@ -144,7 +144,7 @@ export function ClientsView({
       </div>
 
       {/* Portfolio Search & Sort Controls (Module E2) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-[#FED7AA]">
+      <div className="glass-panel-dense flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl">
         <div className="relative flex-1 max-w-md">
           <Search className="w-4 h-4 text-[#44403C] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -199,7 +199,7 @@ export function ClientsView({
                 key={c.id}
                 data-testid={`portfolio-card-${c.id}`}
                 onClick={() => onSelectClientSites && onSelectClientSites(c.id, c.name)}
-                className="bg-white border border-[#FED7AA] hover:border-[#C2410C] rounded-2xl p-5 space-y-4 shadow-xs transition-all cursor-pointer flex flex-col justify-between group"
+                className="lg-card lg-card-interactive rounded-2xl p-5 space-y-4 cursor-pointer flex flex-col justify-between group"
               >
                 <div className="space-y-3">
                   {/* Top row: Client Name + Compliance % Pill */}

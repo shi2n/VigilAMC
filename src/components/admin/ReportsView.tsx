@@ -326,7 +326,7 @@ export function ReportsView({
       {/* Header Banner */}
       <div className="glass-panel-dense p-5 sm:p-6 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF0E6] border border-[#FED7AA] text-[#C2410C] text-xs font-bold">
+          <div className="lg-pill inline-flex items-center gap-2 px-3 py-1 rounded-full text-[#C2410C] text-xs font-bold">
             <FileText className="w-3.5 h-3.5" />
             <span>Fire Safety Inspection &amp; Maintenance Reports</span>
           </div>
@@ -376,34 +376,36 @@ export function ReportsView({
       </div>
 
       {/* Reports Section Subtabs: Inspection Reports | Client Portal */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#F0E4D8] pb-1">
-        <button
-          type="button"
-          data-testid="reports-tab-certificates"
-          onClick={() => setMainReportTab('CERTIFICATES')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-            mainReportTab === 'CERTIFICATES'
-              ? 'bg-[#EA580C] text-white shadow-xs'
-              : 'bg-white text-[#44403C] hover:bg-orange-50/50 border border-[#F0E4D8]'
-          }`}
-        >
-          <FileText className="w-3.5 h-3.5" />
-          <span>Inspection Reports &amp; Asset Register</span>
-        </button>
+      <div className="flex flex-wrap items-center gap-2 pb-1">
+        <div className="lg-segmented inline-flex flex-wrap items-center gap-1.5 p-1 rounded-2xl">
+          <button
+            type="button"
+            data-testid="reports-tab-certificates"
+            onClick={() => setMainReportTab('CERTIFICATES')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+              mainReportTab === 'CERTIFICATES'
+                ? 'lg-segment-active text-white'
+                : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/70'
+            }`}
+          >
+            <FileText className="w-3.5 h-3.5" />
+            <span>Inspection Reports &amp; Asset Register</span>
+          </button>
 
-        <button
-          type="button"
-          data-testid="reports-tab-client-portal"
-          onClick={() => setMainReportTab('PORTAL')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-            mainReportTab === 'PORTAL'
-              ? 'bg-[#EA580C] text-white shadow-xs'
-              : 'bg-white text-[#44403C] hover:bg-orange-50/50 border border-[#F0E4D8]'
-          }`}
-        >
-          <FileCheck2 className="w-3.5 h-3.5" />
-          <span>Client Portal &amp; Receipts</span>
-        </button>
+          <button
+            type="button"
+            data-testid="reports-tab-client-portal"
+            onClick={() => setMainReportTab('PORTAL')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+              mainReportTab === 'PORTAL'
+                ? 'lg-segment-active text-white'
+                : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/70'
+            }`}
+          >
+            <FileCheck2 className="w-3.5 h-3.5" />
+            <span>Client Portal &amp; Receipts</span>
+          </button>
+        </div>
       </div>
 
       {mainReportTab === 'PORTAL' ? (

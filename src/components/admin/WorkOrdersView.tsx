@@ -523,7 +523,7 @@ export function WorkOrdersView({
       </div>
 
       {/* Orders List */}
-      <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden shadow-xs">
+      <div className="lg-table-shell rounded-2xl overflow-hidden">
         {loading && workOrders.length === 0 ? (
           <div className="p-5 space-y-3">
             <Skeleton className="h-16 w-full" />
@@ -811,7 +811,7 @@ export function WorkOrdersView({
               exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.96, y: 8 }}
               transition={{ duration: 0.15, ease: 'easeOut' }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg bg-white border border-[#FED7AA] rounded-2xl shadow-2xl overflow-hidden text-[#1C1917]"
+              className="glass-dialog w-full max-w-lg rounded-2xl overflow-hidden text-[#1C1917]"
             >
               <div className="flex items-center justify-between p-5 border-b border-[#FED7AA] bg-[#FFF8F2]">
                 <div className="min-w-0">

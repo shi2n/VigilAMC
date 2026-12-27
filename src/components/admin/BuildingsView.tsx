@@ -445,7 +445,7 @@ export function BuildingsView({
                               className="fixed inset-0 z-20"
                               onClick={() => setOpenMoreMenuId(null)}
                             />
-                            <div className="absolute right-0 mt-1 w-48 bg-white border border-[#FED7AA] rounded-2xl shadow-xl z-30 py-1.5 text-xs text-slate-700">
+                            <div className="lg-dropdown absolute right-0 mt-1 w-48 rounded-2xl z-30 py-1.5 text-xs text-slate-700">
                               <button
                                 type="button"
                                 onClick={() => {

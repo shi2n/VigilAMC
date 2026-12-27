@@ -334,7 +334,7 @@ export function CorrectiveActionsBoard({
             <div
               key={colStatus}
               data-testid={`kanban-col-${colStatus}`}
-              className="bg-white/90 border border-[#FED7AA] rounded-2xl p-3.5 flex flex-col gap-3 min-h-[260px] shadow-xs"
+              className="glass-panel-dense rounded-2xl p-3.5 flex flex-col gap-3 min-h-[260px]"
             >
               <div className="flex items-center justify-between pb-2.5 border-b border-[#FED7AA]">
                 <div className="flex items-center gap-2">
@@ -488,7 +488,7 @@ export function CorrectiveActionsBoard({
           data-testid="create-finding-modal"
           className="fixed inset-0 z-50 bg-[#1C1917]/50 backdrop-blur-xs flex items-center justify-center p-4"
         >
-          <div className="bg-white border border-[#FED7AA] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 text-xs text-[#1C1917]">
+          <div className="glass-dialog rounded-2xl max-w-md w-full p-6 space-y-4 text-xs text-[#1C1917]">
             <div className="flex items-center justify-between pb-3 border-b border-[#FED7AA]">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="w-5 h-5 text-[#C2410C]" />
@@ -630,7 +630,7 @@ export function CorrectiveActionsBoard({
           data-testid="send-workshop-modal"
           className="fixed inset-0 z-50 bg-[#1C1917]/50 backdrop-blur-xs flex items-center justify-center p-4"
         >
-          <div className="bg-white border border-[#FED7AA] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 text-xs text-[#1C1917]">
+          <div className="glass-dialog rounded-2xl max-w-md w-full p-6 space-y-4 text-xs text-[#1C1917]">
             <div className="flex items-center justify-between pb-3 border-b border-[#FED7AA]">
               <div className="flex items-center gap-2">
                 <Wrench className="w-5 h-5 text-[#C2410C]" />
@@ -688,7 +688,7 @@ export function CorrectiveActionsBoard({
           data-testid="close-finding-modal"
           className="fixed inset-0 z-50 bg-[#1C1917]/50 backdrop-blur-xs flex items-center justify-center p-4"
         >
-          <div className="bg-white border border-[#FED7AA] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 text-xs text-[#1C1917]">
+          <div className="glass-dialog rounded-2xl max-w-md w-full p-6 space-y-4 text-xs text-[#1C1917]">
             <div className="flex items-center justify-between pb-3 border-b border-[#FED7AA]">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-5 h-5 text-[#059669]" />

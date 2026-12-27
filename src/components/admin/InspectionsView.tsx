@@ -355,7 +355,7 @@ export function InspectionsView({
       </div>
 
       {/* Inspections Table / List */}
-      <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden shadow-sm">
+      <div className="lg-table-shell rounded-2xl overflow-hidden">
         {filteredInspections.length === 0 ? (
           <div className="p-12 text-center space-y-3">
             <ShieldCheck className="w-10 h-10 text-slate-300 mx-auto" />
@@ -450,7 +450,7 @@ export function InspectionsView({
       {/* Record Inspection Modal with R2 WebP Photo Upload */}
       {recordModalOpen && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-[#FED7AA] text-slate-900 text-xs">
+          <div className="glass-dialog rounded-2xl max-w-md w-full p-6 space-y-4 text-slate-900 text-xs">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <h3 className="font-bold text-base">Record Field Inspection</h3>
               <button

@@ -221,7 +221,7 @@ export function SubscriptionManager({ showToast, onPlanChanged }: SubscriptionMa
         {/* 3 Capacity Progress Bars */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {/* Technicians */}
-          <div className="bg-slate-50 p-4 rounded-xl border border-[#FED7AA] space-y-2">
+          <div className="lg-card-warm p-4 rounded-2xl space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="text-slate-600 font-bold flex items-center gap-1.5">
                 <Users className="w-3.5 h-3.5 text-[#C2410C]" />
@@ -247,7 +247,7 @@ export function SubscriptionManager({ showToast, onPlanChanged }: SubscriptionMa
           </div>
 
           {/* Towers / Buildings */}
-          <div className="bg-slate-50 p-4 rounded-xl border border-[#FED7AA] space-y-2">
+          <div className="lg-card-warm p-4 rounded-2xl space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="text-slate-600 font-bold flex items-center gap-1.5">
                 <Building2 className="w-3.5 h-3.5 text-[#C2410C]" />
@@ -273,7 +273,7 @@ export function SubscriptionManager({ showToast, onPlanChanged }: SubscriptionMa
           </div>
 
           {/* Fire Assets */}
-          <div className="bg-slate-50 p-4 rounded-xl border border-[#FED7AA] space-y-2">
+          <div className="lg-card-warm p-4 rounded-2xl space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="text-slate-600 font-bold flex items-center gap-1.5">
                 <Flame className="w-3.5 h-3.5 text-rose-500" />
@@ -312,28 +312,28 @@ export function SubscriptionManager({ showToast, onPlanChanged }: SubscriptionMa
           </div>
 
           {/* Billing Cycle Switch */}
-          <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200">
+          <div className="lg-segmented inline-flex items-center p-1 rounded-2xl">
             <button
               onClick={() => setBillingCycle('MONTHLY')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                 billingCycle === 'MONTHLY'
-                  ? 'bg-white text-slate-900 shadow-sm '
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'lg-segment-active text-white'
+                  : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/75'
               }`}
             >
               Monthly Billing
             </button>
             <button
               onClick={() => setBillingCycle('ANNUAL')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ${
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 billingCycle === 'ANNUAL'
-                  ? 'bg-[#C2410C] text-white shadow-sm '
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'lg-segment-active text-white'
+                  : 'text-[#44403C] hover:text-[#1C1917] hover:bg-white/75'
               }`}
             >
               <span>Annual Billing</span>
-              <span className="px-1.5 py-0.2 rounded text-[10px] bg-emerald-400 text-slate-900 font-black">
-                SAVE 20%
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-white/25 text-white font-extrabold">
+                SAVE
               </span>
             </button>
           </div>
@@ -356,12 +356,12 @@ export function SubscriptionManager({ showToast, onPlanChanged }: SubscriptionMa
             return (
               <div
                 key={p.id}
-                className={`rounded-2xl p-6 sm:p-7 flex flex-col justify-between h-full relative transition-all border ${
+                className={`lg-card lg-card-interactive rounded-3xl p-6 sm:p-7 flex flex-col justify-between h-full relative ${
                   isCurrent
-                    ? 'bg-white border-[#C2410C] ring-2 ring-[#C2410C]/20 shadow-md'
+                    ? '!border-[#C2410C]/65 ring-2 ring-[#C2410C]/20'
                     : isPro
-                    ? 'bg-white border-[#C2410C]/60 shadow-md'
-                    : 'bg-white border-[#FED7AA] shadow-sm'
+                    ? '!border-[#C2410C]/55'
+                    : ''
                 }`}
               >
                 {isPro && !isCurrent && (
@@ -444,7 +444,7 @@ export function SubscriptionManager({ showToast, onPlanChanged }: SubscriptionMa
                     <button
                       onClick={() => handleSelectPlan(p)}
                       disabled={updatingPlan === p.id}
-                      className="w-full py-2.5 px-4 rounded-xl text-xs font-bold transition-all shadow-md active:scale-[0.98] flex items-center justify-center gap-1.5 bg-gradient-to-r from-[#C2410C] to-[#1C1917] hover:from-[#C2410C] hover:to-[#9A3412] text-white"
+                      className="btn-flame w-full py-2.5 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 text-white cursor-pointer"
                     >
                       {updatingPlan === p.id ? (
                         <RefreshCw className="w-4 h-4 animate-spin" />
