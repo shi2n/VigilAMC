@@ -178,10 +178,10 @@ export function SyncAuditView({
       {/* Page Title Row */}
       <section className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-bold text-[#18181B] tracking-tight">
+          <h1 className="font-display text-2xl font-bold text-[#1C1917] tracking-tight">
             Sync Health &amp; Audit Logs
           </h1>
-          <p className="text-sm text-[#52525B]">
+          <p className="text-sm text-[#44403C]">
             Monitor offline technician sync retries and immutable Super Admin mutations.
           </p>
         </div>
@@ -190,16 +190,16 @@ export function SyncAuditView({
           <button
             type="button"
             onClick={handleExportJson}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white border border-[#E4DDD4] hover:bg-[#FAF7F2] text-xs font-semibold text-[#18181B] transition-colors"
+            className="btn-liquid-secondary inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-3.5 h-3.5 text-[#EA580C]" />
             Export JSON
           </button>
           <button
             type="button"
             disabled={retrying || failedSyncCount === 0}
             onClick={handleRetryFailed}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#C84B11] hover:bg-[#9F390A] text-white text-xs font-semibold transition-colors disabled:opacity-50"
+            className="btn-flame inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs font-bold cursor-pointer disabled:opacity-50"
           >
             {retrying ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -213,68 +213,68 @@ export function SyncAuditView({
 
       {/* Health KPI Strip */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <article className="bg-white border border-[#E4DDD4] rounded-xl p-5 flex flex-col justify-between gap-2">
+        <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-2">
           <header className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-[#52525B]">Offline Sync Rate (24h)</h2>
-            <Cloud className="w-5 h-5 text-[#71717A]" />
+            <h2 className="text-sm font-semibold text-[#44403C]">Offline Sync Rate (24h)</h2>
+            <Cloud className="w-5 h-5 text-[#EA580C]" />
           </header>
           <div className="flex items-center justify-between gap-2">
-            <p className="text-2xl font-bold text-[#18181B] tabular-nums">
+            <p className="font-display text-2xl font-bold text-[#1C1917] tabular-nums">
               {metrics?.syncHealth?.syncRatePct ?? 100}%
             </p>
-            <span className="text-xs font-semibold text-[#15803D] tabular-nums">
+            <span className="text-xs font-bold text-[#059669] tabular-nums">
               {metrics?.syncHealth?.synced24h ?? 0} synced
             </span>
           </div>
-          <p className="text-xs text-[#52525B]">
+          <p className="text-xs text-[#44403C]">
             GPS-stamped technician inspections &amp; repairs
           </p>
         </article>
 
-        <article className="bg-white border border-[#E4DDD4] rounded-xl p-5 flex flex-col justify-between gap-2">
+        <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-2">
           <header className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-[#52525B]">Active Sync Errors</h2>
-            <AlertCircle className="w-5 h-5 text-[#18181B]" />
+            <h2 className="text-sm font-semibold text-[#44403C]">Active Sync Errors</h2>
+            <AlertCircle className="w-5 h-5 text-[#EA580C]" />
           </header>
           <div className="flex items-center justify-between gap-2">
-            <p className="text-2xl font-bold text-[#18181B] tabular-nums">
+            <p className="font-display text-2xl font-bold text-[#1C1917] tabular-nums">
               {failedSyncCount}
             </p>
             <span
-              className={`text-xs font-semibold ${
-                failedSyncCount > 0 ? 'text-[#BA1A1A]' : 'text-[#15803D]'
+              className={`text-xs font-bold ${
+                failedSyncCount > 0 ? 'text-[#DC2626]' : 'text-[#059669]'
               }`}
             >
               {failedSyncCount > 0 ? 'Action Needed' : 'All Clear'}
             </span>
           </div>
-          <p className="text-xs text-[#52525B]">
+          <p className="text-xs text-[#44403C]">
             {metrics?.syncHealth?.pendingCount ?? 0} queued pending retries
           </p>
         </article>
 
-        <article className="bg-white border border-[#E4DDD4] rounded-xl p-5 flex flex-col justify-between gap-2">
+        <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-2">
           <header className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-[#52525B]">Admin Events (24h)</h2>
-            <History className="w-5 h-5 text-[#71717A]" />
+            <h2 className="text-sm font-semibold text-[#44403C]">Admin Events (24h)</h2>
+            <History className="w-5 h-5 text-[#EA580C]" />
           </header>
           <div className="flex items-center justify-between gap-2">
-            <p className="text-2xl font-bold text-[#18181B] tabular-nums">
+            <p className="font-display text-2xl font-bold text-[#1C1917] tabular-nums">
               {metrics?.adminEvents24h ?? 0}
             </p>
-            <span className="text-xs font-semibold text-[#52525B]">Verified</span>
+            <span className="text-xs font-semibold text-[#44403C]">Verified</span>
           </div>
-          <p className="text-xs text-[#52525B]">Approvals, plans, flags, and coupons</p>
+          <p className="text-xs text-[#44403C]">Access, plans, flags, and coupons</p>
         </article>
       </section>
 
       {error && (
-        <div className="rounded-xl bg-[#FFDAD6] border border-[#BA1A1A]/20 p-4 flex items-center justify-between gap-3">
-          <span className="text-xs font-semibold text-[#93000A]">{error}</span>
+        <div className="rounded-2xl bg-[#FEF2F2]/90 border border-[#FECACA] p-4 flex items-center justify-between gap-3">
+          <span className="text-xs font-semibold text-[#B91C1C]">{error}</span>
           <button
             type="button"
             onClick={onRefresh}
-            className="px-3 py-1.5 rounded-lg bg-white text-xs font-semibold text-[#93000A]"
+            className="px-3 py-1.5 rounded-xl bg-white border border-[#FECACA] text-xs font-bold text-[#B91C1C] cursor-pointer"
           >
             Retry
           </button>
@@ -282,15 +282,15 @@ export function SyncAuditView({
       )}
 
       {/* Filterable Event Table */}
-      <section className="bg-white border border-[#E4DDD4] rounded-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#E4DDD4] flex flex-wrap items-center justify-between gap-3">
+      <section className="lg-table-shell rounded-2xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#FED7AA]/50 bg-white/45 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 flex-wrap">
             {(
               [
                 ['ALL', `All Events (${counts.all})`],
                 ['ERROR', `Sync Queue (${counts.errors})`],
                 ['BILLING', `Billing & Plans (${counts.billing})`],
-                ['ADMIN', `Approvals & Flags (${counts.admin})`],
+                ['ADMIN', `Access & Flags (${counts.admin})`],
                 ['COUPON', `Coupons (${counts.coupons})`],
               ] as Array<[LogFilter, string]>
             ).map(([key, label]) => (
@@ -298,23 +298,21 @@ export function SyncAuditView({
                 key={key}
                 type="button"
                 onClick={() => setFilter(key)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                  filter === key
-                    ? 'bg-[#C84B11] text-white'
-                    : 'bg-[#FAF7F2] text-[#52525B] hover:bg-[#F7F0E8]'
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                  filter === key ? 'lg-chip-active' : 'lg-chip'
                 }`}
               >
                 {label}
               </button>
             ))}
           </div>
-          <span className="text-xs text-[#52525B] tabular-nums">IST (UTC+05:30)</span>
+          <span className="text-xs text-[#44403C] tabular-nums">IST (UTC+05:30)</span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
-            <thead className="bg-[#FAF7F2] border-b border-[#E4DDD4]">
-              <tr className="text-xs font-semibold text-[#52525B]">
+            <thead className="bg-[#FFF8F2]/75 border-b border-[#FED7AA]/45">
+              <tr className="text-xs font-semibold text-[#44403C]">
                 <th className="px-4 py-3">Timestamp</th>
                 <th className="px-4 py-3">Event Code</th>
                 <th className="px-4 py-3">Actor</th>
@@ -322,16 +320,16 @@ export function SyncAuditView({
                 <th className="px-4 py-3 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E4DDD4] text-sm">
+            <tbody className="divide-y divide-[#FED7AA]/35 text-sm">
               {loading && unifiedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center text-xs text-[#71717A]">
+                  <td colSpan={5} className="px-4 py-10 text-center text-xs text-[#64748B]">
                     Loading sync &amp; audit events...
                   </td>
                 </tr>
               ) : filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center text-xs text-[#71717A]">
+                  <td colSpan={5} className="px-4 py-10 text-center text-xs text-[#64748B]">
                     No events match this filter yet.
                   </td>
                 </tr>
@@ -339,39 +337,39 @@ export function SyncAuditView({
                 filteredRows.map((row) => {
                   const badgeClass =
                     row.kind === 'SYNC_ERROR' || row.code.includes('SUSPEND') || row.code.includes('DELETE')
-                      ? 'bg-[#FFDAD6] text-[#93000A]'
+                      ? 'bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]'
                       : row.code.includes('APPROVE') || row.code.includes('CREATE')
-                      ? 'bg-[#DCFCE7] text-[#14532D]'
+                      ? 'bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]'
                       : row.kind === 'SYNC_PENDING'
-                      ? 'bg-[#FEF3C7] text-[#78350F]'
-                      : 'bg-[#F7F0E8] text-[#18181B]';
+                      ? 'bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A]'
+                      : 'bg-[#FFF0E6] text-[#C2410C] border border-[#FED7AA]';
 
                   return (
                     <tr
                       key={row.id}
-                      className="hover:bg-[#FAF7F2] transition-colors"
+                      className="hover:bg-white/60 transition-colors"
                     >
-                      <td className="px-4 py-3.5 font-mono text-xs text-[#52525B] whitespace-nowrap tabular-nums">
+                      <td className="px-4 py-3.5 font-mono text-xs text-[#44403C] whitespace-nowrap tabular-nums">
                         {formatIstTime(row.timestamp)}
                       </td>
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <span
-                          className={`inline-block font-mono text-xs px-2 py-0.5 rounded font-medium ${badgeClass}`}
+                          className={`inline-block font-mono text-xs px-2 py-0.5 rounded-md font-semibold ${badgeClass}`}
                         >
                           {row.code}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 text-xs text-[#52525B] whitespace-nowrap">
+                      <td className="px-4 py-3.5 text-xs text-[#44403C] whitespace-nowrap">
                         {row.actor}
                       </td>
-                      <td className="px-4 py-3.5 text-sm text-[#18181B] max-w-md truncate">
+                      <td className="px-4 py-3.5 text-sm text-[#1C1917] max-w-md truncate">
                         {row.context}
                       </td>
                       <td className="px-4 py-3.5 text-right whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => setInspected(row)}
-                          className="px-3 py-1 rounded-lg border border-[#E4DDD4] text-xs font-semibold text-[#18181B] hover:bg-[#F7F0E8] transition-colors"
+                          className="btn-liquid-secondary px-3 py-1 rounded-xl text-xs font-semibold cursor-pointer"
                         >
                           Inspect
                         </button>
@@ -388,33 +386,33 @@ export function SyncAuditView({
       {/* Event Inspector Modal */}
       {inspected && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18181B]/45 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1917]/35 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-label="Inspect event payload"
         >
-          <div className="w-full max-w-xl rounded-xl bg-white border border-[#E4DDD4] shadow-2xl overflow-hidden">
-            <div className="px-5 py-4 bg-[#FAF7F2] border-b border-[#E4DDD4] flex items-center justify-between gap-3">
+          <div className="glass-dialog w-full max-w-xl rounded-3xl overflow-hidden">
+            <div className="px-5 py-4 bg-white/55 border-b border-[#FED7AA]/50 flex items-center justify-between gap-3">
               <div>
-                <span className="font-mono text-xs font-semibold text-[#C84B11]">
+                <span className="font-mono text-xs font-bold text-[#EA580C]">
                   {inspected.code}
                 </span>
-                <p className="text-xs text-[#52525B] mt-0.5">
+                <p className="text-xs text-[#44403C] mt-0.5">
                   {inspected.actor} · {formatAdminDateTime(inspected.timestamp)}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setInspected(null)}
-                className="p-1.5 rounded-lg text-[#52525B] hover:bg-white hover:text-[#18181B]"
+                className="p-1.5 rounded-xl text-[#44403C] hover:bg-white/80 hover:text-[#1C1917] cursor-pointer"
                 aria-label="Close inspector"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="p-5 space-y-3">
-              <p className="text-sm font-medium text-[#18181B]">{inspected.context}</p>
-              <pre className="p-4 rounded-lg bg-[#FAF7F2] border border-[#E4DDD4] text-xs font-mono text-[#18181B] overflow-x-auto max-h-80">
+              <p className="text-sm font-semibold text-[#1C1917]">{inspected.context}</p>
+              <pre className="p-4 rounded-xl bg-[#FFF8F2]/85 border border-[#FED7AA]/60 text-xs font-mono text-[#1C1917] overflow-x-auto max-h-80">
                 {JSON.stringify(inspected.payload, null, 2)}
               </pre>
             </div>

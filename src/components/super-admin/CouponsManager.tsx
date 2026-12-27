@@ -154,80 +154,80 @@ export function CouponsManager({
       {/* Page Title Row */}
       <section className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-bold text-[#18181B] tracking-tight">
-            Promo Coupons &amp; Discounts
+          <h1 className="font-display text-2xl font-bold text-[#1C1917] tracking-tight">
+            Promo Coupons &amp; Free Demo Codes
           </h1>
-          <p className="text-sm text-[#52525B]">
-            Issue discount codes, manage usage caps, and track live checkout redemptions.
+          <p className="text-sm text-[#44403C]">
+            Issue 100% free demo codes or percentage/fixed discounts, manage usage caps, and track live checkout redemptions.
           </p>
         </div>
         <button
           type="button"
           onClick={handleExportCsv}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white border border-[#E4DDD4] hover:bg-[#FAF7F2] text-xs font-semibold text-[#18181B] transition-colors"
+          className="btn-liquid-secondary inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
         >
-          <Download className="w-3.5 h-3.5" />
+          <Download className="w-3.5 h-3.5 text-[#EA580C]" />
           Export Redemptions
         </button>
       </section>
 
       {/* Coupon KPI Strip */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <article className="bg-white border border-[#E4DDD4] rounded-xl p-5 flex flex-col justify-between gap-2">
+        <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-2">
           <header className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-[#52525B]">Active Codes</h2>
-            <Ticket className="w-5 h-5 text-[#71717A]" />
+            <h2 className="text-sm font-semibold text-[#44403C]">Active Codes</h2>
+            <Ticket className="w-5 h-5 text-[#EA580C]" />
           </header>
           <div className="flex items-center justify-between gap-2">
-            <p className="text-2xl font-bold text-[#18181B] tabular-nums">
+            <p className="font-display text-2xl font-bold text-[#1C1917] tabular-nums">
               {metrics?.activeCoupons ?? counts.active}
             </p>
-            <span className="text-xs font-medium text-[#52525B] tabular-nums">
+            <span className="text-xs font-semibold text-[#44403C] tabular-nums">
               {metrics?.pausedCoupons ?? counts.paused} paused
             </span>
           </div>
-          <p className="text-xs text-[#52525B]">Live on vigilamc.com checkout</p>
+          <p className="text-xs text-[#44403C]">Live on vigilamc.com /pricing checkout</p>
         </article>
 
-        <article className="bg-white border border-[#E4DDD4] rounded-xl p-5 flex flex-col justify-between gap-2">
+        <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-2">
           <header className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-[#52525B]">Total Redemptions</h2>
-            <Gift className="w-5 h-5 text-[#71717A]" />
+            <h2 className="text-sm font-semibold text-[#44403C]">Total Redemptions</h2>
+            <Gift className="w-5 h-5 text-[#EA580C]" />
           </header>
           <div className="flex items-center justify-between gap-2">
-            <p className="text-2xl font-bold text-[#18181B] tabular-nums">
+            <p className="font-display text-2xl font-bold text-[#1C1917] tabular-nums">
               {metrics?.totalCouponRedemptions ?? 0}
             </p>
-            <span className="text-xs font-semibold text-[#15803D]">Verified</span>
+            <span className="text-xs font-bold text-[#059669]">Verified</span>
           </div>
-          <p className="text-xs text-[#52525B]">Tracked via public.coupons usage counter</p>
+          <p className="text-xs text-[#44403C]">Tracked via atomic public.coupons counter</p>
         </article>
 
-        <article className="bg-white border border-[#E4DDD4] rounded-xl p-5 flex flex-col justify-between gap-2">
+        <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-2">
           <header className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-[#52525B]">Total Issued Codes</h2>
-            <Tag className="w-5 h-5 text-[#71717A]" />
+            <h2 className="text-sm font-semibold text-[#44403C]">Total Issued Codes</h2>
+            <Tag className="w-5 h-5 text-[#EA580C]" />
           </header>
           <div className="flex items-center justify-between gap-2">
-            <p className="text-2xl font-bold text-[#18181B] tabular-nums">
+            <p className="font-display text-2xl font-bold text-[#1C1917] tabular-nums">
               {coupons.length}
             </p>
-            <span className="text-xs font-medium text-[#52525B]">All time</span>
+            <span className="text-xs font-semibold text-[#44403C]">All time</span>
           </div>
-          <p className="text-xs text-[#52525B]">Percentage &amp; fixed INR promo codes</p>
+          <p className="text-xs text-[#44403C]">100% free demo &amp; discount codes</p>
         </article>
       </section>
 
       {error && (
-        <div className="rounded-xl bg-[#FFDAD6] border border-[#BA1A1A]/20 p-4 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#93000A]">
+        <div className="rounded-2xl bg-[#FEF2F2]/90 border border-[#FECACA] p-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#B91C1C]">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
           <button
             type="button"
             onClick={onRefresh}
-            className="px-3 py-1.5 rounded-lg bg-white text-xs font-semibold text-[#93000A]"
+            className="px-3 py-1.5 rounded-xl bg-white border border-[#FECACA] text-xs font-bold text-[#B91C1C] cursor-pointer"
           >
             Retry
           </button>
@@ -235,16 +235,14 @@ export function CouponsManager({
       )}
 
       {/* Coupons Table */}
-      <section className="bg-white border border-[#E4DDD4] rounded-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#E4DDD4] flex flex-wrap items-center justify-between gap-3">
+      <section className="lg-table-shell rounded-2xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#FED7AA]/50 bg-white/45 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
               onClick={() => setFilter('ALL')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                filter === 'ALL'
-                  ? 'bg-[#C84B11] text-white'
-                  : 'bg-[#FAF7F2] text-[#52525B] hover:bg-[#F7F0E8]'
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                filter === 'ALL' ? 'lg-chip-active' : 'lg-chip'
               }`}
             >
               All ({counts.all})
@@ -252,10 +250,8 @@ export function CouponsManager({
             <button
               type="button"
               onClick={() => setFilter('ACTIVE')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                filter === 'ACTIVE'
-                  ? 'bg-[#C84B11] text-white'
-                  : 'bg-[#FAF7F2] text-[#52525B] hover:bg-[#F7F0E8]'
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                filter === 'ACTIVE' ? 'lg-chip-active' : 'lg-chip'
               }`}
             >
               Active ({counts.active})
@@ -263,10 +259,8 @@ export function CouponsManager({
             <button
               type="button"
               onClick={() => setFilter('PAUSED')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                filter === 'PAUSED'
-                  ? 'bg-[#C84B11] text-white'
-                  : 'bg-[#FAF7F2] text-[#52525B] hover:bg-[#F7F0E8]'
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                filter === 'PAUSED' ? 'lg-chip-active' : 'lg-chip'
               }`}
             >
               Paused / Expired ({counts.paused})
@@ -276,7 +270,7 @@ export function CouponsManager({
           <button
             type="button"
             onClick={onOpenCreateModal}
-            className="px-3.5 py-1.5 rounded-lg bg-white border border-[#E4DDD4] hover:bg-[#FAF7F2] text-xs font-semibold text-[#18181B] transition-colors"
+            className="btn-flame px-3.5 py-1.5 rounded-xl text-white text-xs font-bold cursor-pointer"
           >
             New Code
           </button>
@@ -284,8 +278,8 @@ export function CouponsManager({
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
-            <thead className="bg-[#FAF7F2] border-b border-[#E4DDD4]">
-              <tr className="text-xs font-semibold text-[#52525B]">
+            <thead className="bg-[#FFF8F2]/75 border-b border-[#FED7AA]/45">
+              <tr className="text-xs font-semibold text-[#44403C]">
                 <th className="px-4 py-3">Code</th>
                 <th className="px-4 py-3">Discount</th>
                 <th className="px-4 py-3">Used</th>
@@ -295,47 +289,47 @@ export function CouponsManager({
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E4DDD4] text-sm">
+            <tbody className="divide-y divide-[#FED7AA]/35 text-sm">
               {loading && coupons.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-xs text-[#71717A]">
+                  <td colSpan={7} className="px-4 py-10 text-center text-xs text-[#64748B]">
                     Loading coupons...
                   </td>
                 </tr>
               ) : filteredCoupons.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-xs text-[#71717A]">
-                    No coupons found. Click &ldquo;Create Coupon&rdquo; to issue a promo code.
+                  <td colSpan={7} className="px-4 py-10 text-center text-xs text-[#64748B]">
+                    No coupons found. Click &ldquo;New Code&rdquo; to issue a free demo or promo code.
                   </td>
                 </tr>
               ) : (
                 filteredCoupons.map((c) => (
-                  <tr key={c.id} className="hover:bg-[#FAF7F2] transition-colors">
-                    <td className="px-4 py-3.5 font-mono text-xs font-semibold text-[#18181B]">
+                  <tr key={c.id} className="hover:bg-white/60 transition-colors">
+                    <td className="px-4 py-3.5 font-mono text-xs font-bold text-[#1C1917]">
                       {c.code}
                     </td>
-                    <td className="px-4 py-3.5 text-sm font-medium text-[#18181B] tabular-nums">
+                    <td className="px-4 py-3.5 text-sm font-semibold text-[#1C1917] tabular-nums">
                       {c.discountType === 'PERCENTAGE'
                         ? `${c.discountValue}% off`
                         : `₹${c.discountValue.toLocaleString('en-IN')} off`}
                     </td>
-                    <td className="px-4 py-3.5 text-sm text-[#52525B] tabular-nums">
+                    <td className="px-4 py-3.5 text-sm text-[#44403C] tabular-nums">
                       {c.usedCount} / {c.maxUses ?? '∞'}
                     </td>
                     <td className="px-4 py-3.5">
                       <span
                         className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                           c.effectiveStatus === 'ACTIVE'
-                            ? 'bg-[#DCFCE7] text-[#14532D]'
+                            ? 'bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]'
                             : c.effectiveStatus === 'INACTIVE'
-                            ? 'bg-[#F7F0E8] text-[#52525B]'
-                            : 'bg-[#FFDAD6] text-[#93000A]'
+                            ? 'bg-[#FFF8F2] text-[#44403C] border border-[#FED7AA]'
+                            : 'bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]'
                         }`}
                       >
                         {c.effectiveStatus}
                       </span>
                     </td>
-                    <td className="px-4 py-3.5 text-xs text-[#52525B] tabular-nums">
+                    <td className="px-4 py-3.5 text-xs text-[#44403C] tabular-nums">
                       {formatAdminDate(c.expiresAt, 'No expiry')}
                     </td>
                     <td className="px-4 py-3.5">
@@ -351,12 +345,12 @@ export function CouponsManager({
                         <button
                           type="button"
                           onClick={() => handleCopyCode(c)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E4DDD4] text-xs font-semibold text-[#18181B] hover:bg-[#F7F0E8] transition-colors"
+                          className="btn-liquid-secondary inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold cursor-pointer"
                         >
                           {copiedId === c.id ? (
-                            <Check className="w-3.5 h-3.5 text-[#15803D]" />
+                            <Check className="w-3.5 h-3.5 text-[#059669]" />
                           ) : (
-                            <Copy className="w-3.5 h-3.5" />
+                            <Copy className="w-3.5 h-3.5 text-[#EA580C]" />
                           )}
                           Copy
                         </button>
@@ -366,7 +360,7 @@ export function CouponsManager({
                             setDeleteError(null);
                             setDeleteTarget(c);
                           }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E4DDD4] text-xs font-semibold text-[#BA1A1A] hover:bg-[#FFDAD6] transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white/75 border border-[#FECACA] text-xs font-semibold text-[#DC2626] hover:bg-[#FEF2F2] transition-colors cursor-pointer"
                           aria-label={`Delete coupon ${c.code}`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />

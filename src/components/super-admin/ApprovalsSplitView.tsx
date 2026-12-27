@@ -1,12 +1,28 @@
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { CheckCircle2, ShieldCheck, FileCheck2, Building2, Mail, Phone, Clock } from 'lucide-react';
+import {
+  CheckCircle2,
+  ShieldCheck,
+  FileCheck2,
+  Building2,
+  Mail,
+  Phone,
+  Clock,
+  CreditCard,
+  Ticket,
+  AlertTriangle,
+  Ban,
+  Sparkles,
+  Loader2,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import {
   AdminUserRow,
   SuperAdminIdentity,
   formatAdminDateTime,
+  formatAdminDate,
+  formatInrAmount,
 } from './types';
 import { StitchSwitch } from './StitchSwitch';
 
@@ -26,6 +42,24 @@ interface ApprovalsSplitViewProps {
     targetStatus: 'APPROVED' | 'SUSPENDED'
   ) => void;
   onInspectFullProfile: (userId: string) => void;
+  onQuickActivatePlan?: (
+    user: AdminUserRow,
+    plan: 'BASIC' | 'PRO' | 'ADVANCED' | 'ENTERPRISE'
+  ) => Promise<void>;
+  quickPlanBusyId?: string | null;
+  onOpenCreateCoupon?: () => void;
+}
+
+type QueueFilter = 'UNPAID' | 'LAPSED' | 'ACTIVE' | 'SUSPENDED';
+
+const LAPSED_STATUSES = new Set(['EXPIRED', 'HALTED', 'CANCELLED', 'PAST_DUE']);
+
+function classifyAgencyAccess(u: AdminUserRow): QueueFilter {
+  if (u.status === 'SUSPENDED') return 'SUSPENDED';
+  const eff = String(u.subscription?.effectiveStatus || u.subscription?.status || '').toUpperCase();
+  if (eff === 'INACTIVE' || eff === 'PENDING') return 'UNPAID';
+  if (!u.subscription?.isActive || LAPSED_STATUSES.has(eff)) return 'LAPSED';
+  return 'ACTIVE';
 }
 
 export function ApprovalsSplitView({
@@ -37,34 +71,66 @@ export function ApprovalsSplitView({
   featureBusyKey,
   onRequestStatusChange,
   onInspectFullProfile,
+  onQuickActivatePlan,
+  quickPlanBusyId,
+  onOpenCreateCoupon,
 }: ApprovalsSplitViewProps) {
-  const [queueFilter, setQueueFilter] = useState<'PENDING' | 'APPROVED' | 'SUSPENDED'>('PENDING');
+  const [queueFilter, setQueueFilter] = useState<QueueFilter>('UNPAID');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [reviewerNote, setReviewerNote] = useState('');
+  const [quickGrantPlan, setQuickGrantPlan] = useState<'BASIC' | 'PRO' | 'ADVANCED'>('BASIC');
+
+  // Focus on agency owner / admin rows (plus any suspended users so bans remain easy to manage)
+  const primaryAccounts = useMemo(() => {
+    const byOrg = new Map<string, AdminUserRow>();
+    const extras: AdminUserRow[] = [];
+
+    for (const u of users) {
+      if (u.status === 'SUSPENDED' && u.role === 'TECHNICIAN') {
+        extras.push(u);
+        continue;
+      }
+      if (u.role === 'TECHNICIAN' || u.role === 'CLIENT') continue;
+      if (!u.organization?.id) {
+        extras.push(u);
+        continue;
+      }
+      const existing = byOrg.get(u.organization.id);
+      if (!existing || (existing.role !== 'ORG_ADMIN' && u.role === 'ORG_ADMIN')) {
+        byOrg.set(u.organization.id, u);
+      }
+    }
+
+    return [...Array.from(byOrg.values()), ...extras].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  }, [users]);
 
   const counts = useMemo(() => {
-    let pending = 0;
-    let approved = 0;
+    let unpaid = 0;
+    let lapsed = 0;
+    let active = 0;
     let suspended = 0;
-    for (const u of users) {
-      if (u.status === 'PENDING') pending += 1;
-      else if (u.status === 'SUSPENDED') suspended += 1;
-      else approved += 1;
+    for (const u of primaryAccounts) {
+      const bucket = classifyAgencyAccess(u);
+      if (bucket === 'UNPAID') unpaid += 1;
+      else if (bucket === 'LAPSED') lapsed += 1;
+      else if (bucket === 'SUSPENDED') suspended += 1;
+      else active += 1;
     }
-    return { pending, approved, suspended };
-  }, [users]);
+    return { unpaid, lapsed, active, suspended };
+  }, [primaryAccounts]);
 
   const filteredQueue = useMemo(() => {
     const q = globalSearch.trim().toLowerCase();
-    return users.filter((u) => {
-      if (u.status !== queueFilter) return false;
+    return primaryAccounts.filter((u) => {
+      if (classifyAgencyAccess(u) !== queueFilter) return false;
       if (q) {
         const hay = `${u.fullName} ${u.email} ${u.phone || ''} ${u.organization?.name || ''} ${u.organization?.licenseNumber || ''} ${u.organization?.gstin || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [users, queueFilter, globalSearch]);
+  }, [primaryAccounts, queueFilter, globalSearch]);
 
   useEffect(() => {
     if (filteredQueue.length === 0) {
@@ -82,146 +148,140 @@ export function ApprovalsSplitView({
   );
 
   const isSelf = selected?.id === currentAdmin.id;
+  const selectedBucket = selected ? classifyAgencyAccess(selected) : null;
+
+  const badgeStyleForBucket = (bucket: QueueFilter) => {
+    if (bucket === 'UNPAID') return 'bg-[#FFF0E6] text-[#C2410C] border border-[#FED7AA]';
+    if (bucket === 'LAPSED') return 'bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A]';
+    if (bucket === 'SUSPENDED') return 'bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]';
+    return 'bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]';
+  };
+
+  const labelForBucket = (bucket: QueueFilter) => {
+    if (bucket === 'UNPAID') return 'Awaiting Payment';
+    if (bucket === 'LAPSED') return 'Lapsed / Expired';
+    if (bucket === 'SUSPENDED') return 'Suspended';
+    return 'Active Plan';
+  };
 
   return (
     <div className="flex flex-col gap-6">
       {/* Page Title & Queue Filter Row */}
       <section className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-bold text-[#18181B] tracking-tight">
-            Agency &amp; User Approvals
+          <h1 className="font-display text-2xl font-bold text-[#1C1917] tracking-tight">
+            Unpaid Signups &amp; Account Access
           </h1>
-          <p className="text-sm text-[#52525B]">
-            Verify agency registrations, licenses, and GSTIN details before unlocking workspace access.
+          <p className="text-sm text-[#44403C]">
+            New signups activate immediately after email verification and wait here until they pay or redeem a demo coupon.
           </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <button
-            type="button"
-            onClick={() => setQueueFilter('PENDING')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-              queueFilter === 'PENDING'
-                ? 'bg-[#C84B11] text-white'
-                : 'bg-white border border-[#E4DDD4] text-[#52525B] hover:bg-[#FAF7F2]'
-            }`}
-          >
-            Pending ({counts.pending})
-          </button>
-          <button
-            type="button"
-            onClick={() => setQueueFilter('APPROVED')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-              queueFilter === 'APPROVED'
-                ? 'bg-[#C84B11] text-white'
-                : 'bg-white border border-[#E4DDD4] text-[#52525B] hover:bg-[#FAF7F2]'
-            }`}
-          >
-            Approved ({counts.approved})
-          </button>
-          <button
-            type="button"
-            onClick={() => setQueueFilter('SUSPENDED')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-              queueFilter === 'SUSPENDED'
-                ? 'bg-[#C84B11] text-white'
-                : 'bg-white border border-[#E4DDD4] text-[#52525B] hover:bg-[#FAF7F2]'
-            }`}
-          >
-            Suspended ({counts.suspended})
-          </button>
+          {(
+            [
+              ['UNPAID', `Awaiting Payment (${counts.unpaid})`],
+              ['LAPSED', `Lapsed (${counts.lapsed})`],
+              ['ACTIVE', `Active Plans (${counts.active})`],
+              ['SUSPENDED', `Suspended (${counts.suspended})`],
+            ] as Array<[QueueFilter, string]>
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setQueueFilter(key)}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                queueFilter === key ? 'lg-chip-active' : 'lg-chip'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </section>
 
-      {/* Split-Pane Verification Workspace */}
+      {/* Split-Pane Pay-First & Access Workspace */}
       <section className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        {/* Left 5 Cols: Queue List */}
-        <div className="xl:col-span-5 bg-white border border-[#E4DDD4] rounded-xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#E4DDD4] flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-[#18181B]">Verification Queue</h2>
+        {/* Left 5 Cols: Account Queue */}
+        <div className="xl:col-span-5 glass-panel rounded-2xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#FED7AA]/50 flex items-center justify-between gap-2 bg-white/40">
+            <h2 className="text-base font-bold text-[#1C1917]">
+              {queueFilter === 'UNPAID'
+                ? 'Unpaid Signups'
+                : queueFilter === 'LAPSED'
+                ? 'Lapsed Subscriptions'
+                : queueFilter === 'SUSPENDED'
+                ? 'Suspended Accounts'
+                : 'Active Agencies'}
+            </h2>
             <span
-              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold tabular-nums ${
-                queueFilter === 'PENDING'
-                  ? 'bg-[#FEF3C7] text-[#78350F]'
-                  : queueFilter === 'APPROVED'
-                  ? 'bg-[#DCFCE7] text-[#14532D]'
-                  : 'bg-[#FFDAD6] text-[#93000A]'
-              }`}
+              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold tabular-nums ${badgeStyleForBucket(
+                queueFilter
+              )}`}
             >
-              {filteredQueue.length}{' '}
-              {queueFilter === 'PENDING'
-                ? 'Pending'
-                : queueFilter === 'APPROVED'
-                ? 'Approved'
-                : 'Suspended'}
+              {filteredQueue.length} {labelForBucket(queueFilter)}
             </span>
           </div>
 
-          <div className="divide-y divide-[#E4DDD4] max-h-[680px] overflow-y-auto">
+          <div className="divide-y divide-[#FED7AA]/35 max-h-[680px] overflow-y-auto">
             {loading && users.length === 0 ? (
               <div className="p-6 space-y-3 animate-pulse">
-                <div className="h-16 rounded-lg bg-[#FAF7F2]" />
-                <div className="h-16 rounded-lg bg-[#FAF7F2]" />
+                <div className="h-16 rounded-xl bg-white/60" />
+                <div className="h-16 rounded-xl bg-white/60" />
               </div>
             ) : filteredQueue.length === 0 ? (
-              <div className="p-8 text-center space-y-2">
-                <div className="w-10 h-10 rounded-full bg-[#DCFCE7] text-[#15803D] flex items-center justify-center mx-auto">
+              <div className="p-8 text-center space-y-2.5">
+                <div className="w-11 h-11 rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0] text-[#059669] flex items-center justify-center mx-auto">
                   <CheckCircle2 className="w-5 h-5" />
                 </div>
-                <p className="text-sm font-semibold text-[#18181B]">
-                  {queueFilter === 'PENDING'
-                    ? 'No pending approvals'
-                    : `No ${queueFilter.toLowerCase()} accounts`}
+                <p className="text-sm font-bold text-[#1C1917]">
+                  {queueFilter === 'UNPAID'
+                    ? 'No unpaid signups waiting'
+                    : queueFilter === 'LAPSED'
+                    ? 'No lapsed subscriptions'
+                    : queueFilter === 'SUSPENDED'
+                    ? 'No suspended accounts'
+                    : 'No active agencies match your search'}
                 </p>
-                <p className="text-xs text-[#52525B]">
-                  {queueFilter === 'PENDING'
-                    ? 'New agency signups will appear here automatically for review.'
-                    : 'Try switching the status filter or clearing the search query.'}
+                <p className="text-xs text-[#44403C] max-w-xs mx-auto leading-relaxed">
+                  {queueFilter === 'UNPAID'
+                    ? 'When a new agency creates an account and has not paid or redeemed a coupon yet, they appear here automatically.'
+                    : 'Switch filter tabs above or clear the global search box to view other accounts.'}
                 </p>
               </div>
             ) : (
               filteredQueue.map((u) => {
                 const isSelected = u.id === selected?.id;
+                const bucket = classifyAgencyAccess(u);
                 return (
                   <button
                     key={u.id}
                     type="button"
-                    onClick={() => {
-                      setSelectedId(u.id);
-                      setReviewerNote('');
-                    }}
-                    className={`w-full text-left p-4 flex flex-col gap-1.5 transition-colors ${
+                    onClick={() => setSelectedId(u.id)}
+                    className={`w-full text-left p-4 flex flex-col gap-1.5 transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-[#FAF7F2] border-l-4 border-[#C84B11]'
-                        : 'hover:bg-[#FAF7F2]/70 border-l-4 border-transparent'
+                        ? 'bg-[#FFF0E6]/75 border-l-4 border-[#EA580C]'
+                        : 'hover:bg-white/55 border-l-4 border-transparent'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 w-full">
-                      <span className="text-sm font-semibold text-[#18181B] truncate">
+                      <span className="text-sm font-semibold text-[#1C1917] truncate">
                         {u.organization?.name || u.fullName || u.email}
                       </span>
                       <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${
-                          u.status === 'PENDING'
-                            ? 'bg-[#FEF3C7] text-[#78350F]'
-                            : u.status === 'APPROVED'
-                            ? 'bg-[#DCFCE7] text-[#14532D]'
-                            : 'bg-[#FFDAD6] text-[#93000A]'
-                        }`}
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${badgeStyleForBucket(
+                          bucket
+                        )}`}
                       >
-                        {u.status === 'PENDING'
-                          ? 'Pending'
-                          : u.status === 'APPROVED'
-                          ? 'Approved'
-                          : 'Suspended'}
+                        {labelForBucket(bucket)}
                       </span>
                     </div>
-                    <span className="font-mono text-xs text-[#52525B] truncate">
-                      {u.organization?.licenseNumber || u.email}
+                    <span className="font-mono text-xs text-[#44403C] truncate">
+                      {u.email}
                       {u.organization?.city ? ` · ${u.organization.city}` : ''}
                     </span>
-                    <span className="text-xs text-[#71717A] tabular-nums">
-                      {u.fullName || u.email.split('@')[0]} · {u.subscription.planName} ·{' '}
+                    <span className="text-xs text-[#64748B] tabular-nums">
+                      {u.fullName || u.email.split('@')[0]} · {u.subscription.planName} ({u.subscription.effectiveStatus}) ·{' '}
                       {formatAdminDateTime(u.createdAt)}
                     </span>
                   </button>
@@ -231,178 +291,243 @@ export function ApprovalsSplitView({
           </div>
         </div>
 
-        {/* Right 7 Cols: Verification Dossier */}
-        <div className="xl:col-span-7 bg-white border border-[#E4DDD4] rounded-xl overflow-hidden flex flex-col">
-          {!selected ? (
-            <div className="p-12 text-center space-y-2">
-              <ShieldCheck className="w-8 h-8 text-[#C84B11] mx-auto" />
-              <p className="text-sm font-semibold text-[#18181B]">
-                Select an agency or user from the queue
+        {/* Right 7 Cols: Agency Billing & Access Dossier */}
+        <div className="xl:col-span-7 glass-panel-dense rounded-2xl overflow-hidden flex flex-col">
+          {!selected || !selectedBucket ? (
+            <div className="p-12 text-center space-y-2.5">
+              <div className="w-12 h-12 rounded-2xl bg-[#FFF0E6] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center mx-auto">
+                <ShieldCheck className="w-6 h-6" />
+              </div>
+              <p className="text-sm font-bold text-[#1C1917]">
+                Select an agency from the list
               </p>
-              <p className="text-xs text-[#52525B]">
-                Inspect registration details, statutory credentials, and provisioning toggles here.
+              <p className="text-xs text-[#44403C] max-w-sm mx-auto">
+                Inspect subscription status, grant instant plan access, issue a 100% free demo coupon, toggle workspace modules, or suspend/reactivate accounts here.
               </p>
             </div>
           ) : (
             <>
               {/* Dossier Header */}
-              <div className="px-6 py-5 border-b border-[#E4DDD4] flex flex-wrap items-start justify-between gap-4">
-                <div className="flex flex-col gap-1 min-w-0">
+              <div className="px-6 py-5 border-b border-[#FED7AA]/50 bg-white/45 flex flex-wrap items-start justify-between gap-4">
+                <div className="flex flex-col gap-1.5 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-lg font-bold text-[#18181B]">
+                    <h2 className="font-display text-lg font-bold text-[#1C1917]">
                       {selected.organization?.name || selected.fullName || selected.email}
                     </h2>
                     <span
-                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                        selected.status === 'PENDING'
-                          ? 'bg-[#FEF3C7] text-[#78350F]'
-                          : selected.status === 'APPROVED'
-                          ? 'bg-[#DCFCE7] text-[#14532D]'
-                          : 'bg-[#FFDAD6] text-[#93000A]'
-                      }`}
+                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${badgeStyleForBucket(
+                        selectedBucket
+                      )}`}
                     >
-                      {selected.status === 'PENDING'
-                        ? 'Pending Approval'
-                        : selected.status === 'APPROVED'
-                        ? 'Approved'
-                        : 'Suspended'}
+                      {labelForBucket(selectedBucket)}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#52525B]">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#44403C]">
                     <span className="inline-flex items-center gap-1">
-                      <Mail className="w-3.5 h-3.5 text-[#71717A]" />
+                      <Mail className="w-3.5 h-3.5 text-[#EA580C]" />
                       {selected.email}
                     </span>
                     <span className="inline-flex items-center gap-1">
-                      <Phone className="w-3.5 h-3.5 text-[#71717A]" />
+                      <Phone className="w-3.5 h-3.5 text-[#EA580C]" />
                       {selected.phone || 'No phone provided'}
                     </span>
                   </div>
                 </div>
 
                 <div className="flex flex-col items-end gap-0.5 text-right">
-                  <span className="text-sm font-semibold text-[#18181B]">
-                    {selected.subscription.planName} ({selected.subscription.status})
+                  <span className="text-sm font-bold text-[#1C1917]">
+                    {selected.subscription.planName} · {selected.subscription.effectiveStatus}
                   </span>
-                  <span className="text-xs text-[#52525B]">
-                    {[selected.organization?.city, selected.organization?.state]
-                      .filter(Boolean)
-                      .join(', ') || 'Location not specified'}
+                  <span className="text-xs text-[#44403C] tabular-nums">
+                    {selected.subscription.amount > 0
+                      ? `${formatInrAmount(selected.subscription.amount)} / ${selected.subscription.billingCycle === 'ANNUAL' ? 'yr' : 'mo'}`
+                      : '₹0 billed'}
                   </span>
                 </div>
               </div>
 
               {/* Dossier Body */}
-              <div className="p-6 flex flex-col gap-6">
-                {/* Statutory Credentials Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="p-3.5 rounded-lg bg-[#FAF7F2] border border-[#E4DDD4] flex flex-col gap-1">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
-                      Fire License No.
+              <div className="p-6 flex flex-col gap-5">
+                {/* Pay-first banner when awaiting payment */}
+                {selectedBucket === 'UNPAID' && (
+                  <div className="rounded-xl bg-[#FFF8F2]/90 border border-[#FED7AA] p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-start gap-2.5">
+                      <CreditCard className="w-4 h-4 text-[#EA580C] shrink-0 mt-0.5" />
+                      <div className="text-xs text-[#44403C]">
+                        <p className="font-bold text-[#1C1917]">
+                          Redirected to /pricing until activated
+                        </p>
+                        <p className="mt-0.5">
+                          This account is active and can sign in, pay via Razorpay, or redeem a 100% demo coupon. You can also grant a plan directly below.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {selectedBucket === 'LAPSED' && (
+                  <div className="rounded-xl bg-[#FFFBEB]/90 border border-[#FDE68A] p-4 flex items-start gap-2.5 text-xs text-[#92400E]">
+                    <AlertTriangle className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-bold">Subscription lapsed ({selected.subscription.effectiveStatus})</p>
+                      <p className="mt-0.5">
+                        Paid dashboard actions are restricted until the agency renews or you extend their subscription.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Key Metrics Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                  <div className="lg-tile p-3.5 rounded-xl flex flex-col gap-1">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                      Fire License / Role
                     </span>
-                    <span className="font-mono text-xs font-medium text-[#18181B] break-all">
+                    <span className="font-mono text-xs font-semibold text-[#1C1917] break-all">
                       {selected.organization?.licenseNumber || 'Not submitted'}
                     </span>
-                    <span className="text-[11px] text-[#52525B]">
+                    <span className="text-[11px] text-[#44403C]">
                       Role: {selected.role}
                     </span>
                   </div>
 
-                  <div className="p-3.5 rounded-lg bg-[#FAF7F2] border border-[#E4DDD4] flex flex-col gap-1">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
-                      GSTIN
+                  <div className="lg-tile p-3.5 rounded-xl flex flex-col gap-1">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                      GSTIN / Expiry
                     </span>
-                    <span className="font-mono text-xs font-medium text-[#18181B] break-all">
+                    <span className="font-mono text-xs font-semibold text-[#1C1917] break-all">
                       {selected.organization?.gstin || 'Not submitted'}
                     </span>
-                    <span className="text-[11px] text-[#52525B]">
-                      Signed up {formatAdminDateTime(selected.createdAt)}
+                    <span className="text-[11px] text-[#44403C] tabular-nums">
+                      Expires: {formatAdminDate(selected.subscription.expiresAt || selected.subscription.renewalDate, 'Not set')}
                     </span>
                   </div>
 
-                  <div className="p-3.5 rounded-lg bg-[#FAF7F2] border border-[#E4DDD4] flex flex-col gap-1">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+                  <div className="lg-tile p-3.5 rounded-xl flex flex-col gap-1">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
                       Workspace Fleet
                     </span>
-                    <span className="font-mono text-xs font-medium text-[#18181B] tabular-nums">
+                    <span className="font-mono text-xs font-semibold text-[#1C1917] tabular-nums">
                       {selected.organization?.counts?.buildings ?? 0} Bldgs ·{' '}
                       {selected.organization?.counts?.equipments ?? 0} Assets
                     </span>
-                    <span className="text-[11px] text-[#52525B] tabular-nums">
+                    <span className="text-[11px] text-[#44403C] tabular-nums">
                       {selected.organization?.counts?.users ?? 1} users ·{' '}
-                      {selected.organization?.counts?.inspections ?? 0} inspections
+                      {selected.organization?.counts?.inspections ?? 0} checks
                     </span>
                   </div>
                 </div>
 
-                {/* Registration Summary Card */}
-                <div className="border border-[#E4DDD4] rounded-lg overflow-hidden">
-                  <div className="px-4 py-2.5 bg-[#FAF7F2] border-b border-[#E4DDD4] flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-[#18181B]">
-                      <FileCheck2 className="w-4 h-4 text-[#C84B11]" />
-                      Agency Registration Record
+                {/* Registration Record */}
+                <div className="rounded-xl border border-[#FED7AA]/55 bg-white/55 overflow-hidden">
+                  <div className="px-4 py-2.5 bg-[#FFF8F2]/80 border-b border-[#FED7AA]/45 flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-xs font-bold text-[#1C1917]">
+                      <FileCheck2 className="w-4 h-4 text-[#EA580C]" />
+                      Registration &amp; Account Summary
                     </div>
                     <button
                       type="button"
                       onClick={() => onInspectFullProfile(selected.id)}
-                      className="text-xs font-semibold text-[#C84B11] hover:underline"
+                      className="text-xs font-bold text-[#C2410C] hover:underline cursor-pointer"
                     >
                       Open Full Profile &amp; Billing
                     </button>
                   </div>
-                  <div className="p-4 bg-[#F7F0E8]/60">
-                    <div className="bg-white border border-[#E4DDD4] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                      <div>
-                        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#71717A] block">
-                          Primary Contact
-                        </span>
-                        <span className="font-semibold text-[#18181B]">
-                          {selected.fullName || 'Not provided'}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#71717A] block">
-                          Organization Entity
-                        </span>
-                        <span className="font-semibold text-[#18181B] inline-flex items-center gap-1">
-                          <Building2 className="w-3.5 h-3.5 text-[#C84B11]" />
-                          {selected.organization?.name || 'None'}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#71717A] block">
-                          Last Login
-                        </span>
-                        <span className="text-[#52525B] inline-flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5" />
-                          {formatAdminDateTime(selected.lastLoginAt, 'Never logged in')}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#71717A] block">
-                          Audit Record Status
-                        </span>
-                        <span className="text-[#15803D] font-semibold">
-                          Verified Email Session
-                        </span>
-                      </div>
+                  <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B] block">
+                        Primary Contact
+                      </span>
+                      <span className="font-semibold text-[#1C1917]">
+                        {selected.fullName || 'Not provided'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B] block">
+                        Organization
+                      </span>
+                      <span className="font-semibold text-[#1C1917] inline-flex items-center gap-1">
+                        <Building2 className="w-3.5 h-3.5 text-[#EA580C]" />
+                        {selected.organization?.name || 'None'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B] block">
+                        Signed Up / Last Login
+                      </span>
+                      <span className="text-[#44403C] inline-flex items-center gap-1 tabular-nums">
+                        <Clock className="w-3.5 h-3.5 text-[#EA580C]" />
+                        {formatAdminDateTime(selected.lastLoginAt, 'Never logged in')}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B] block">
+                        Login Account Status
+                      </span>
+                      <span
+                        className={`font-bold ${
+                          selected.status === 'SUSPENDED' ? 'text-[#DC2626]' : 'text-[#059669]'
+                        }`}
+                      >
+                        {selected.status === 'SUSPENDED' ? 'Suspended (Blocked)' : 'Active (Self-Serve)'}
+                      </span>
                     </div>
                   </div>
                 </div>
 
+                {/* Quick Plan Grant Bar (for Unpaid / Lapsed accounts) */}
+                {onQuickActivatePlan && selected.status !== 'SUSPENDED' && (
+                  <div className="rounded-xl border border-[#FED7AA]/65 bg-white/60 p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-bold text-[#1C1917] flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-[#EA580C]" />
+                        Quick Activate Subscription
+                      </p>
+                      <p className="text-[11px] text-[#44403C] mt-0.5">
+                        Unlock their dashboard immediately without waiting for Razorpay checkout.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={quickGrantPlan}
+                        onChange={(e) => setQuickGrantPlan(e.target.value as 'BASIC' | 'PRO' | 'ADVANCED')}
+                        aria-label="Choose plan to grant"
+                        className="rounded-xl border border-[#FED7AA] px-2.5 py-1.5 text-xs font-semibold text-[#1C1917]"
+                      >
+                        <option value="BASIC">Basic (₹1,400/mo)</option>
+                        <option value="PRO">Pro (₹2,500/mo)</option>
+                        <option value="ADVANCED">Max (₹4,000/mo)</option>
+                      </select>
+                      <button
+                        type="button"
+                        disabled={quickPlanBusyId === selected.id}
+                        onClick={() => onQuickActivatePlan(selected, quickGrantPlan)}
+                        className="btn-flame inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                      >
+                        {quickPlanBusyId === selected.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                        )}
+                        <span>Activate Now</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {/* Provisioning Feature Flags (Live Organization Toggles) */}
                 {selected.organization && (
                   <div className="flex flex-col gap-2.5">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#52525B]">
-                      Provisioning Capabilities
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#44403C]">
+                      Workspace Feature Flags
                     </h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div className="flex items-center justify-between gap-3 p-3.5 rounded-lg border border-[#E4DDD4] bg-white">
+                      <div className="lg-tile flex items-center justify-between gap-3 p-3.5 rounded-xl">
                         <div>
-                          <p className="text-sm font-semibold text-[#18181B]">
+                          <p className="text-sm font-semibold text-[#1C1917]">
                             Client Portal Access
                           </p>
-                          <p className="text-xs text-[#52525B]">
+                          <p className="text-xs text-[#44403C]">
                             Allow building clients to view Form B &amp; compliance status
                           </p>
                         </div>
@@ -420,12 +545,12 @@ export function ApprovalsSplitView({
                         />
                       </div>
 
-                      <div className="flex items-center justify-between gap-3 p-3.5 rounded-lg border border-[#E4DDD4] bg-white">
+                      <div className="lg-tile flex items-center justify-between gap-3 p-3.5 rounded-xl">
                         <div>
-                          <p className="text-sm font-semibold text-[#18181B]">
+                          <p className="text-sm font-semibold text-[#1C1917]">
                             Public Asset Verification
                           </p>
-                          <p className="text-xs text-[#52525B]">
+                          <p className="text-xs text-[#44403C]">
                             Enable public /verify lookup for agency reports
                           </p>
                         </div>
@@ -443,12 +568,12 @@ export function ApprovalsSplitView({
                         />
                       </div>
 
-                      <div className="flex items-center justify-between pt-3 border-t border-black/5">
+                      <div className="lg-tile sm:col-span-2 flex items-center justify-between gap-3 p-3.5 rounded-xl">
                         <div>
-                          <p className="text-sm font-semibold text-[#18181B]">
+                          <p className="text-sm font-semibold text-[#1C1917]">
                             7-State Jurisdiction Engine (V2)
                           </p>
-                          <p className="text-xs text-[#52525B]">
+                          <p className="text-xs text-[#44403C]">
                             Server-resolved state templates (MH, DL, UP, HR, RJ, GJ, CH)
                           </p>
                         </div>
@@ -468,60 +593,55 @@ export function ApprovalsSplitView({
                     </div>
                   </div>
                 )}
-
-                {/* Internal Verification Note */}
-                <div className="flex flex-col gap-1">
-                  <label
-                    htmlFor="stitch-reviewer-note"
-                    className="text-xs font-semibold text-[#18181B]"
-                  >
-                    Internal Verification Note
-                  </label>
-                  <input
-                    id="stitch-reviewer-note"
-                    type="text"
-                    value={reviewerNote}
-                    onChange={(e) => setReviewerNote(e.target.value)}
-                    placeholder="Optional note for audit log (e.g., Fire license verified)"
-                    className="px-3 py-2 rounded-lg border border-[#E4DDD4] bg-[#FAF7F2] text-sm text-[#18181B] placeholder:text-[#71717A] focus:outline-none focus:border-[#C84B11] focus:bg-white"
-                  />
-                </div>
               </div>
 
-              {/* Decision Footer */}
-              <div className="px-6 py-4 bg-[#FAF7F2] border-t border-[#E4DDD4] flex flex-wrap items-center justify-between gap-3">
-                <button
-                  type="button"
-                  disabled={isSelf || selected.status === 'SUSPENDED'}
-                  onClick={() => {
-                    if (isSelf) {
-                      toast.error('Self-protection blocks suspending your own account.');
-                      return;
-                    }
-                    onRequestStatusChange(selected, 'SUSPENDED');
-                  }}
-                  className="px-4 py-2 rounded-lg bg-[#18181B] hover:bg-[#BA1A1A] text-white text-xs font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  Reject / Suspend
-                </button>
+              {/* Action Footer */}
+              <div className="px-6 py-4 bg-white/45 border-t border-[#FED7AA]/50 flex flex-wrap items-center justify-between gap-3">
+                {selected.status === 'SUSPENDED' ? (
+                  <button
+                    type="button"
+                    onClick={() => onRequestStatusChange(selected, 'APPROVED')}
+                    className="btn-glass-emerald inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Reactivate Account
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isSelf}
+                    onClick={() => {
+                      if (isSelf) {
+                        toast.error('Self-protection blocks suspending your own account.');
+                        return;
+                      }
+                      onRequestStatusChange(selected, 'SUSPENDED');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FEF2F2] hover:bg-[#DC2626] text-[#DC2626] hover:text-white border border-[#FECACA] text-xs font-bold transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    <Ban className="w-3.5 h-3.5" />
+                    Suspend Account
+                  </button>
+                )}
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  {onOpenCreateCoupon && (
+                    <button
+                      type="button"
+                      onClick={onOpenCreateCoupon}
+                      className="btn-liquid-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
+                    >
+                      <Ticket className="w-3.5 h-3.5 text-[#EA580C]" />
+                      Issue Demo Coupon
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => onInspectFullProfile(selected.id)}
-                    className="px-4 py-2 rounded-lg bg-white border border-[#E4DDD4] hover:bg-[#F7F0E8] text-[#18181B] text-xs font-semibold transition-colors"
+                    className="btn-flame inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs font-bold cursor-pointer"
                   >
-                    Manage Plan &amp; Role
+                    Manage Plan &amp; Limits
                   </button>
-                  {selected.status !== 'APPROVED' && (
-                    <button
-                      type="button"
-                      onClick={() => onRequestStatusChange(selected, 'APPROVED')}
-                      className="px-4 py-2 rounded-lg bg-[#C84B11] hover:bg-[#9F390A] text-white text-xs font-semibold transition-colors"
-                    >
-                      Approve &amp; Unlock Workspace
-                    </button>
-                  )}
                 </div>
               </div>
             </>

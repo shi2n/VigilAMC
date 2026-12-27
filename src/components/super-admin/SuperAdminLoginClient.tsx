@@ -124,7 +124,7 @@ export function SuperAdminLoginClient() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-[#FDFBF7] text-[#18181B]">
+    <div className="min-h-screen flex flex-col items-center justify-center p-6 dashboard-liquid-canvas dashboard-liquid-glass text-[#1C1917]">
       <main className="w-full max-w-md flex flex-col gap-6">
         {/* Brand Mark */}
         <div className="flex flex-col items-center gap-2 text-center">
@@ -132,34 +132,34 @@ export function SuperAdminLoginClient() {
           <img
             src="/logo.jpg"
             alt="VigilAMC logo"
-            className="w-11 h-11 rounded-lg object-cover border border-[#E4DDD4]"
+            className="w-12 h-12 rounded-2xl object-cover border border-[#FED7AA] shadow-sm"
           />
           <div className="flex items-center gap-2">
-            <span className="text-xl font-bold text-[#18181B] tracking-tight">
+            <span className="font-display text-xl font-bold text-[#1C1917] tracking-tight">
               VigilAMC
             </span>
-            <span className="font-mono text-xs font-semibold text-[#18181B] bg-[#F7F0E8] px-2 py-0.5 rounded">
+            <span className="font-mono text-[11px] font-bold text-[#C2410C] bg-[#FFF0E6] border border-[#FED7AA] px-2.5 py-0.5 rounded-full">
               SUPER ADMIN
             </span>
           </div>
-          <p className="text-sm text-[#52525B]">
+          <p className="text-sm text-[#44403C]">
             Internal platform control plane
           </p>
         </div>
 
         {/* Auth Card */}
-        <section className="bg-white border border-[#E4DDD4] rounded-xl p-6 sm:p-8 flex flex-col gap-5 shadow-xs">
+        <section className="glass-panel-dense rounded-3xl p-6 sm:p-8 flex flex-col gap-5">
           <header className="flex flex-col gap-1">
             <div className="flex items-center justify-between gap-2">
-              <h1 className="text-2xl font-bold text-[#18181B]">
+              <h1 className="font-display text-2xl font-bold text-[#1C1917]">
                 {step === 'CREDENTIALS' ? 'Sign in' : 'Verify 2FA Code'}
               </h1>
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#FAF7F2] border border-[#E4DDD4] text-[#52525B]">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#C84B11]" />
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#FFF0E6]/90 border border-[#FED7AA] text-[#C2410C]">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#EA580C]" />
                 Step {step === 'CREDENTIALS' ? '1' : '2'} of 2
               </span>
             </div>
-            <p className="text-xs text-[#52525B]">
+            <p className="text-xs text-[#44403C]">
               {step === 'CREDENTIALS'
                 ? 'Owner access only. All sessions require 2-step verification and are audit logged.'
                 : 'Enter the 6-digit verification code sent to the registered owner inbox.'}
@@ -167,14 +167,14 @@ export function SuperAdminLoginClient() {
           </header>
 
           {errorMsg && (
-            <div className="rounded-lg bg-[#FFDAD6] border border-[#BA1A1A]/20 px-3.5 py-2.5 flex items-start gap-2 text-xs font-semibold text-[#93000A]">
+            <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3.5 py-2.5 flex items-start gap-2 text-xs font-semibold text-[#B91C1C]">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{errorMsg}</span>
             </div>
           )}
 
           {statusMsg && !errorMsg && (
-            <div className="rounded-lg bg-[#DCFCE7] border border-[#15803D]/20 px-3.5 py-2.5 flex items-start gap-2 text-xs font-semibold text-[#14532D]">
+            <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] px-3.5 py-2.5 flex items-start gap-2 text-xs font-semibold text-[#047857]">
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{statusMsg}</span>
             </div>
@@ -241,7 +241,7 @@ export function SuperAdminLoginClient() {
               <button
                 type="submit"
                 disabled={loading}
-                className="mt-2 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#C84B11] hover:bg-[#9F390A] text-white text-sm font-semibold transition-colors disabled:opacity-60"
+                className="btn-flame mt-2 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-white text-sm font-bold cursor-pointer disabled:opacity-60"
               >
                 {loading ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -291,7 +291,7 @@ export function SuperAdminLoginClient() {
               <button
                 type="submit"
                 disabled={loading || otp.length < 6}
-                className="mt-1 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#C84B11] hover:bg-[#9F390A] text-white text-sm font-semibold transition-colors disabled:opacity-60"
+                className="btn-flame mt-1 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-white text-sm font-bold cursor-pointer disabled:opacity-60"
               >
                 {loading && <Loader2 className="w-4 h-4 animate-spin" />}
                 <span>Verify &amp; Enter Control Plane</span>

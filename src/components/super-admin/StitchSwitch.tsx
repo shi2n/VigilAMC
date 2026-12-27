@@ -23,8 +23,8 @@ export function StitchSwitch({
       aria-label={ariaLabel}
       disabled={disabled}
       onClick={onToggle}
-      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-150 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C84B11] disabled:opacity-50 disabled:cursor-not-allowed ${
-        checked ? 'bg-[#C84B11]' : 'bg-[#E4DDD4]'
+      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-150 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] disabled:opacity-50 disabled:cursor-not-allowed ${
+        checked ? 'bg-[#EA580C]' : 'bg-[#E7D8C9]'
       }`}
     >
       <span
