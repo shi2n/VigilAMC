@@ -11,6 +11,8 @@ interface CreateCouponModalProps {
   onCreated: () => Promise<void> | void;
 }
 
+type ApplicableCycle = 'BOTH' | 'MONTHLY' | 'YEARLY';
+
 export function CreateCouponModal({
   open,
   getAuthHeaders,
@@ -19,7 +21,9 @@ export function CreateCouponModal({
 }: CreateCouponModalProps) {
   const [code, setCode] = useState('');
   const [discountType, setDiscountType] = useState<'PERCENTAGE' | 'FIXED'>('PERCENTAGE');
+  const [applicableCycle, setApplicableCycle] = useState<ApplicableCycle>('BOTH');
   const [discountValue, setDiscountValue] = useState('');
+  const [yearlyDiscountValue, setYearlyDiscountValue] = useState('');
   const [maxUses, setMaxUses] = useState('');
   const [expiresAt, setExpiresAt] = useState('');
   const [isActive, setIsActive] = useState(true);
@@ -40,6 +44,9 @@ export function CreateCouponModal({
 
     const cleanCode = code.trim().toUpperCase();
     const numericVal = Number(discountValue);
+    const hasCustomYearly =
+      applicableCycle === 'BOTH' && yearlyDiscountValue.trim().length > 0;
+    const numericYearlyVal = hasCustomYearly ? Number(yearlyDiscountValue) : null;
 
     if (!/^[A-Z0-9_-]{3,32}$/.test(cleanCode)) {
       const msg = 'Code must be 3 to 32 uppercase letters, numbers, hyphens, or underscores.';
@@ -59,6 +66,20 @@ export function CreateCouponModal({
       toast.error(msg);
       return;
     }
+    if (hasCustomYearly) {
+      if (!Number.isFinite(numericYearlyVal) || (numericYearlyVal as number) <= 0) {
+        const msg = 'Yearly discount value must be greater than 0.';
+        setErrorMsg(msg);
+        toast.error(msg);
+        return;
+      }
+      if (discountType === 'PERCENTAGE' && (numericYearlyVal as number) > 100) {
+        const msg = 'Yearly percentage discount cannot exceed 100%.';
+        setErrorMsg(msg);
+        toast.error(msg);
+        return;
+      }
+    }
 
     setSubmitting(true);
     try {
@@ -70,6 +91,13 @@ export function CreateCouponModal({
           code: cleanCode,
           discountType,
           discountValue: numericVal,
+          applicableCycle,
+          yearlyDiscountValue:
+            applicableCycle === 'YEARLY'
+              ? numericVal
+              : applicableCycle === 'BOTH'
+              ? numericYearlyVal
+              : null,
           maxUses: maxUses.trim() ? Number(maxUses.trim()) : null,
           expiresAt: expiresAt
             ? new Date(`${expiresAt}T23:59:59.000Z`).toISOString()
@@ -84,7 +112,9 @@ export function CreateCouponModal({
 
       toast.success(json.message || `Coupon ${cleanCode} created.`);
       setCode('');
+      setApplicableCycle('BOTH');
       setDiscountValue('');
+      setYearlyDiscountValue('');
       setMaxUses('');
       setExpiresAt('');
       setIsActive(true);
@@ -106,8 +136,8 @@ export function CreateCouponModal({
       aria-modal="true"
       aria-labelledby="create-coupon-modal-title"
     >
-      <div className="glass-dialog w-full max-w-lg rounded-3xl overflow-hidden">
-        <div className="px-6 py-4 bg-white/55 border-b border-[#FED7AA]/55 flex items-center justify-between gap-3">
+      <div className="glass-dialog w-full max-w-lg max-h-[92vh] flex flex-col rounded-3xl overflow-hidden">
+        <div className="px-6 py-4 bg-white/55 border-b border-[#FED7AA]/55 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#EA580C] to-[#C2410C] text-white flex items-center justify-center shadow-xs">
               <Ticket className="w-4 h-4" />
@@ -120,7 +150,7 @@ export function CreateCouponModal({
                 Create Promo / Free Demo Coupon
               </h2>
               <p className="text-xs text-[#44403C]">
-                Live immediately on vigilamc.com /pricing checkout.
+                Configure Monthly-only, Yearly-only, or different discounts for Monthly vs. Yearly.
               </p>
             </div>
           </div>
@@ -135,26 +165,55 @@ export function CreateCouponModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {/* Quick 100% Free Demo Preset */}
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto">
+          {/* Quick 100% Free 1-Month Demo Preset */}
           <div className="rounded-xl bg-[#FFF8F2]/85 border border-[#FED7AA]/70 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-[#44403C] font-medium">
-              Need a 1-month ₹0 free demo code?
+              Need a 1-month ₹0 free demo code (Monthly only)?
             </span>
             <button
               type="button"
               onClick={() => {
                 if (!code.trim()) setCode('DEMO100');
+                setApplicableCycle('MONTHLY');
                 setDiscountType('PERCENTAGE');
                 setDiscountValue('100');
+                setYearlyDiscountValue('');
                 if (!maxUses.trim()) setMaxUses('10');
                 setIsActive(true);
               }}
               className="lg-chip-active inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer"
             >
               <Sparkles className="w-3 h-3 text-[#EA580C]" />
-              Fill 100% Free Demo Preset
+              Fill 100% 1-Month Demo Preset
             </button>
+          </div>
+
+          {/* Applicable Billing Cycle Selector */}
+          <div>
+            <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+              Valid Billing Cycle
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  ['BOTH', 'Monthly & Yearly'],
+                  ['MONTHLY', 'Monthly Only'],
+                  ['YEARLY', 'Yearly Only'],
+                ] as Array<[ApplicableCycle, string]>
+              ).map(([cycleKey, label]) => (
+                <button
+                  key={cycleKey}
+                  type="button"
+                  onClick={() => setApplicableCycle(cycleKey)}
+                  className={`px-2.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer text-center ${
+                    applicableCycle === cycleKey ? 'lg-chip-active' : 'lg-chip'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -191,7 +250,17 @@ export function CreateCouponModal({
 
             <div>
               <label className="block text-xs font-semibold text-[#1C1917] mb-1">
-                {discountType === 'PERCENTAGE' ? 'Discount (%)' : 'Discount Amount (₹)'}
+                {applicableCycle === 'YEARLY'
+                  ? discountType === 'PERCENTAGE'
+                    ? 'Yearly Discount (%)'
+                    : 'Yearly Discount (₹)'
+                  : applicableCycle === 'MONTHLY'
+                  ? discountType === 'PERCENTAGE'
+                    ? 'Monthly Discount (%)'
+                    : 'Monthly Discount (₹)'
+                  : discountType === 'PERCENTAGE'
+                  ? 'Monthly Discount (%)'
+                  : 'Monthly Discount (₹)'}
               </label>
               <input
                 type="number"
@@ -201,28 +270,68 @@ export function CreateCouponModal({
                 step="0.01"
                 value={discountValue}
                 onChange={(e) => setDiscountValue(e.target.value)}
-                placeholder={discountType === 'PERCENTAGE' ? '100' : '500'}
+                placeholder={discountType === 'PERCENTAGE' ? '20' : '300'}
                 className="w-full rounded-xl border px-3 py-2 text-sm font-semibold text-[#1C1917] placeholder:text-[#64748B]"
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-[#1C1917] mb-1">
-                Max Redemptions (optional)
-              </label>
-              <input
-                type="number"
-                min="1"
-                step="1"
-                value={maxUses}
-                onChange={(e) => setMaxUses(e.target.value)}
-                placeholder="Unlimited"
-                className="w-full rounded-xl border px-3 py-2 text-sm font-medium text-[#1C1917] placeholder:text-[#64748B]"
-              />
-            </div>
+            {applicableCycle === 'BOTH' ? (
+              <div>
+                <label className="block text-xs font-semibold text-[#1C1917] mb-1">
+                  {discountType === 'PERCENTAGE'
+                    ? 'Yearly Discount (%) (optional)'
+                    : 'Yearly Discount (₹) (optional)'}
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max={discountType === 'PERCENTAGE' ? '100' : '1000000'}
+                  step="0.01"
+                  value={yearlyDiscountValue}
+                  onChange={(e) => setYearlyDiscountValue(e.target.value)}
+                  placeholder={discountValue ? `Same (${discountValue})` : discountType === 'PERCENTAGE' ? '35' : '3000'}
+                  className="w-full rounded-xl border px-3 py-2 text-sm font-semibold text-[#1C1917] placeholder:text-[#64748B]"
+                />
+                <p className="text-[10px] text-[#64748B] mt-1">
+                  Leave blank to apply the same discount to Yearly plans.
+                </p>
+              </div>
+            ) : (
+              <div>
+                <label className="block text-xs font-semibold text-[#1C1917] mb-1">
+                  Max Redemptions (optional)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={maxUses}
+                  onChange={(e) => setMaxUses(e.target.value)}
+                  placeholder="Unlimited"
+                  className="w-full rounded-xl border px-3 py-2 text-sm font-medium text-[#1C1917] placeholder:text-[#64748B]"
+                />
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+            {applicableCycle === 'BOTH' && (
+              <div>
+                <label className="block text-xs font-semibold text-[#1C1917] mb-1">
+                  Max Redemptions (optional)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={maxUses}
+                  onChange={(e) => setMaxUses(e.target.value)}
+                  placeholder="Unlimited"
+                  className="w-full rounded-xl border px-3 py-2 text-sm font-medium text-[#1C1917] placeholder:text-[#64748B]"
+                />
+              </div>
+            )}
+
             <div>
               <label className="block text-xs font-semibold text-[#1C1917] mb-1">
                 Expiration Date (optional)
@@ -235,7 +344,7 @@ export function CreateCouponModal({
               />
             </div>
 
-            <label className="inline-flex items-center gap-2.5 pt-4 cursor-pointer select-none">
+            <label className="inline-flex items-center gap-2.5 pt-2 cursor-pointer select-none sm:col-span-2">
               <input
                 type="checkbox"
                 checked={isActive}

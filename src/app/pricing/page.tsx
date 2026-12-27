@@ -41,6 +41,7 @@ import {
   formatInr,
   getAuthoritativeBaseAmount,
   getSubscriptionPlan,
+  resolveEffectiveCouponDiscount,
   type AppliedCouponInfo,
   type BillingCycle,
   type PrepareCheckoutResponse,
@@ -392,11 +393,15 @@ export default function PricingPage() {
         if (data.appliedCoupon) {
           setAppliedCoupon(data.appliedCoupon);
           setCouponInput(data.appliedCoupon.code);
+          const resolved = resolveEffectiveCouponDiscount(data.appliedCoupon, data.billingCycle);
+          const effectiveVal = resolved.allowed
+            ? resolved.effectiveDiscountValue
+            : data.appliedCoupon.discountValue;
           const discountLabel =
             data.appliedCoupon.discountType === 'percentage'
-              ? `${data.appliedCoupon.discountValue}% off`
-              : `${formatInr(data.appliedCoupon.discountValue)} off`;
-          const successMsg = `Coupon ${data.appliedCoupon.code} applied (${discountLabel}, saving ${formatInr(data.discountAmount)}).`;
+              ? `${effectiveVal}% off`
+              : `${formatInr(effectiveVal)} off`;
+          const successMsg = `Coupon ${data.appliedCoupon.code} applied (${discountLabel} on ${data.billingCycle}, saving ${formatInr(data.discountAmount)}).`;
           setCouponSuccess(successMsg);
           setCouponError(null);
           if (params.intent === 'apply-coupon') {
@@ -649,10 +654,16 @@ export default function PricingPage() {
     }
   };
 
-  const activeCouponLabel = appliedCoupon
+  const activeCouponCycleCheck = appliedCoupon
+    ? resolveEffectiveCouponDiscount(appliedCoupon, billingCycle)
+    : null;
+
+  const activeCouponLabel = appliedCoupon && activeCouponCycleCheck?.allowed
     ? appliedCoupon.discountType === 'percentage'
-      ? `${appliedCoupon.discountValue}% off`
-      : `${formatInr(appliedCoupon.discountValue)} off`
+      ? `${activeCouponCycleCheck.effectiveDiscountValue}% off (${billingCycle})`
+      : `${formatInr(activeCouponCycleCheck.effectiveDiscountValue)} off (${billingCycle})`
+    : appliedCoupon
+    ? `${appliedCoupon.applicableCycle === 'monthly' ? 'Monthly only' : 'Yearly only'}`
     : null;
 
   return (
@@ -875,21 +886,45 @@ export default function PricingPage() {
           )}
 
           {couponSuccess && appliedCoupon && !checkoutSummaryOpen && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="p-2.5 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] text-[#047857] text-xs flex items-center justify-between gap-2 flex-wrap"
-            >
-              <span className="inline-flex items-center gap-1.5 font-semibold">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#059669] shrink-0" />
-                <span>{couponSuccess} Choose any plan below to complete activation.</span>
-              </span>
-              {activeCouponLabel && (
-                <span className="px-2 py-0.5 rounded-md bg-white border border-[#A7F3D0] text-[#047857] font-mono text-[10px] font-bold">
-                  {appliedCoupon.code} · {activeCouponLabel}
+            activeCouponCycleCheck && !activeCouponCycleCheck.allowed ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="p-2.5 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[#92400E] text-xs flex items-center justify-between gap-2 flex-wrap"
+              >
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <AlertCircle className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
+                  <span>{activeCouponCycleCheck.message}</span>
                 </span>
-              )}
-            </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setBillingCycle(activeCouponCycleCheck.scope === 'monthly' ? 'monthly' : 'yearly')
+                  }
+                  className="px-2.5 py-1 rounded-lg bg-white border border-[#FDE68A] text-[#92400E] font-bold text-[11px] hover:bg-[#FEF3C7] transition-colors cursor-pointer"
+                >
+                  Switch to {activeCouponCycleCheck.scope === 'monthly' ? 'Monthly' : 'Yearly'}
+                </button>
+              </div>
+            ) : (
+              <div
+                role="status"
+                aria-live="polite"
+                className="p-2.5 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] text-[#047857] text-xs flex items-center justify-between gap-2 flex-wrap"
+              >
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#059669] shrink-0" />
+                  <span>
+                    Coupon {appliedCoupon.code} active ({activeCouponLabel}). Choose any plan below to complete activation.
+                  </span>
+                </span>
+                {activeCouponLabel && (
+                  <span className="px-2 py-0.5 rounded-md bg-white border border-[#A7F3D0] text-[#047857] font-mono text-[10px] font-bold">
+                    {appliedCoupon.code} · {activeCouponLabel}
+                  </span>
+                )}
+              </div>
+            )
           )}
         </div>
 
@@ -924,13 +959,14 @@ export default function PricingPage() {
               plan.id,
               billingCycle
             );
-            const planDiscount = appliedCoupon
-              ? calculateCouponDiscount(
-                  planBaseAmount,
-                  appliedCoupon.discountType,
-                  appliedCoupon.discountValue
-                )
-              : { discountAmount: 0, finalAmount: planBaseAmount };
+            const planDiscount =
+              appliedCoupon && activeCouponCycleCheck?.allowed
+                ? calculateCouponDiscount(
+                    planBaseAmount,
+                    appliedCoupon.discountType,
+                    activeCouponCycleCheck.effectiveDiscountValue
+                  )
+                : { discountAmount: 0, finalAmount: planBaseAmount };
 
             return (
               <div

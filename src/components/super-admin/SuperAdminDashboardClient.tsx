@@ -1361,12 +1361,26 @@ export function SuperAdminDashboardClient({
                           coupons.slice(0, 5).map((c) => (
                             <tr key={c.id} className="hover:bg-white/55 transition-colors">
                               <td className="px-4 py-3 font-mono text-xs font-bold text-[#1C1917]">
-                                {c.code}
+                                <div>{c.code}</div>
+                                <div className="font-sans text-[10px] font-semibold text-[#64748B]">
+                                  {(c.applicableCycle || 'BOTH') === 'MONTHLY'
+                                    ? 'Monthly only'
+                                    : (c.applicableCycle || 'BOTH') === 'YEARLY'
+                                    ? 'Yearly only'
+                                    : 'Monthly & Yearly'}
+                                </div>
                               </td>
                               <td className="px-4 py-3 text-xs font-semibold text-[#1C1917] tabular-nums">
-                                {c.discountType === 'PERCENTAGE'
-                                  ? `${c.discountValue}% off`
-                                  : `₹${c.discountValue.toLocaleString('en-IN')} off`}
+                                {c.applicableCycle === 'BOTH' &&
+                                c.yearlyDiscountValue !== null &&
+                                c.yearlyDiscountValue !== undefined &&
+                                c.yearlyDiscountValue !== c.discountValue
+                                  ? c.discountType === 'PERCENTAGE'
+                                    ? `Mo ${c.discountValue}% · Yr ${c.yearlyDiscountValue}%`
+                                    : `Mo ₹${c.discountValue.toLocaleString('en-IN')} · Yr ₹${c.yearlyDiscountValue.toLocaleString('en-IN')}`
+                                  : c.discountType === 'PERCENTAGE'
+                                  ? `${c.applicableCycle === 'YEARLY' ? c.yearlyDiscountValue ?? c.discountValue : c.discountValue}% off`
+                                  : `₹${(c.applicableCycle === 'YEARLY' ? c.yearlyDiscountValue ?? c.discountValue : c.discountValue).toLocaleString('en-IN')} off`}
                               </td>
                               <td className="px-4 py-3 text-xs text-[#44403C] tabular-nums">
                                 {c.usedCount} / {c.maxUses ?? '∞'}

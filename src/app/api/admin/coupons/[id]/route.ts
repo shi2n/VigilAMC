@@ -26,6 +26,11 @@ function serializeCoupon(c: any) {
     code: c.code,
     discountType: String(c.discountType || 'percentage').toUpperCase() as 'PERCENTAGE' | 'FIXED',
     discountValue: Number(c.discountValue),
+    applicableCycle: String(c.applicableCycle || 'both').toUpperCase() as 'BOTH' | 'MONTHLY' | 'YEARLY',
+    yearlyDiscountValue:
+      c.yearlyDiscountValue !== null && c.yearlyDiscountValue !== undefined
+        ? Number(c.yearlyDiscountValue)
+        : null,
     maxUses,
     usedCount,
     timesUsed: usedCount,
@@ -73,9 +78,22 @@ export async function PATCH(
         ? parsed.discountValue
         : Number(existing.discountValue);
 
+    const nextYearlyValue =
+      parsed.yearlyDiscountValue !== undefined
+        ? parsed.yearlyDiscountValue
+        : existing.yearlyDiscountValue !== null && existing.yearlyDiscountValue !== undefined
+        ? Number(existing.yearlyDiscountValue)
+        : null;
+
     if (nextType === 'percentage' && nextValue > 100) {
       return NextResponse.json(
         { error: 'Percentage discount cannot exceed 100%.' },
+        { status: 400, headers: SUPER_ADMIN_NO_STORE_HEADERS }
+      );
+    }
+    if (nextType === 'percentage' && nextYearlyValue !== null && nextYearlyValue > 100) {
+      return NextResponse.json(
+        { error: 'Yearly percentage discount cannot exceed 100%.' },
         { status: 400, headers: SUPER_ADMIN_NO_STORE_HEADERS }
       );
     }
@@ -88,6 +106,10 @@ export async function PATCH(
     }
     if (parsed.discountType !== undefined) updateData.discountType = parsed.discountType;
     if (parsed.discountValue !== undefined) updateData.discountValue = parsed.discountValue;
+    if (parsed.applicableCycle !== undefined) updateData.applicableCycle = parsed.applicableCycle;
+    if (parsed.yearlyDiscountValue !== undefined) {
+      updateData.yearlyDiscountValue = parsed.yearlyDiscountValue;
+    }
 
     const updated = await (db as any).coupon.update({
       where: { id: couponId },

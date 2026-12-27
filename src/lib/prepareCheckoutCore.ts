@@ -4,6 +4,7 @@ import {
   getAuthoritativeBaseAmount,
   isValidBillingCycle,
   isValidPlanId,
+  resolveEffectiveCouponDiscount,
   type BillingCycle,
   type CouponDiscountType,
   type PrepareCheckoutErrorResponse,
@@ -24,6 +25,8 @@ export interface CouponRow {
   code: string;
   discount_type: string;
   discount_value: number | string;
+  applicable_cycle?: string | null;
+  yearly_discount_value?: number | string | null;
   max_uses: number | null;
   times_used: number | null;
   expires_at: string | null;
@@ -306,7 +309,7 @@ export async function handlePrepareCheckout(
       const { data, error } = await supabaseAdmin
         .from('coupons')
         .select(
-          'id, code, discount_type, discount_value, max_uses, times_used, expires_at, is_active'
+          'id, code, discount_type, discount_value, applicable_cycle, yearly_discount_value, max_uses, times_used, expires_at, is_active'
         )
         .eq('code', normalizedCouponCode)
         .maybeSingle<CouponRow>();
@@ -389,10 +392,36 @@ export async function handlePrepareCheckout(
     );
   }
 
+  const cycleCheck = resolveEffectiveCouponDiscount(
+    {
+      code: coupon.code,
+      discountValue,
+      applicableCycle: coupon.applicable_cycle,
+      yearlyDiscountValue:
+        coupon.yearly_discount_value !== undefined && coupon.yearly_discount_value !== null
+          ? Number(coupon.yearly_discount_value)
+          : null,
+    },
+    billingCycle
+  );
+
+  if (!cycleCheck.allowed) {
+    return jsonResponse(
+      {
+        valid: false,
+        message: cycleCheck.message,
+      },
+      200,
+      request,
+      env
+    );
+  }
+
+  const effectiveDiscountValue = cycleCheck.effectiveDiscountValue;
   const { discountAmount, finalAmount } = calculateCouponDiscount(
     baseAmount,
     discountType,
-    discountValue
+    effectiveDiscountValue
   );
 
   return jsonResponse(
@@ -409,6 +438,11 @@ export async function handlePrepareCheckout(
         code: coupon.code,
         discountType,
         discountValue,
+        applicableCycle: cycleCheck.scope,
+        yearlyDiscountValue:
+          coupon.yearly_discount_value !== undefined && coupon.yearly_discount_value !== null
+            ? Number(coupon.yearly_discount_value)
+            : null,
       },
     },
     200,

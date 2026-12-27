@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS public.coupons (
   code text NOT NULL,
   discount_type text NOT NULL,
   discount_value numeric(10, 2) NOT NULL,
+  applicable_cycle text NOT NULL DEFAULT 'both',
+  yearly_discount_value numeric(10, 2),
   max_uses integer,
   times_used integer NOT NULL DEFAULT 0,
   expires_at timestamptz,

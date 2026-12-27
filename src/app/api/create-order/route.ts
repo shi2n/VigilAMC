@@ -6,6 +6,7 @@ import {
   getAuthoritativeBaseAmount,
   isValidBillingCycle,
   isValidPlanId,
+  resolveEffectiveCouponDiscount,
   type BillingCycle,
   type CouponDiscountType,
   type SubscriptionPlanId,
@@ -148,10 +149,30 @@ export async function POST(request: Request) {
           );
         }
 
+        const cycleCheck = resolveEffectiveCouponDiscount(
+          {
+            code: coupon.code,
+            discountValue: Number(coupon.discountValue),
+            applicableCycle: coupon.applicableCycle,
+            yearlyDiscountValue:
+              coupon.yearlyDiscountValue !== null && coupon.yearlyDiscountValue !== undefined
+                ? Number(coupon.yearlyDiscountValue)
+                : null,
+          },
+          billingCycle
+        );
+
+        if (!cycleCheck.allowed) {
+          return NextResponse.json(
+            { error: cycleCheck.message, code: 'COUPON_CYCLE_MISMATCH' },
+            { status: 400 }
+          );
+        }
+
         const calc = calculateCouponDiscount(
           baseAmountInr,
           discountType as CouponDiscountType,
-          Number(coupon.discountValue)
+          cycleCheck.effectiveDiscountValue
         );
         discountAmountInr = calc.discountAmount;
         finalAmountInr = calc.finalAmount;

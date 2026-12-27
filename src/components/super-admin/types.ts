@@ -185,6 +185,8 @@ export interface AdminCouponRow {
   code: string;
   discountType: 'PERCENTAGE' | 'FIXED';
   discountValue: number;
+  applicableCycle?: 'BOTH' | 'MONTHLY' | 'YEARLY';
+  yearlyDiscountValue?: number | null;
   maxUses: number | null;
   usedCount: number;
   timesUsed: number;

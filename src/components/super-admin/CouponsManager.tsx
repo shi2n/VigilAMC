@@ -131,14 +131,35 @@ export function CouponsManager({
     }
   };
 
+  const formatCouponDiscountSummary = (c: AdminCouponRow) => {
+    const fmt = (val: number) =>
+      c.discountType === 'PERCENTAGE'
+        ? `${val}%`
+        : `₹${val.toLocaleString('en-IN')}`;
+    const cycle = (c.applicableCycle || 'BOTH').toUpperCase();
+    if (cycle === 'MONTHLY') return `${fmt(c.discountValue)} off`;
+    if (cycle === 'YEARLY') return `${fmt(c.yearlyDiscountValue ?? c.discountValue)} off`;
+    if (c.yearlyDiscountValue !== null && c.yearlyDiscountValue !== undefined && c.yearlyDiscountValue !== c.discountValue) {
+      return `Mo: ${fmt(c.discountValue)} · Yr: ${fmt(c.yearlyDiscountValue)}`;
+    }
+    return `${fmt(c.discountValue)} off`;
+  };
+
+  const formatCycleBadge = (cycle?: string) => {
+    const c = (cycle || 'BOTH').toUpperCase();
+    if (c === 'MONTHLY') return { label: 'Monthly only', cls: 'bg-[#FFF0E6] text-[#C2410C] border border-[#FED7AA]' };
+    if (c === 'YEARLY') return { label: 'Yearly only', cls: 'bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]' };
+    return { label: 'Monthly & Yearly', cls: 'bg-white/75 text-[#44403C] border border-[#FED7AA]/70' };
+  };
+
   const handleExportCsv = () => {
-    const header = 'Code,DiscountType,DiscountValue,UsedCount,MaxUses,Status,ExpiresAt\n';
+    const header = 'Code,DiscountType,MonthlyDiscount,YearlyDiscount,ApplicableCycle,UsedCount,MaxUses,Status,ExpiresAt\n';
     const rows = filteredCoupons
       .map(
         (c) =>
-          `"${c.code}","${c.discountType}",${c.discountValue},${c.usedCount},${
-            c.maxUses ?? 'Unlimited'
-          },"${c.effectiveStatus}","${c.expiresAt || ''}"`
+          `"${c.code}","${c.discountType}",${c.discountValue},${c.yearlyDiscountValue ?? c.discountValue},"${
+            c.applicableCycle || 'BOTH'
+          }",${c.usedCount},${c.maxUses ?? 'Unlimited'},"${c.effectiveStatus}","${c.expiresAt || ''}"`
       )
       .join('\n');
     downloadTextFile(
@@ -282,6 +303,7 @@ export function CouponsManager({
               <tr className="text-xs font-semibold text-[#44403C]">
                 <th className="px-4 py-3">Code</th>
                 <th className="px-4 py-3">Discount</th>
+                <th className="px-4 py-3">Cycle</th>
                 <th className="px-4 py-3">Used</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Expires</th>
@@ -292,26 +314,31 @@ export function CouponsManager({
             <tbody className="divide-y divide-[#FED7AA]/35 text-sm">
               {loading && coupons.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-xs text-[#64748B]">
+                  <td colSpan={8} className="px-4 py-10 text-center text-xs text-[#64748B]">
                     Loading coupons...
                   </td>
                 </tr>
               ) : filteredCoupons.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-xs text-[#64748B]">
+                  <td colSpan={8} className="px-4 py-10 text-center text-xs text-[#64748B]">
                     No coupons found. Click &ldquo;New Code&rdquo; to issue a free demo or promo code.
                   </td>
                 </tr>
               ) : (
-                filteredCoupons.map((c) => (
+                filteredCoupons.map((c) => {
+                  const cycleBadge = formatCycleBadge(c.applicableCycle);
+                  return (
                   <tr key={c.id} className="hover:bg-white/60 transition-colors">
                     <td className="px-4 py-3.5 font-mono text-xs font-bold text-[#1C1917]">
                       {c.code}
                     </td>
-                    <td className="px-4 py-3.5 text-sm font-semibold text-[#1C1917] tabular-nums">
-                      {c.discountType === 'PERCENTAGE'
-                        ? `${c.discountValue}% off`
-                        : `₹${c.discountValue.toLocaleString('en-IN')} off`}
+                    <td className="px-4 py-3.5 text-sm font-semibold text-[#1C1917] tabular-nums whitespace-nowrap">
+                      {formatCouponDiscountSummary(c)}
+                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${cycleBadge.cls}`}>
+                        {cycleBadge.label}
+                      </span>
                     </td>
                     <td className="px-4 py-3.5 text-sm text-[#44403C] tabular-nums">
                       {c.usedCount} / {c.maxUses ?? '∞'}
@@ -369,7 +396,8 @@ export function CouponsManager({
                       </div>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>

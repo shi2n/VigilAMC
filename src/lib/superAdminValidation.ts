@@ -148,6 +148,28 @@ export const updateUserSubscriptionSchema = z.object({
   customAssets: optionalNullablePositiveInt.optional(),
 });
 
+const couponCycleSchema = z
+  .string()
+  .trim()
+  .transform((s) => {
+    const low = s.toLowerCase();
+    return low === 'annual' ? 'yearly' : low;
+  })
+  .refine(
+    (s): s is 'both' | 'monthly' | 'yearly' =>
+      s === 'both' || s === 'monthly' || s === 'yearly',
+    'Billing cycle must be BOTH, MONTHLY, or YEARLY'
+  );
+
+const optionalNullablePositiveNumber = z.preprocess(
+  (val) => {
+    if (val === '' || val === null || val === undefined) return null;
+    const num = typeof val === 'string' ? Number(val.trim()) : val;
+    return Number.isNaN(num) ? val : num;
+  },
+  z.number().positive('Discount value must be greater than 0').max(1_000_000, 'Discount value is too large').nullable()
+);
+
 export const createCouponSchema = z
   .object({
     code: z
@@ -170,6 +192,8 @@ export const createCouponSchema = z
       .number()
       .positive('Discount value must be greater than 0')
       .max(1_000_000, 'Discount value is too large'),
+    applicableCycle: couponCycleSchema.optional().default('both'),
+    yearlyDiscountValue: optionalNullablePositiveNumber.optional().default(null),
     maxUses: optionalNullablePositiveInt.optional().default(null),
     expiresAt: optionalNullableDateString.optional().default(null),
     isActive: z.boolean().optional().default(true),
@@ -182,6 +206,17 @@ export const createCouponSchema = z
         message: 'Percentage discount cannot exceed 100%',
       });
     }
+    if (
+      data.discountType === 'percentage' &&
+      data.yearlyDiscountValue !== null &&
+      data.yearlyDiscountValue > 100
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['yearlyDiscountValue'],
+        message: 'Yearly percentage discount cannot exceed 100%',
+      });
+    }
   });
 
 export const updateCouponSchema = z
@@ -189,6 +224,8 @@ export const updateCouponSchema = z
     isActive: z.boolean().optional(),
     maxUses: optionalNullablePositiveInt.optional(),
     expiresAt: optionalNullableDateString.optional(),
+    applicableCycle: couponCycleSchema.optional(),
+    yearlyDiscountValue: optionalNullablePositiveNumber.optional(),
     discountType: z
       .string()
       .trim()
