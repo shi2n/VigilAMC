@@ -72,6 +72,7 @@ import { ensureMessageSoundHookRegistered } from '@/lib/messagingSound';
 import { getServiceCycleLabel } from '@/lib/compliance';
 import { formatBuildingPickerLabel } from '@/lib/buildingUtils';
 import { WelcomeTestingModal } from '@/components/admin/WelcomeTestingModal';
+import { ServiceAreaOnboardingModal } from '@/components/jurisdiction/ServiceAreaOnboardingModal';
 import { CreateWorkOrderModal } from '@/components/admin/CreateWorkOrderModal';
 import {
   AgencyMessagesPanel,
@@ -597,6 +598,8 @@ export default function AdminDashboardPage() {
   const [agencyServiceAreas, setAgencyServiceAreas] = useState<
     Array<{ stateCode: string; cityName: string; isHq?: boolean }>
   >([]);
+  const [serviceAreaModalOpen, setServiceAreaModalOpen] = useState(false);
+  const [serviceAreaModalDismissed, setServiceAreaModalDismissed] = useState(false);
 
   useEffect(() => {
     if (!isJurisdictionV2Enabled(data?.company)) return;
@@ -606,13 +609,16 @@ export default function AdminDashboardPage() {
       .then((res) => {
         if (!cancelled && Array.isArray(res?.serviceAreas)) {
           setAgencyServiceAreas(res.serviceAreas);
+          if (res.serviceAreas.length === 0 && !serviceAreaModalDismissed) {
+            setServiceAreaModalOpen(true);
+          }
         }
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [data?.company]);
+  }, [data?.company, serviceAreaModalDismissed]);
 
   // Bulk add equipment form state
   const [equipmentForm, setEquipmentForm] = useState({
@@ -4482,6 +4488,22 @@ export default function AdminDashboardPage() {
         agencyName={data?.company?.name}
         preferredLanguage={data?.profile?.preferredLanguage || 'en'}
         onDismissed={handleDismissWelcome}
+      />
+
+      {/* =========================================================================
+          OPERATING STATES ONBOARDING MODAL (Shown in Admin Dashboard if unset)
+      ========================================================================= */}
+      <ServiceAreaOnboardingModal
+        isOpen={serviceAreaModalOpen && !welcomeModalOpen}
+        onClose={() => {
+          setServiceAreaModalOpen(false);
+          setServiceAreaModalDismissed(true);
+        }}
+        onSaved={(saved) => {
+          setAgencyServiceAreas(saved);
+          setServiceAreaModalOpen(false);
+        }}
+        showToast={showToast}
       />
 
       {/* =========================================================================

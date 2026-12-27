@@ -40,14 +40,14 @@ export function generateMetadata({ searchParams }: LoginPageProps): Metadata {
 
   if (initialMode === 'SIGN_UP') {
     return {
-      title: 'Create Your Agency Account · Free Testing Access | VigilAMC',
+      title: 'Create Your Agency Account · Free 1-Month Demo | VigilAMC',
       description:
-        'Start free testing access on VigilAMC. Create your agency account, verify your email with OTP, and start with a clean workspace for your buildings and Excel register.',
+        'Enjoy a free 1-month demo on VigilAMC. Create your agency account and verify with an email OTP.',
       alternates: { canonical: '/login?mode=signup' },
       openGraph: {
-        title: 'Create Your Agency Account · Free Testing Access | VigilAMC',
+        title: 'Create Your Agency Account · Free 1-Month Demo | VigilAMC',
         description:
-          'Create your VigilAMC agency account for free testing access.',
+          'Create your VigilAMC agency account and enjoy a free 1-month demo.',
         url: `${SITE_CONFIG.SITE_URL}/login?mode=signup`,
         siteName: SITE_CONFIG.COMPANY_NAME,
         locale: 'en_IN',

@@ -31,7 +31,6 @@ import type { Session, User as SupabaseUser } from '@supabase/supabase-js';
 import { SITE_CONFIG } from '@/lib/siteConfig';
 import { isIosApp, useWebPurchaseAllowed } from '@/lib/native/nativeBridge';
 import { toast } from 'sonner';
-import { ServiceAreaPicker } from '@/components/jurisdiction/ServiceAreaPicker';
 import { getStateRule } from '@/lib/jurisdiction/rules';
 import type { ServiceAreaInput } from '@/lib/jurisdiction/service-areas';
 
@@ -131,7 +130,7 @@ export default function LoginClient({
   useEffect(() => {
     if (typeof document === 'undefined') return;
     if (mode === 'SIGN_UP') {
-      document.title = 'Create Your Agency Account · Free Testing Access | VigilAMC';
+      document.title = 'Create Your Agency Account · Free 1-Month Demo | VigilAMC';
     } else if (mode === 'FORGOT_PASSWORD') {
       document.title = 'Reset Password | VigilAMC';
     } else if (mode === 'COMPLETE_PROFILE') {
@@ -418,11 +417,6 @@ export default function LoginClient({
       return;
     }
 
-    if (serviceAreas.length === 0) {
-      setErrorMsg('Please select at least 1 operating state and 1 city.');
-      return;
-    }
-
     setErrorMsg(null);
     setSuccessMsg(null);
     setLoading(true);
@@ -456,7 +450,7 @@ export default function LoginClient({
           phone: cleanPhone,
           city: resolvedCity,
           state: resolvedState,
-          serviceAreas,
+          ...(serviceAreas.length > 0 ? { serviceAreas } : {}),
           licenseNumber: licenseNumber.trim(),
           completeProfile: true,
         }),
@@ -513,20 +507,9 @@ export default function LoginClient({
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (serviceAreas.length === 0) {
-      setErrorMsg('Please select at least 1 operating state and 1 city.');
-      return;
-    }
-
     setErrorMsg(null);
     setSuccessMsg(null);
     setLoading(true);
-
-    const hqPick = serviceAreas.find((a) => a.isHq) ?? serviceAreas[0];
-    const resolvedCity = hqPick ? hqPick.cityName : city.trim();
-    const resolvedState = hqPick
-      ? getStateRule(hqPick.stateCode)?.name ?? hqPick.stateCode
-      : stateName.trim();
 
     try {
       const rawIdentifier = email.trim();
@@ -644,13 +627,6 @@ export default function LoginClient({
     const cleanEmail = email.trim().toLowerCase();
     if (!companyName.trim() || !fullName.trim() || !phone.trim()) {
       const msg = 'Agency name, full name, and mobile number are required.';
-      setErrorMsg(msg);
-      toast.error(msg);
-      return;
-    }
-
-    if (serviceAreas.length === 0) {
-      const msg = 'Please select at least 1 operating state and 1 city.';
       setErrorMsg(msg);
       toast.error(msg);
       return;
@@ -1381,7 +1357,7 @@ export default function LoginClient({
                 Proof that survives the audit.
               </h2>
               <p className="text-[11px] text-stone-200 mt-0.5">
-                {mode === 'SIGN_UP' ? 'Free Testing Access' : 'Agency Workspace Login'}
+                {mode === 'SIGN_UP' ? 'Enjoy a Free 1-Month Demo' : 'Agency Workspace Login'}
               </p>
             </div>
             <span className="inline-flex sm:hidden items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[9px] font-bold uppercase tracking-wider">
@@ -1458,7 +1434,7 @@ export default function LoginClient({
               {mode === 'SIGN_IN' &&
                 (signInMethod === 'EMAIL_OTP' ? 'EMAIL OTP LOGIN' : 'AGENCY WORKSPACE')}
               {mode === 'SIGN_UP' &&
-                (signupStep === 'verify_otp' ? 'STEP 2 OF 2 · VERIFY EMAIL OTP' : 'FREE TESTING ACCESS')}
+                (signupStep === 'verify_otp' ? 'STEP 2 OF 2 · VERIFY EMAIL OTP' : 'FREE 1-MONTH DEMO')}
               {mode === 'FORGOT_PASSWORD' &&
                 (forgotStep === 'email'
                   ? 'STEP 1 OF 3 · PASSWORD RECOVERY'
@@ -1501,7 +1477,7 @@ export default function LoginClient({
               {mode === 'SIGN_UP' &&
                 (signupStep === 'verify_otp'
                   ? `Enter the verification code sent to ${signupNormalizedEmail} to open your clean agency workspace.`
-                  : 'Create an agency account and verify your email with an OTP code. You start with a clean workspace ready for your first building or Excel register.')}
+                  : 'Create your agency account and verify with an email OTP.')}
               {mode === 'FORGOT_PASSWORD' &&
                 (forgotStep === 'email'
                   ? 'Enter your registered email to receive a password recovery code.'
@@ -1806,13 +1782,6 @@ export default function LoginClient({
                       />
                     </div>
                   </div>
-
-                  <ServiceAreaPicker
-                    value={serviceAreas}
-                    onChange={setServiceAreas}
-                    disabled={loading}
-                    compact
-                  />
 
                   <div>
                     <label
@@ -2123,16 +2092,6 @@ export default function LoginClient({
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
-                  </div>
-
-                  {/* Operating States & Cities (Required — 7 Supported States) */}
-                  <div className="pt-1">
-                    <ServiceAreaPicker
-                      value={serviceAreas}
-                      onChange={setServiceAreas}
-                      disabled={loading}
-                      compact
-                    />
                   </div>
 
                   <p className="text-[11px] text-[#57534E] leading-snug">
