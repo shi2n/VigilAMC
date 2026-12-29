@@ -9,11 +9,8 @@ import {
   Linkedin,
   Instagram,
   Twitter,
-  ShieldCheck,
-  ArrowUpRight,
 } from 'lucide-react';
 import { SITE_CONFIG } from '@/lib/siteConfig';
-import { NewsletterForm } from '@/components/NewsletterForm';
 import { SkylineStrip } from '@/components/SkylineStrip';
 import { GooglePlayBadge } from '@/components/GooglePlayBadge';
 import { AppStoreBadge } from '@/components/AppStoreBadge';
@@ -28,12 +25,11 @@ export function CorporateFooter() {
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* ══════════════════════════════════════════════════════
-            ZONE A (TOP): Brand Lockup & Newsletter Card
-            Two columns on desktop, stacked on mobile/tablet
+            ZONE A (TOP): Brand Lockup & Mobile App Badges
         ══════════════════════════════════════════════════════ */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 pb-12 border-b border-[#FED7AA]/50 items-start">
+        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 pb-10 border-b border-[#FED7AA]/50">
           {/* ZONE A - LEFT: Brand Mark + Wordmark + 2-Line Paragraph */}
-          <div className="lg:col-span-6 space-y-4">
+          <div className="space-y-3 max-w-xl">
             <Link
               href="/"
               className="inline-flex items-center gap-3 min-h-[44px] rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] group"
@@ -51,36 +47,20 @@ export function CorporateFooter() {
               </span>
             </Link>
 
-            <p className="text-sm text-[#44403C] leading-relaxed max-w-lg font-normal">
+            <p className="text-sm text-[#44403C] leading-relaxed font-normal">
               VigilAMC helps fire-safety agencies manage scheduled inspections, field technician dispatch, and Form B compliance records for residential societies, offices, and factories.
             </p>
-
-            {/* Mobile App Download Badges */}
-            <div className="pt-2 flex flex-wrap items-center gap-3">
-              <GooglePlayBadge size="sm" theme="light" />
-              <AppStoreBadge size="sm" theme="light" />
-              <span className="text-xs text-[#57534E] font-medium block w-full sm:w-auto">
-                Field app on Google Play &amp; Apple App Store.
-              </span>
-            </div>
           </div>
 
-          {/* ZONE A - RIGHT: Newsletter Card (Liquid Glass Card) */}
-          <div className="lg:col-span-6">
-            <div className="lg-card rounded-3xl bg-white/80 backdrop-blur-md border border-[#FED7AA]/70 p-6 sm:p-7 space-y-3.5">
-              <div className="space-y-1">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#C2410C]">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
-                  Industry Dispatch
-                </span>
-                <h3 className="font-display text-lg font-bold text-[#1C1917] tracking-tight">
-                  Fire-Safety Updates
-                </h3>
-              </div>
-
-              {/* Newsletter Form Component */}
-              <NewsletterForm />
+          {/* ZONE A - RIGHT: Mobile App Download Badges */}
+          <div className="flex flex-col lg:items-end gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-3">
+              <GooglePlayBadge size="sm" theme="light" />
+              <AppStoreBadge size="sm" theme="light" />
             </div>
+            <span className="text-xs text-[#57534E] font-medium">
+              Field app on Google Play &amp; Apple App Store.
+            </span>
           </div>
         </div>
 
