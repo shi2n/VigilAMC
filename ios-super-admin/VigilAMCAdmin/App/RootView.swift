@@ -2,9 +2,9 @@ import SwiftUI
 
 enum MainTab: Hashable {
     case overview
+    case sales
     case agencies
     case revenue
-    case inbox
     case more
 }
 
@@ -22,7 +22,11 @@ final class AppNavigationCoordinator {
 
     func openInbox(category: InboxCategory) {
         inboxInitialCategory = category
-        selectedTab = .inbox
+        selectedTab = .more
+    }
+
+    func openSales() {
+        selectedTab = .sales
     }
 }
 
@@ -71,7 +75,6 @@ struct RootView: View {
 struct MainTabView: View {
     @Environment(AppNavigationCoordinator.self) private var coordinator
     @Environment(PushNotificationManager.self) private var pushManager
-    @State private var unreadInboxCount = 0
 
     var body: some View {
         @Bindable var nav = coordinator
@@ -81,6 +84,10 @@ struct MainTabView: View {
                 OverviewView()
             }
 
+            Tab("Sales", systemImage: "flame.circle.fill", value: MainTab.sales) {
+                SalesDashboardView()
+            }
+
             Tab("Agencies", systemImage: "building.2.fill", value: MainTab.agencies) {
                 AgenciesListView()
             }
@@ -88,11 +95,6 @@ struct MainTabView: View {
             Tab("Revenue", systemImage: "indianrupeesign.circle.fill", value: MainTab.revenue) {
                 RevenueView()
             }
-
-            Tab("Inbox", systemImage: "tray.full.fill", value: MainTab.inbox) {
-                InboxView(unreadCount: $unreadInboxCount)
-            }
-            .badge(unreadInboxCount > 0 ? unreadInboxCount : 0)
 
             Tab("More", systemImage: "square.grid.2x2.fill", value: MainTab.more) {
                 MoreView()
@@ -108,11 +110,11 @@ struct MainTabView: View {
             switch target.route {
             case "agency":
                 coordinator.openAgencies(filter: .all)
+            case "sales":
+                coordinator.openSales()
             case "revenue":
                 coordinator.selectedTab = .revenue
-            case "inbox":
-                coordinator.openInbox(category: .all)
-            case "system_health":
+            case "inbox", "system_health":
                 coordinator.selectedTab = .more
             default:
                 coordinator.selectedTab = .overview

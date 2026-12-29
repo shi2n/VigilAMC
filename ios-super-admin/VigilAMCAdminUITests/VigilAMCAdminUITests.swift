@@ -24,14 +24,14 @@ nonisolated final class VigilAMCAdminUITests: XCTestCase {
         let tabBar = app.tabBars.firstMatch
         XCTAssertTrue(tabBar.waitForExistence(timeout: 6))
 
+        tabBar.buttons["Sales"].tap()
+        XCTAssertTrue(app.navigationBars["Sales CRM"].waitForExistence(timeout: 4))
+
         tabBar.buttons["Agencies"].tap()
         XCTAssertTrue(app.navigationBars["Agencies"].waitForExistence(timeout: 4))
 
         tabBar.buttons["Revenue"].tap()
         XCTAssertTrue(app.navigationBars["Revenue"].waitForExistence(timeout: 4))
-
-        tabBar.buttons["Inbox"].tap()
-        XCTAssertTrue(app.navigationBars["Inbox & CRM"].waitForExistence(timeout: 4))
 
         tabBar.buttons["More"].tap()
         XCTAssertTrue(app.navigationBars["More"].waitForExistence(timeout: 4))

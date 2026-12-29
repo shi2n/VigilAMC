@@ -16,6 +16,24 @@ struct MoreView: View {
                         VStack(spacing: 10) {
                             SectionHeaderRow("Growth & Operations")
                             moreNavRow(
+                                title: "Inbox & Website Enquiries",
+                                subtitle: "Demo requests, support feedback & sync alerts",
+                                systemImage: "tray.full.fill",
+                                tint: VigilTheme.flame
+                            ) {
+                                InboxView(unreadCount: .constant(0))
+                            }
+
+                            moreNavRow(
+                                title: "Team & Permissions",
+                                subtitle: "Invite Co-Founder & customize role permissions",
+                                systemImage: "person.2.badge.gearshape.fill",
+                                tint: VigilTheme.success
+                            ) {
+                                TeamPermissionsView()
+                            }
+
+                            moreNavRow(
                                 title: "Free Trials",
                                 subtitle: "Expiring trials, extensions & zero-usage accounts",
                                 systemImage: "hourglass.bottomhalf.filled",

@@ -5,6 +5,7 @@ import {
   handleSuperAdminError,
   SUPER_ADMIN_NO_STORE_HEADERS,
 } from '@/lib/superAdminAuth';
+import { getAdminRoleAndPermissions } from '@/lib/salesCrmDb';
 import { normalizePlanId, PLAN_CONFIGS } from '@/lib/plans';
 import { SUBSCRIPTION_PLANS } from '@/lib/pricing';
 
@@ -79,7 +80,14 @@ async function fetchRazorpayPaymentsSafe(): Promise<{
 
 export async function GET(request: Request) {
   try {
-    await requireSuperAdmin(request);
+    const { admin } = await requireSuperAdmin(request);
+    const rolePerm = await getAdminRoleAndPermissions(admin.id);
+    if (!rolePerm.permissions.canViewRevenue) {
+      return NextResponse.json(
+        { error: 'Revenue & Razorpay access is restricted by Founder permissions.', code: 'FORBIDDEN' },
+        { status: 403, headers: SUPER_ADMIN_NO_STORE_HEADERS }
+      );
+    }
 
     const [subscriptions, razorpaySubs, razorpayLive] = await Promise.all([
       (db as any).subscription.findMany({
