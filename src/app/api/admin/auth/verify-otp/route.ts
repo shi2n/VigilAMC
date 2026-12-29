@@ -14,6 +14,10 @@ import {
 } from '@/lib/superAdminAuth';
 import { superAdminVerifyOtpSchema } from '@/lib/superAdminValidation';
 import { writeAdminAuditLog } from '@/lib/superAdminAudit';
+import {
+  createTrustedDeviceSession,
+  NATIVE_ACCESS_TOKEN_TTL_SECONDS,
+} from '@/lib/superAdminDeviceSessions';
 
 export const dynamic = 'force-dynamic';
 
@@ -65,6 +69,19 @@ export async function POST(request: Request) {
     const { challengeId, otp, trustBrowser } = superAdminVerifyOtpSchema.parse(body);
     const ipAddress = extractClientIp(request);
 
+    const isNativeIosClient =
+      request.headers.get('x-vigilamc-client') === 'ios-super-admin';
+    const rememberDevice =
+      typeof body?.rememberDevice === 'boolean' ? body.rememberDevice : trustBrowser;
+    const deviceId =
+      typeof body?.deviceId === 'string' && body.deviceId.trim().length > 0
+        ? body.deviceId.trim().slice(0, 128)
+        : `ios-${challengeId.slice(0, 12)}`;
+    const deviceName =
+      typeof body?.deviceName === 'string' && body.deviceName.trim().length > 0
+        ? body.deviceName.trim().slice(0, 120)
+        : 'iPhone';
+
     const challenge = await (db as any).superAdminOtpChallenge.findUnique({
       where: { id: challengeId },
       include: {
@@ -80,16 +97,21 @@ export async function POST(request: Request) {
       },
     });
 
-    if (
-      !challenge ||
-      !challenge.credential ||
-      !challenge.credential.isActive ||
-      challenge.consumedAt
-    ) {
+    if (!challenge || !challenge.credential || !challenge.credential.isActive) {
       return NextResponse.json(
         {
-          error: 'Verification session is invalid or already used. Please sign in again.',
+          error: 'Verification session is invalid. Please sign in again.',
           code: 'CHALLENGE_INVALID',
+        },
+        { status: 401, headers: SUPER_ADMIN_NO_STORE_HEADERS }
+      );
+    }
+
+    if (challenge.consumedAt) {
+      return NextResponse.json(
+        {
+          error: 'This verification code was already used. Tap Resend OTP to get a fresh code.',
+          code: 'CHALLENGE_USED',
         },
         { status: 401, headers: SUPER_ADMIN_NO_STORE_HEADERS }
       );
@@ -98,7 +120,7 @@ export async function POST(request: Request) {
     if (new Date(challenge.expiresAt).getTime() <= Date.now()) {
       return NextResponse.json(
         {
-          error: 'Verification code expired. Please sign in again to receive a new code.',
+          error: 'Verification code expired. Tap Resend OTP to receive a new code.',
           code: 'OTP_EXPIRED',
         },
         { status: 401, headers: SUPER_ADMIN_NO_STORE_HEADERS }
@@ -126,43 +148,80 @@ export async function POST(request: Request) {
         data: { attempts: Number(challenge.attempts || 0) + 1 },
       });
       return NextResponse.json(
-        { error: 'Invalid verification code.', code: 'INVALID_OTP' },
+        { error: 'Incorrect verification code. Please check your email and try again.', code: 'INVALID_OTP' },
         { status: 401, headers: SUPER_ADMIN_NO_STORE_HEADERS }
       );
     }
 
+    // Atomic single-use OTP consumption (prevents duplicate/concurrent submission races)
     const now = new Date();
-    await Promise.all([
-      (db as any).superAdminOtpChallenge.update({
-        where: { id: challenge.id },
-        data: { consumedAt: now },
-      }),
-      (db as any).superAdminCredential.update({
-        where: { id: challenge.credential.id },
-        data: { lastLoginAt: now },
-      }),
-    ]);
+    const claimed = await (db as any).superAdminOtpChallenge.updateMany({
+      where: {
+        id: challenge.id,
+        consumedAt: null,
+      },
+      data: { consumedAt: now },
+    });
 
-    const ttlSeconds = trustBrowser
+    if (!claimed || claimed.count !== 1) {
+      return NextResponse.json(
+        {
+          error: 'This verification code was already used. Tap Resend OTP to get a fresh code.',
+          code: 'CHALLENGE_USED',
+        },
+        { status: 401, headers: SUPER_ADMIN_NO_STORE_HEADERS }
+      );
+    }
+
+    await (db as any).superAdminCredential.update({
+      where: { id: challenge.credential.id },
+      data: { lastLoginAt: now },
+    });
+
+    // Preserve exact web cookie behavior (12h / 24h); use 15-minute short-lived access token + 90-day rotating refresh token for native iOS
+    const webTtlSeconds = trustBrowser
       ? SUPER_ADMIN_EXTENDED_TTL_SECONDS
       : SUPER_ADMIN_DEFAULT_TTL_SECONDS;
-    const token = signSuperAdminSessionToken(
+    const accessTtlSeconds = isNativeIosClient
+      ? NATIVE_ACCESS_TOKEN_TTL_SECONDS
+      : webTtlSeconds;
+
+    const accessToken = signSuperAdminSessionToken(
       {
         credentialId: challenge.credential.id,
         username: challenge.credential.username,
       },
-      ttlSeconds
+      accessTtlSeconds
     );
+    const accessExpiresAtIso = new Date(Date.now() + accessTtlSeconds * 1000).toISOString();
+
+    let trustedDevice: {
+      sessionId: string;
+      refreshToken: string;
+      expiresAt: Date;
+    } | null = null;
+
+    if (isNativeIosClient && rememberDevice) {
+      trustedDevice = await createTrustedDeviceSession({
+        credentialId: challenge.credential.id,
+        deviceId,
+        deviceName,
+        ipAddress,
+      });
+    }
 
     await writeAdminAuditLog({
       adminId: challenge.credential.id,
       adminEmail: challenge.credential.username,
       action: 'SUPER_ADMIN_LOGIN',
       targetType: 'SESSION',
-      targetId: challenge.credential.id,
+      targetId: trustedDevice?.sessionId || challenge.credential.id,
       ipAddress,
       actionDetails: {
         username: challenge.credential.username,
+        client: isNativeIosClient ? 'ios-super-admin' : 'web',
+        rememberDevice: Boolean(trustedDevice),
+        deviceName: isNativeIosClient ? deviceName : undefined,
         method:
           challenge.otpHash === SUPABASE_OTP_SENTINEL
             ? 'USERNAME_PASSWORD_SUPABASE_OTP'
@@ -174,10 +233,28 @@ export async function POST(request: Request) {
       {
         success: true,
         message: 'Authenticated successfully.',
+        ...(isNativeIosClient
+          ? {
+              accessToken,
+              accessTokenExpiresAt: accessExpiresAtIso,
+              sessionToken: accessToken, // Backward-compatible alias
+              expiresAt: accessExpiresAtIso,
+              refreshToken: trustedDevice?.refreshToken ?? null,
+              refreshTokenExpiresAt: trustedDevice?.expiresAt.toISOString() ?? null,
+              deviceSessionId: trustedDevice?.sessionId ?? null,
+              admin: {
+                id: challenge.credential.id,
+                username: challenge.credential.username,
+                fullName: challenge.credential.displayName || 'Super Admin',
+                role: 'SUPER_ADMIN',
+              },
+            }
+          : {}),
       },
       { headers: SUPER_ADMIN_NO_STORE_HEADERS }
     );
-    setSuperAdminSessionCookie(response, token, ttlSeconds);
+
+    setSuperAdminSessionCookie(response, accessToken, webTtlSeconds);
     return response;
   } catch (error) {
     return handleSuperAdminError(error, 'OTP verification failed.');

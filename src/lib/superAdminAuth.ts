@@ -174,7 +174,14 @@ export function extractClientIp(req?: Request): string | null {
   }
 }
 
-function readSuperAdminCookie(req?: Request): string | null {
+function readSuperAdminToken(req?: Request): string | null {
+  // 1. Native iOS Super Admin app: Authorization: Bearer <signed-session-token>
+  const authHeader = req?.headers?.get('authorization') || req?.headers?.get('Authorization');
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const bearer = authHeader.slice(7).trim();
+    if (bearer.length > 0) return bearer;
+  }
+  // 2. Web Super Admin control plane: HttpOnly session cookie
   const fromReq = extractCookie(req, SUPER_ADMIN_SESSION_COOKIE);
   if (fromReq) return fromReq;
   try {
@@ -185,19 +192,20 @@ function readSuperAdminCookie(req?: Request): string | null {
 }
 
 export type SuperAdminSessionCheck =
-  | { ok: true; context: SuperAdminContext }
+  | { ok: true; context: SuperAdminContext; tokenPayload: SuperAdminSessionPayload }
   | { ok: false; reason: 'UNAUTHENTICATED' | 'FORBIDDEN' | 'SUSPENDED' };
 
 /**
  * Strict server-side Super Admin session check.
- * ONLY accepts an HttpOnly HMAC-signed session cookie issued after passing
- * Username + Password + Email OTP verification, verified live against PostgreSQL.
+ * Accepts an HMAC-signed Super Admin token via either HttpOnly cookie (web)
+ * or Authorization Bearer header (native iOS Super Admin app), issued after
+ * passing Username + Password + Email OTP verification and verified live against PostgreSQL.
  * Regular Supabase user sessions and technician sessions are never accepted.
  */
 export async function checkSuperAdminSession(
   req?: Request
 ): Promise<SuperAdminSessionCheck> {
-  const rawToken = readSuperAdminCookie(req);
+  const rawToken = readSuperAdminToken(req);
   if (!rawToken) {
     return { ok: false, reason: 'UNAUTHENTICATED' };
   }
@@ -227,6 +235,7 @@ export async function checkSuperAdminSession(
 
   return {
     ok: true,
+    tokenPayload: payload,
     context: {
       admin: {
         id: credential.id,
