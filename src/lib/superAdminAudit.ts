@@ -18,7 +18,20 @@ export type AdminAuditAction =
   | 'DELETE_COUPON'
   | 'UPDATE_CONTACT_STATUS'
   | 'DELETE_CONTACT'
-  | 'RETRY_FAILED_SYNCS';
+  | 'RETRY_FAILED_SYNCS'
+  | 'UPDATE_AGENCY_INFO'
+  | 'EXTEND_TRIAL'
+  | 'SUSPEND_AGENCY'
+  | 'REACTIVATE_AGENCY'
+  | 'UPDATE_FOUNDER_NOTES'
+  | 'TRIGGER_PASSWORD_RESET'
+  | 'REVOKE_AGENCY_SESSIONS'
+  | 'UPDATE_ENQUIRY_STATUS'
+  | 'UPDATE_INVESTOR_STATUS'
+  | 'UPDATE_DELETION_REQUEST_STATUS'
+  | 'QUEUE_CAMPAIGN'
+  | 'SEND_TEST_CAMPAIGN'
+  | 'REGISTER_ADMIN_PUSH_TOKEN';
 
 export type AdminAuditTargetType =
   | 'SESSION'
@@ -27,7 +40,12 @@ export type AdminAuditTargetType =
   | 'COUPON'
   | 'ORGANIZATION'
   | 'CONTACT'
-  | 'SYNC_QUEUE';
+  | 'SYNC_QUEUE'
+  | 'ENQUIRY'
+  | 'INVESTOR'
+  | 'DELETION_REQUEST'
+  | 'CAMPAIGN'
+  | 'DEVICE';
 
 export interface WriteAuditLogInput {
   adminId: string;
