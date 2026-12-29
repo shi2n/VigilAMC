@@ -4,6 +4,10 @@
     {
       "path": "/api/health",
       "schedule": "30 2 * * *"
+    },
+    {
+      "path": "/api/admin/sales/daily-summary",
+      "schedule": "30 15 * * *"
     }
   ]
 }
