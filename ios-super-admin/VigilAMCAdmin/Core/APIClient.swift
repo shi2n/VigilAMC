@@ -195,6 +195,41 @@ final class APIClient {
             }
         }
     }
+
+    func downloadData(
+        _ path: String,
+        query: [URLQueryItem] = []
+    ) async throws -> Data {
+        guard var components = URLComponents(url: baseURL.appending(path: path), resolvingAgainstBaseURL: false) else {
+            throw APIError.invalidURL
+        }
+        if !query.isEmpty { components.queryItems = query }
+        guard let url = components.url else { throw APIError.invalidURL }
+
+        var didRefresh = false
+        while true {
+            var request = URLRequest(url: url)
+            request.httpMethod = "GET"
+            request.setValue("ios-super-admin", forHTTPHeaderField: "X-VigilAMC-Client")
+            if let bearerToken, !bearerToken.isEmpty {
+                request.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization")
+            }
+            let (data, response) = try await session.data(for: request)
+            guard let http = response as? HTTPURLResponse else {
+                throw APIError.network("No HTTP response received.")
+            }
+            if (200..<300).contains(http.statusCode) { return data }
+            if http.statusCode == 401, !didRefresh, let refresher = tokenRefresher {
+                didRefresh = true
+                if await refresher() { continue }
+            }
+            let env = try? decoder.decode(ServerErrorEnvelope.self, from: data)
+            let msg = env?.error ?? env?.message ?? "HTTP \(http.statusCode)"
+            if http.statusCode == 403 { throw APIError.forbidden(msg, code: env?.code) }
+            if http.statusCode == 401 { throw APIError.unauthorized(msg, code: env?.code) }
+            throw APIError.serverError(http.statusCode, msg, code: env?.code)
+        }
+    }
 }
 
 private struct AnyEncodable: Encodable {

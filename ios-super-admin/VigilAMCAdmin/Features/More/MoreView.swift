@@ -25,6 +25,15 @@ struct MoreView: View {
                             }
 
                             moreNavRow(
+                                title: "Google Workspace & Excel",
+                                subtitle: "Gmail inbox/send, Google Sheets sync & .xlsx import/export",
+                                systemImage: "tablecells.badge.ellipsis",
+                                tint: VigilTheme.success
+                            ) {
+                                GoogleWorkspaceHubView()
+                            }
+
+                            moreNavRow(
                                 title: "Team & Permissions",
                                 subtitle: "Invite Co-Founder & customize role permissions",
                                 systemImage: "person.2.badge.gearshape.fill",
