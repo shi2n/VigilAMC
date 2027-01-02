@@ -70,8 +70,9 @@ export async function GET(request: Request) {
     const { admin } = await requireSuperAdmin(request);
     await ensureGoogleWorkspaceTables();
 
-    const { accessToken } = await getValidGoogleAccessToken(admin.id);
     const { searchParams } = new URL(request.url);
+    const accountId = searchParams.get('accountId');
+    const { accessToken } = await getValidGoogleAccessToken(admin.id, accountId);
     const spreadsheetId = searchParams.get('spreadsheetId');
     const range = searchParams.get('range') || 'A1:K25';
 
@@ -102,12 +103,14 @@ export async function GET(request: Request) {
       );
     }
 
-    // List user's Google Spreadsheets via Drive API v3
+    // List user's Google Spreadsheets via Drive API v3 (including Shared with me & Shared Drives)
     const driveParams = new URLSearchParams({
       q: "mimeType='application/vnd.google-apps.spreadsheet' and trashed=false",
       fields: 'files(id,name,modifiedTime,webViewLink)',
       orderBy: 'modifiedTime desc',
-      pageSize: '25',
+      pageSize: '50',
+      includeItemsFromAllDrives: 'true',
+      supportsAllDrives: 'true',
     });
     const driveRes = await fetch(
       `https://www.googleapis.com/drive/v3/files?${driveParams.toString()}`,

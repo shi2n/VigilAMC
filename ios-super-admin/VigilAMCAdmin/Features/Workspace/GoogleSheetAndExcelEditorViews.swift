@@ -39,6 +39,7 @@ struct GoogleSheetsWorkspaceView: View {
     @State private var isLoading = false
     @State private var isWorking = false
     @State private var statusMessage: String?
+    @State private var statusIsError = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -53,6 +54,29 @@ struct GoogleSheetsWorkspaceView: View {
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {
+                        if accounts.count > 1 {
+                            ScrollView(.horizontal) {
+                                HStack(spacing: 8) {
+                                    ForEach(accounts) { acc in
+                                        let active = selectedAccountId == acc.id
+                                        Button {
+                                            selectedAccountId = acc.id
+                                            Task { await load() }
+                                        } label: {
+                                            Text(acc.googleEmail)
+                                                .font(.caption)
+                                                .bold(active)
+                                                .foregroundStyle(active ? .white : .primary)
+                                                .padding(.horizontal, 12)
+                                                .padding(.vertical, 7)
+                                                .background(active ? AnyShapeStyle(VigilTheme.flame) : AnyShapeStyle(.quaternary.opacity(0.6)), in: Capsule())
+                                        }
+                                    }
+                                }
+                            }
+                            .scrollIndicators(.hidden)
+                        }
+
                         Button {
                             Task { await exportCRMToNewSheet() }
                         } label: {
@@ -112,22 +136,30 @@ struct GoogleSheetsWorkspaceView: View {
             }
 
             if let statusMessage {
-                ToastBanner(message: statusMessage, isError: false).padding(.bottom, 16)
+                ToastBanner(message: statusMessage, isError: statusIsError).padding(.bottom, 16)
             }
         }
         .navigationTitle("Google Sheets")
-        .onAppear {
-            if selectedAccountId.isEmpty, let first = accounts.first { selectedAccountId = first.id }
-        }
         .task {
+            if selectedAccountId.isEmpty, let first = accounts.first {
+                selectedAccountId = first.id
+            }
             if !accounts.isEmpty { await load() }
         }
     }
 
     private func load() async {
         isLoading = spreadsheets.isEmpty
-        if let res: GoogleSpreadsheetsResponse = try? await APIClient.shared.request("/api/admin/google/sheets") {
+        var q: [URLQueryItem] = []
+        let targetId = selectedAccountId.isEmpty ? accounts.first?.id : selectedAccountId
+        if let targetId { q.append(URLQueryItem(name: "accountId", value: targetId)) }
+        do {
+            let res: GoogleSpreadsheetsResponse = try await APIClient.shared.request("/api/admin/google/sheets", query: q)
             spreadsheets = res.spreadsheets
+            statusIsError = false
+        } catch {
+            statusIsError = true
+            statusMessage = error.localizedDescription
         }
         isLoading = false
     }
@@ -389,9 +421,12 @@ struct GoogleSheetEditorView: View {
         var q: [URLQueryItem] = []
         if let accountId { q.append(URLQueryItem(name: "accountId", value: accountId)) }
         if let tab { q.append(URLQueryItem(name: "tab", value: tab)) }
-        if let res: GoogleSheetDetailResponse = try? await APIClient.shared.request("/api/admin/google/sheets/\(spreadsheetId)", query: q) {
+        do {
+            let res: GoogleSheetDetailResponse = try await APIClient.shared.request("/api/admin/google/sheets/\(spreadsheetId)", query: q)
             detail = res
             selectedTab = res.activeTab
+        } catch {
+            statusMessage = error.localizedDescription
         }
     }
 
