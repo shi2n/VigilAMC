@@ -120,6 +120,18 @@ export async function ensureSalesCrmTables(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_sales_leads_assigned ON public.sales_leads (assigned_to_id);
   `);
   await (db as any).$executeRawUnsafe(`
+    ALTER TABLE public.sales_leads ADD COLUMN IF NOT EXISTS source_sheet_id TEXT;
+  `);
+  await (db as any).$executeRawUnsafe(`
+    ALTER TABLE public.sales_leads ADD COLUMN IF NOT EXISTS source_sheet_tab TEXT;
+  `);
+  await (db as any).$executeRawUnsafe(`
+    ALTER TABLE public.sales_leads ADD COLUMN IF NOT EXISTS source_sheet_row INT;
+  `);
+  await (db as any).$executeRawUnsafe(`
+    ALTER TABLE public.sales_leads ADD COLUMN IF NOT EXISTS source_sheet_status_col TEXT;
+  `);
+  await (db as any).$executeRawUnsafe(`
     CREATE INDEX IF NOT EXISTS idx_sales_leads_phone_norm ON public.sales_leads (phone_normalized);
   `);
   await (db as any).$executeRawUnsafe(`
