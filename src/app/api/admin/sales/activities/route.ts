@@ -7,6 +7,7 @@ import {
   SUPER_ADMIN_NO_STORE_HEADERS,
 } from '@/lib/superAdminAuth';
 import { ensureSalesCrmTables, newCrmId } from '@/lib/salesCrmDb';
+import { getValidGoogleAccessToken } from '@/lib/googleWorkspace';
 
 export const dynamic = 'force-dynamic';
 
@@ -111,11 +112,64 @@ export async function POST(request: Request) {
       );
     }
 
+    // Best-effort two-way sync back to the linked Google Sheet row (non-blocking for CRM save)
+    let sheetSynced = false;
+    try {
+      const leadRows: any[] = await (db as any).$queryRawUnsafe(
+        `SELECT source_sheet_id, source_sheet_tab, source_sheet_row, source_sheet_status_col
+         FROM public.sales_leads WHERE id = $1 LIMIT 1`,
+        parsed.leadId
+      );
+      const linked = leadRows?.[0];
+      if (linked?.source_sheet_id && linked?.source_sheet_tab && linked?.source_sheet_row) {
+        const { accessToken } = await getValidGoogleAccessToken(admin.id);
+        const col = String(linked.source_sheet_status_col || 'G').toUpperCase();
+        const escapedTab = String(linked.source_sheet_tab).replace(/'/g, "''");
+        const cellRange = `'${escapedTab}'!${col}${Number(linked.source_sheet_row)}`;
+
+        const existingRes = await fetch(
+          `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(linked.source_sheet_id)}/values/${encodeURIComponent(cellRange)}`,
+          { headers: { Authorization: `Bearer ${accessToken}` }, cache: 'no-store' }
+        );
+        const existingJson = await existingRes.json().catch(() => null);
+        const prevText = String(existingJson?.values?.[0]?.[0] || '').trim();
+        const istStamp = new Intl.DateTimeFormat('en-IN', {
+          timeZone: 'Asia/Kolkata',
+          day: '2-digit',
+          month: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: true,
+        }).format(now);
+        const entry = `[${parsed.channel}: ${parsed.outcome} by ${adminName} @ ${istStamp}${parsed.notes ? ` — ${parsed.notes.slice(0, 80)}` : ''}]`;
+        const nextText = prevText ? `${prevText} | ${entry}` : entry;
+
+        const writeRes = await fetch(
+          `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(linked.source_sheet_id)}/values/${encodeURIComponent(cellRange)}?valueInputOption=USER_ENTERED`,
+          {
+            method: 'PUT',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ values: [[nextText]] }),
+          }
+        );
+        if (writeRes.ok) sheetSynced = true;
+      }
+    } catch {
+      // Never fail CRM activity save if Google OAuth is disconnected or sheet is unavailable
+      sheetSynced = false;
+    }
+
     return NextResponse.json(
       {
         success: true,
         activityId: actId,
-        message: 'Activity confirmed and recorded.',
+        sheetSynced,
+        message: sheetSynced
+          ? 'Activity recorded and synced back to Google Sheet.'
+          : 'Activity confirmed and recorded.',
       },
       { status: 201, headers: SUPER_ADMIN_NO_STORE_HEADERS }
     );

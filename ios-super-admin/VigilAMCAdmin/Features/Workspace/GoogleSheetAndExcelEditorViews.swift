@@ -7,7 +7,10 @@ private struct GoogleSheetActionPayload: Encodable {
     let action: String
     let spreadsheetId: String?
     let spreadsheetName: String?
+    let sheetTab: String?
+    let importAllTabs: Bool
     let range: String
+    let accountId: String?
 }
 
 private struct SheetCellUpdateItem: Encodable {
@@ -135,7 +138,15 @@ struct GoogleSheetsWorkspaceView: View {
             let res: GoogleSheetActionResponse = try await APIClient.shared.request(
                 "/api/admin/google/sheets",
                 method: "POST",
-                body: GoogleSheetActionPayload(action: "IMPORT_LEADS", spreadsheetId: sheet.id, spreadsheetName: sheet.name, range: "A1:K500")
+                body: GoogleSheetActionPayload(
+                    action: "IMPORT_LEADS",
+                    spreadsheetId: sheet.id,
+                    spreadsheetName: sheet.name,
+                    sheetTab: nil,
+                    importAllTabs: true,
+                    range: "A1:M1000",
+                    accountId: selectedAccountId.isEmpty ? nil : selectedAccountId
+                )
             )
             statusMessage = res.message
         } catch {
@@ -150,7 +161,15 @@ struct GoogleSheetsWorkspaceView: View {
             let res: GoogleSheetActionResponse = try await APIClient.shared.request(
                 "/api/admin/google/sheets",
                 method: "POST",
-                body: GoogleSheetActionPayload(action: "EXPORT_CRM", spreadsheetId: nil, spreadsheetName: "VigilAMC CRM Export", range: "A1:K1000")
+                body: GoogleSheetActionPayload(
+                    action: "EXPORT_CRM",
+                    spreadsheetId: nil,
+                    spreadsheetName: "VigilAMC CRM Export",
+                    sheetTab: nil,
+                    importAllTabs: false,
+                    range: "A1:K1000",
+                    accountId: selectedAccountId.isEmpty ? nil : selectedAccountId
+                )
             )
             statusMessage = res.message
             if let urlStr = res.spreadsheetUrl, let url = URL(string: urlStr) { openURL(url) }
@@ -267,6 +286,16 @@ struct GoogleSheetEditorView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
+                Menu {
+                    Button("Import Current Tab to Sales CRM", systemImage: "square.and.arrow.down") {
+                        Task { await importToCRM(allTabs: false) }
+                    }
+                    Button("Import All City Tabs to Sales CRM", systemImage: "square.and.arrow.down.on.square") {
+                        Task { await importToCRM(allTabs: true) }
+                    }
+                } label: {
+                    Label("Import to CRM", systemImage: "person.badge.plus")
+                }
                 Button("Add Row", systemImage: "plus.rectangle.on.rectangle") {
                     showAddRowSheet = true
                 }
@@ -363,6 +392,28 @@ struct GoogleSheetEditorView: View {
         if let res: GoogleSheetDetailResponse = try? await APIClient.shared.request("/api/admin/google/sheets/\(spreadsheetId)", query: q) {
             detail = res
             selectedTab = res.activeTab
+        }
+    }
+
+    private func importToCRM(allTabs: Bool) async {
+        statusMessage = allTabs ? "Importing all city tabs to Sales CRM..." : "Importing tab to Sales CRM..."
+        do {
+            let res: GoogleSheetActionResponse = try await APIClient.shared.request(
+                "/api/admin/google/sheets",
+                method: "POST",
+                body: GoogleSheetActionPayload(
+                    action: "IMPORT_LEADS",
+                    spreadsheetId: spreadsheetId,
+                    spreadsheetName: detail?.title ?? spreadsheetName,
+                    sheetTab: allTabs ? nil : (detail?.activeTab ?? (selectedTab.isEmpty ? nil : selectedTab)),
+                    importAllTabs: allTabs,
+                    range: "A1:M1000",
+                    accountId: accountId
+                )
+            )
+            statusMessage = res.message
+        } catch {
+            statusMessage = error.localizedDescription
         }
     }
 
